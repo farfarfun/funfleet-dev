@@ -1602,11 +1602,12 @@ print('visible text')
         api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"])))
         assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
-        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None):
+        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False):
             data="".join(json.dumps(row)+"\n" for row in rows)
             transcript.write_text(data)
             args=[root] if alias is None else ["--workspace",alias]
-            proc=subprocess.run([binary,"import",agent,*args,transcript],capture_output=True,
+            flags=["--include-images"] if images else []
+            proc=subprocess.run([binary,"import",agent,*args,transcript,*flags],capture_output=True,
                 env={"FUNFLEET_RUNNER_TOKEN":secret,"FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")})},text=True,timeout=10)
             assert transcript.read_text()==data and (proc.returncode==0)==ok
             if ok:
@@ -1628,6 +1629,25 @@ print('visible text')
         import_history(identities+pair("wrong","workspace"),alias="docs",ok=False)
         exact=api("fleet?exact="+imported_docs["sessionId"],peers)["sessions"][0]
         assert exact["workspace"]=="docs"
+        png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        image_identity=dict(type="session_meta",payload=dict(id=str(uuid.uuid4()),cwd=directory))
+        image_rows=pair("look","visible")
+        picture=dict(type="input_image",image_url="data:image/png;base64,"+png)
+        image_rows[0]["payload"]["content"].append(picture)
+        text_import=import_history([image_identity]+image_rows)
+        assert api("fleet?thread="+text_import["sessionId"],peers)["messages"][0]["files"]==[]
+        image_identity["payload"]["id"]=str(uuid.uuid4())
+        image_rows[0]["payload"]["content"]=[picture]
+        image_record=[image_identity]+image_rows
+        image_import=import_history(image_record,images=True)
+        assert import_history(image_record,images=True)["status"]=="unchanged"
+        assert api("fleet?thread="+image_import["sessionId"],peers)["messages"][0]["files"]==["image-1.png"]
+        picture["image_url"]="data:image/jpeg;base64,/9j/"
+        import_history(image_record,images=True,ok=False)
+        for url in ("file:///etc/hosts","https://example.invalid/image","data:image/png;base64,AAAA"):
+            image_identity["payload"]["id"]=str(uuid.uuid4())
+            picture["image_url"]=url
+            import_history(image_record,images=True,ok=False)
         original=identities+pair("import","first")
         result=import_history(original)
         assert result["status"]=="created" and result["added"]==1
