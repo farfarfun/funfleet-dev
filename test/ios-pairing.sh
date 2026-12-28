@@ -76,3 +76,14 @@ EOF
   fi
   echo "Opened pairing URI on $mode launch"
 done
+
+binary=$PWD/target/debug/funfleet
+mkdir -p "$RUNNER_TEMP/binding"
+cd "$RUNNER_TEMP/binding"
+export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 1 -subj '/CN=FunFleet simulator CA' -addext 'basicConstraints=critical,CA:TRUE'
+openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj '/CN=127.0.0.1'
+printf '%s\n' 'subjectAltName=IP:127.0.0.1' 'extendedKeyUsage=serverAuth' 'basicConstraints=CA:FALSE' > server.ext
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 1 -sha256 -extfile server.ext
+xcrun simctl keychain "$device" add-root-cert ca.crt
+node "$GITHUB_WORKSPACE/test/ios-bind.cjs" "$device" "$bundle" "$RUNNER_TEMP/maestro/bin/maestro" "$binary"

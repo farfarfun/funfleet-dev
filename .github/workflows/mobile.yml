@@ -94,6 +94,7 @@ jobs:
       - name: Resolve pairing links on iOS
         if: matrix.platform == 'ios'
         run: |
+          cargo build --locked --bin funfleet
           (cd mobile && flutter build ios --simulator --debug)
           bash test/ios-pairing.sh
       - uses: actions/upload-artifact@v6

@@ -1,0 +1,59 @@
+// Exercise the installed application against a disposable, loopback-only Rust Hub.
+const {spawn, execFileSync} = require('node:child_process');
+const {randomUUID} = require('node:crypto');
+const {readFileSync,writeFileSync} = require('node:fs');
+const http = require('node:http');
+const https = require('node:https');
+const assert = require('node:assert/strict');
+const [device,bundle,maestro,binary] = process.argv.slice(2);
+const token = randomUUID();
+const hub = spawn(binary,['hub'],{env:{FUNFLEET_TOKEN:token,FUNFLEET_RUNNERS:JSON.stringify({fixture:randomUUID()})},stdio:'inherit'});
+const base = 'http://127.0.0.1:7310';
+let connected = false;
+const tls = https.createServer({key:readFileSync('server.key'),cert:readFileSync('server.crt')},(req,res)=>{
+    const proxy = http.request({hostname:'127.0.0.1',port:7310,path:req.url,method:req.method,headers:req.headers},reply=>{
+        if (req.url.startsWith('/api/v1/fleet') && reply.statusCode===200) connected=true;
+        res.writeHead(reply.statusCode,reply.headers);
+        reply.pipe(res);
+    });
+    res.on('close',()=>proxy.destroy());
+    proxy.on('error',()=>res.destroy());
+    req.pipe(proxy);
+});
+async function bind() {
+    await new Promise(resolve=>tls.listen(0,'127.0.0.1',resolve));
+    for(let i=0;i<50;i++){
+        if(hub.exitCode!==null) throw Error('Hub exited');
+        if(await fetch(base+'/health').catch(()=>null)) break;
+        await new Promise(resolve=>setTimeout(resolve,200));
+    }
+    const invitation=await fetch(base+'/api/pairing',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});
+    assert.equal(invitation.status,200);
+    const {code}=await invitation.json();
+    const origin='https://127.0.0.1:'+tls.address().port;
+    execFileSync('xcrun',['simctl','openurl',device,'funfleet://bind?'+new URLSearchParams({hub:origin,code})]);
+    writeFileSync('bind.yaml',`appId: ${bundle}
+---
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?s).*127[.]0[.]0[.]1:${tls.address().port}.*"
+    timeout: 30000
+- tapOn: "填入配对码"
+- tapOn: "连接 Hub"
+- extendedWaitUntil:
+    notVisible: "连接 Hub"
+    timeout: 30000
+`);
+    await new Promise((resolve,reject)=>{
+        const flow=spawn(maestro,['--device',device,'test','bind.yaml'],{stdio:'inherit'});
+        flow.on('error',reject);
+        flow.on('exit',status=>status===0?resolve():reject(Error('Pairing UI failed')));
+    });
+    assert.ok(connected,'No authenticated fleet read through simulator TLS');
+    const replay=await fetch(base+'/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairingCode:code})});
+    assert.equal(replay.status,401);
+    console.log('iOS exchanged a single-use pairing code and loaded the Rust Hub');
+}
+bind().finally(()=>{tls.close();tls.closeAllConnections();hub.kill();});
