@@ -1,4 +1,7 @@
 """Exercise installed CLIs against loopback model APIs on GitHub Actions."""
+import base64
+import struct
+import zlib
 import json
 import os
 import subprocess
@@ -9,6 +12,25 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+
+def sample_png():
+    def chunk(kind, data):
+        return struct.pack(">I",len(data)) + kind + data + struct.pack(">I",zlib.crc32(kind + data))
+    image = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR",struct.pack(">IIBBBBB",32,32,8,2,0,0,0))
+    image += chunk(b"IDAT",zlib.compress((b"\x00" + b"\x16\x24\x57"*32)*32)) + chunk(b"IEND",b"")
+    return base64.b64encode(image).decode()
+
+
+def has_image(request):
+    for msg in request.get("messages",request.get("input",[])):
+        for block in msg.get("content",[]):
+            if not isinstance(block,dict) or block.get("type") not in ("image","input_image"):
+                continue
+            data = block.get("image_url") or block.get("source",{}).get("data","")
+            if base64.b64decode(data.split(",")[-1]).startswith((b"\x89PNG",b"\xff\xd8",b"RIFF")):
+                return True
+    return False
 
 
 class Model(BaseHTTPRequestHandler):
@@ -24,7 +46,7 @@ class Model(BaseHTTPRequestHandler):
         assert self.headers.get("Content-Encoding", "identity") == "identity"
         text = body.decode()
         answer = "ack-turn-one"
-        if "fixture-note" in text and "iVBOR" not in text:
+        if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
@@ -147,7 +169,7 @@ max_context_size = 200000
                 if expected == "ack-turn-one" and agent in ("codex", "claude", "pi"):
                     task["files"] = [
                         dict(name="note.txt",mime="text/plain",data="Zml4dHVyZS1ub3Rl"),
-                        dict(name="dot.png",mime="image/png",data="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="),
+                        dict(name="dot.png",mime="image/png",data=sample_png()),
                     ]
                 if expected == "history-ok":
                     task.update(thread=root, id=str(uuid.uuid4()))

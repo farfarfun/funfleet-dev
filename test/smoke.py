@@ -282,6 +282,20 @@ else:
         claimed = api("poll",runner,poll)
         assert claimed["id"] == after["id"] and claimed["resume"] == first_report["resume"]
         assert api("poll",runner,poll) is None
+        parallel = dict(poll,parallel=2,workspaces=["default","docs"])
+        assert api("poll",runner,parallel) is None
+        api("sessions",team,dict(second,id=str(uuid.uuid4())))
+        assert api("poll",runner,parallel) is None
+        multi=dict(task,id=str(uuid.uuid4()),workspace="docs")
+        api("sessions",team,multi)
+        assert api("poll",runner,parallel)["workspace"]=="docs"
+        api("sessions",team,dict(task,id=str(uuid.uuid4())))
+        assert api("poll",runner,parallel) is None
+        try:
+            api("sessions",team,dict(second,workspace="docs",id=str(uuid.uuid4())))
+            raise AssertionError("cross-workspace resume")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
     finally:
         for process in reversed(processes):
             process.terminate()
