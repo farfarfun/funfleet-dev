@@ -1666,6 +1666,23 @@ print('visible text')
         assert api("poll",worker,poll) is None
         assert api("fleet",peers)["maxInlineBytes"]==5242880
         assert api("fleet",peers)["maxUploadBytes"]==5242880
+        assert api("fleet",peers)["draftUploads"]
+        draft_id=str(uuid.uuid4())
+        draft_url=f"/api/sessions/draft-{draft_id}/uploads"
+        stream_url=draft_url+"/"+api(draft_url,peers,start)["uploadId"]
+        chunk(stream_url,0,b"hello")
+        path=api(stream_url+"/finalize",peers,{})["path"]
+        draft=dict(task,id=draft_id,uploads=[dict(start,id="initial",path=path)])
+        for invalid in [dict(draft,id=str(uuid.uuid4())),dict(draft,thread=leader),dict(draft,thread="draft-"+draft_id)]:
+            try:
+                api("sessions",peers,invalid)
+                raise AssertionError("draft upload escaped its scope")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400,exc.code
+        assert api("sessions",peers,draft)["id"]==draft_id
+        delivery=api("poll",worker,poll)
+        assert delivery["id"]==draft_id and base64.b64decode(delivery["files"][0]["data"])==b"hello"
+        api("poll",worker,dict(poll,report=dict(first_report,id=draft_id)))
         staged=dict(task,id=str(uuid.uuid4()),thread=leader,model="fixture")
         for attempt in range(2):
             stream_url=chunks+"/"+api(chunks,peers,start)["uploadId"]
