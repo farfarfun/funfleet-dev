@@ -613,6 +613,13 @@ print('visible text')
         assert api(entry,admin,dict(label="sample",runId=generation,total=10,done=1),method="PUT")["job"]["status"]=="running"
         assert cli("job","list",peer)["jobs"][0]["stale"] is False
         assert cli("inspect-peer",peer)["session"]["attachedJob"]["done"]==1
+        previous_order=[s["thread"] for s in api("fleet?progress=off")["sessions"]]
+        earlier=next(s for s in reversed(previous_order) if s!=peer)
+        pin_job=f"/api/sessions/{earlier}/jobs/pin"
+        api(pin_job,admin,dict(label="priority"),method="PUT")
+        assert earlier in [s["thread"] for s in api("fleet?progress=jobs")["sessions"][:2]]
+        assert [s["thread"] for s in api("fleet?progress=off")["sessions"]]==previous_order
+        api(pin_job,method="DELETE")
         for body,verb,code in [(dict(label="replacement",runId="other"),"PUT",409),
                                (dict(done=-1),"PATCH",400),(dict(expectedRunId="old"),"PATCH",409),
                                (dict(startedAt=1),"PATCH",400)]:
