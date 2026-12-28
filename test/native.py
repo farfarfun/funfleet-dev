@@ -346,6 +346,19 @@ max_context_size = 200000
         assert isolated["worktree"]=="peer-"+peer.replace("-","")
         assert (Path(pool)/isolated["worktree"]/"example.txt").read_text()=="first version\n"
         assert tracked.read_text()=="changed text\n"
+        skill = Path(pool)/isolated["worktree"]/".agents/skills/isolated/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("not sent")
+        assert api(f"/api/sessions/{peer}/skills") == dict(success=True, skills=[dict(name="isolated"),dict(name="private-skill")])
+        query = dict(action="references", workspace="default", worktree=isolated["worktree"])
+        files = api("machines/test/project",query)
+        assert files["success"] and set(files["output"].split("\0")) >= {"example.txt",".agents/skills/isolated/SKILL.md"} and ".agents/skills/format/SKILL.md" not in files["output"],files
+        for invalid in [dict(query,workspace="docs"),dict(query,worktree="unregistered"),dict(query,worktree="../outside")]:
+            try:
+                api("machines/test/project",invalid)
+                raise AssertionError("unregistered worktree accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
