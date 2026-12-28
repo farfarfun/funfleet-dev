@@ -1977,7 +1977,32 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert answered[1]["taskLocalId"]=="lost" and register_reply("lost")==answered[1]
         hub.terminate()
         hub.wait(timeout=5)
+        # Restart without the source machine. Only the explicitly selected target can claim the handoff.
+        transfer_runner=uuid.uuid4().hex
+        tenants=json.loads(hub_env["FUNFLEET_NAMESPACES"])
+        tenants["peers"]["runners"]["target"]=transfer_runner
+        hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
+        assert api("poll",transfer_runner,poll) is None
+        handoff=f"/api/sessions/{tree_id}/branch"
+        transfer=dict(requestId=str(uuid.uuid4()),workspace="current",agent="codex",instruction="continue elsewhere")
+        try:
+            api(handoff,peers,transfer)
+            raise AssertionError("source checkout accepted while offline")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409 and json.load(exc)["error"]=="Source machine offline"
+        transfer.update(targetMachine="target",targetWorkspace="default")
+        new_thread=api(handoff,peers,transfer)["sessionId"]
+        moved=api("poll",transfer_runner,poll)
+        assert moved["id"]==new_thread and moved["resume"] is None and moved["worktree"] is None
+        assert "continue elsewhere" in moved["prompt"] and task["prompt"] in moved["prompt"]
+        api("poll",transfer_runner,dict(poll,report=dict(first_report,id=new_thread,resume=str(uuid.uuid4()))))
+        assert api(handoff,peers,transfer)["sessionId"]==new_thread
+        assert api("poll",transfer_runner,poll) is None
+        api("sessions/"+new_thread,peers,dict(archived=True))
+        api("sessions/"+new_thread,peers,method="DELETE")
+        del tenants["peers"]["runners"]["target"]
+        hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==legacy_summary
         assert api(rename,peers)["session"]["metadata"]["summary"]==saved_summary
         assert [register_reply(local) for local in receipt_keys]==answered
