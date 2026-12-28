@@ -115,17 +115,9 @@ async function bind() {
 - extendedWaitUntil:
     notVisible: "(?s).*收到分享文件.*"
     timeout: 15000
-- repeat:
-    times: 6
-    while:
-      notVisible: "${label}"
-    commands:
-      - swipe:
-          from:
-            text: "(?s).*shared.*[.](png|jpg).*"
-          direction: LEFT
-          duration: 240
-- assertVisible: "${label}"
+- extendedWaitUntil:
+    visible: "${label}"
+    timeout: 15000
 - assertNotVisible: "(?s).*仅本地文本附件.*"
 `);
             await runFlow('file.yaml');
@@ -141,10 +133,10 @@ async function bind() {
 - extendedWaitUntil:
     visible: "(?s).*收到分享文件.*2 个 png.*"
     timeout: 20000
-- assertNotVisible: "(?s).*shared-1[.]png.*"
+- assertNotVisible: "(?s).*shared-2[.]png.*"
 - tapOn: "(?s).*收到分享文件.*"
 - extendedWaitUntil:
-    visible: "(?s).*shared-1[.]png.*"
+    visible: "(?s).*shared-2[.]png.*"
     timeout: 15000
 - assertNotVisible: "(?s).*收到分享文件.*"
 `);
