@@ -1629,6 +1629,9 @@ print('visible text')
         assert api("poll",worker,poll) is None
         upload_url=f"/api/sessions/{leader}/upload"
         payload=dict(filename="note.txt",mimeType="text/plain",content=base64.b64encode(b"hello").decode())
+        oversized=dict(payload,content=base64.b64encode(b"A"*2097152).decode())
+        stored=api(upload_url,peers,oversized,timeout=15)
+        assert api(upload_url+"/delete",peers,dict(path=stored["path"]))["success"]
         temporary=api(upload_url,peers,payload)
         assert temporary["success"]
         for _ in range(2):
@@ -1706,6 +1709,15 @@ print('visible text')
         assert api("poll",worker,poll) is None
         assert api("fleet",peers)["maxInlineBytes"]==5242880
         assert api("fleet",peers)["maxUploadBytes"]==5242880
+        empty=dict(start,size=0)
+        handle=chunks+"/"+api(chunks,peers,empty)["uploadId"]
+        zero=api(handle+"/finalize",peers,{})["path"]
+        direct_empty=api(upload_url,peers,dict(payload,content=""))["path"]
+        items=[dict(empty,id="zero",path=zero),dict(empty,id="direct",path=direct_empty,filename=payload["filename"])]
+        assert api(messages_url,peers,dict(localId="empty-text",attachments=items))["ok"]
+        blank=api("poll",worker,poll)
+        assert [f["data"] for f in blank["files"]]==["",""]
+        api("poll",worker,dict(poll,report=dict(first_report,id=blank["id"])))
         assert api("fleet",peers)["draftUploads"]
         draft_id=str(uuid.uuid4())
         draft_url=f"/api/sessions/draft-{draft_id}/uploads"
