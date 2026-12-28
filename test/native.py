@@ -173,7 +173,14 @@ max_context_size = 200000
         except urllib.error.HTTPError as exc:
             assert exc.code==400
         failures=[]
-        for agent in ["kimi","opencode","codex", "claude", "pi"]:
+        for mode in ["kimi","opencode","codex", "claude", "pi","app-server"]:
+            agent=mode
+            if mode=="app-server":
+                runner.terminate()
+                runner.wait(timeout=10)
+                runner=subprocess.Popen([binary,"runner","start-sync",tmp],cwd=tmp,
+                    env=dict(env,FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_ACP="[]"))
+                agent="codex"
             assert agent in machine["agents"], machine
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
@@ -190,7 +197,7 @@ max_context_size = 200000
                 api("sessions", task)
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))
-                print(agent, prompt, result["state"], flush=True)
+                print(mode, prompt, result["state"], flush=True)
                 if agent == "kimi":
                     # Kimi ACP requires an interactive account even for custom providers.
                     assert result["state"] == "failed" and result["output"] == "Authentication required", result
@@ -201,7 +208,7 @@ max_context_size = 200000
                     break
                 if agent in ("codex","claude","pi"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
-                    print(agent, "usage", usage, flush=True)
+                    print(mode, "usage", usage, flush=True)
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
