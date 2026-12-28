@@ -2,10 +2,16 @@ name: FunFleet mobile previews
 on:
   workflow_dispatch:
     inputs:
-      android_only:
-        description: Run only the Android build and emulator
-        type: boolean
-        default: false
+      platform:
+        description: Mobile platforms
+        type: choice
+        options: [both, android, ios]
+        default: both
+      ios_runner:
+        description: macOS runner image
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
 permissions:
   contents: read
 jobs:
@@ -13,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(inputs.android_only && '["android"]' || '["android","ios"]') }}
-    runs-on: ${{ matrix.platform == 'android' && 'ubuntu-latest' || 'macos-26' }}
+        platform: ${{ fromJSON(inputs.platform == 'ios' && '["ios"]' || inputs.platform == 'android' && '["android"]' || '["android","ios"]') }}
+    runs-on: ${{ matrix.platform == 'android' && 'ubuntu-latest' || inputs.ios_runner }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
