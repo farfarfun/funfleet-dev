@@ -848,6 +848,8 @@ context_window = 200000
                 raise AssertionError("invalid fork accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==code,exc.code
+        assert api("fleet?thread="+source)["messages"][0]["canForkLatest"]
+        assert "canForkLatest" not in api("fleet?thread="+root)["messages"][0]
         child=api(f"/api/sessions/{source}/fork",dict(latestCompleted=True))["sessionId"]
         assert child!=source and api("/api/sessions/"+child)["session"]["metadata"]["forkedFrom"]==source
         assert api("fleet?thread="+child)["messages"][0]["output"]=="ack-turn-one"

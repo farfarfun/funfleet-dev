@@ -40,7 +40,7 @@
 
 [用量与存储](https://github.com/farfarfun/funfleet-dev/actions/runs/52217804496) 验证控制台按日、模型、Agent 查询，附加空间拒绝查询，三种 CLI 均有用量输出。该轮 Codex 第二轮返回累计值，[修正后](https://github.com/farfarfun/funfleet-dev/actions/runs/52218435251) 测得两轮均为 10 个输入、1 个输出。用量统计仅覆盖保留的会话，默认按 UTC 聚合，模型按请求参数归类。新增 IANA 时区选择，按当地日期聚合和确定 7 天、30 天起点。Actions 52340094528 的 smoke 核对上海、纽约和加德满都的日期及窗口起点，52340465042 的 Web 作业通过时区切换。52341081038 的 Rust 测试通过纽约夏令时开始和结束的日期边界。速率按全轮秒数计算，含等待时间。实时生成速率和上下文窗口占用未验证。尚未验证真实计费和在线账户配额。其他 Agent 的统计范围见下文。
 
-115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。新增已启用 Antigravity ACP 的机器并行调用 agy usage --json，仅读取五小时与周窗口，协议替身待验。真实账户、积分、其他 Agent 与自定义提供商未验证。
+115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。新增已启用 Antigravity ACP 的机器并行调用 agy usage --json，仅读取五小时与周窗口，52364335282 的 smoke 已验证协议替身、异常值和凭据隔离。真实账户、积分、其他 Agent 与自定义提供商未验证。
 
 [已读回执](https://github.com/farfarfun/funfleet-dev/actions/runs/52218171135) 覆盖手动未读冲突、未来版本拒绝、旧回执保留新消息、Flutter 前台自动提交。回执按空间共享，仅在前台显示最新输出后自动提交。离线回执重试另见下文，多设备实测、旧版时间戳迁移尚未验证。
 
@@ -102,7 +102,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 新增 Hub 持久化回复回执，任务结束后等待父会话空闲再转发，Actions 52229846285 已验证幂等登记和单次投递。098、118 支持客户端消息编号登记，同一父子会话已就绪的回复按登记顺序合并，超过 16 KiB 的批次分次入队。Actions 52275306720 已验证合并、系统来源、投递前后重启和防重。Actions 52276812605 验证 SQLite v25 回执迁移、已接受转向的独立登记及每轮回复仅引用一次。未确认转向不触发投递。Actions 52277548169 已验证回执请求区分无效请求、父会话缺失和消息不存在。
 
-055 新增 POST /api/sessions/{id}/fork 的 latestCompleted=true，限已启用项目查询与 app-server 的新 Runner，仅限原工作区已完成的 Codex 纯文本会话。原生独立续聊待验。超时或来源并发变化可能在运行器留下未关联的本地副本。未支持指定历史边界、附件、导入会话及工作树。
+055 新增 POST /api/sessions/{id}/fork 的 latestCompleted=true，限已启用项目查询与 app-server 的新 Runner，仅限原工作区已完成的 Codex 纯文本会话。新增 Flutter 确认创建并打开，仅在 Hub 确认可用时显示。原生独立续聊和客户端待验。超时或来源并发变化可能在运行器留下未关联的本地副本。未支持指定历史边界、附件、导入会话及工作树。
 
 056 支持在分支对话框指定目标机器与工作目录，Actions 52229495362 已验证文本交接和目标拒绝。原会话保持不变，原生历史、附件、文件与草稿不迁移。
 
