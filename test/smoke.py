@@ -653,6 +653,14 @@ print('visible text')
                 cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10)
             assert (job.returncode==0)==(expected=="completed")
             assert api(jobs)["jobs"][0]["status"]==expected
+        countdown=cli("job","set",peer,"clock","--label","clock","--progress","until","--until","+5m")["job"]
+        assert countdown["remaining"]==300 and countdown["total"]==300 and countdown["unit"]=="s"
+        assert cli("job","clear",peer,"clock")["ok"]
+        subprocess.run([binary,"job","run",peer,"meter","--label","meter","--progress","fraction",
+                        "--total","5","--remaining","3","--wake-on-terminal","--","/bin/true"],
+                       cwd=directory,env={"FUNFLEET_TOKEN":admin},check=True,timeout=10)
+        until(lambda:cli("inspect-peer",peer)["messages"][0]["output"]=='Background job "meter" completed.')
+        assert next(j for j in api(jobs)["jobs"] if j["key"]=="meter")["status"]=="completed"
         settings="/api/hub-settings"
         patch=dict(peerSpawnDefaults=dict(agent="codex",models={"codex":"gpt-5.4"}))
         for who,body,code in [(team,patch,403),(team_jwt,patch,403),(admin,dict(peerSpawnDefaults=dict(models={"pi":"--bad"})),400)]:

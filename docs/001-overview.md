@@ -132,11 +132,13 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。虚拟认证器待 CI，未覆盖官方共享 RP、跨域弹窗与 PKCE、30 天刷新、原生系统登录或真机。已签发的 JWT 仍受四小时有效期约束。
+015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、30 天刷新、原生系统登录或真机。已签发的 JWT 仍受四小时有效期约束。
 
-035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。切换流程待 CI，原生 TUI、交互选择器、终端审批和远程 Shell 尚未验证。
+035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，原生 TUI、交互选择器、终端审批和远程 Shell 尚未验证。
 
-104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。替身待 CI，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
+104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
+
+095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 结束后排队一次，待 CI。独立后台模式、进程监视、跨重启恢复、MCP 管理和终止后离线唤醒尚未验证。
 
 ## 差距与验收条件
 
