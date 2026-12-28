@@ -259,6 +259,15 @@ max_context_size = 200000
         for name,choice in [("codex","$format"),("claude","/build")]:
             choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
             assert choices["success"] and choices["output"]==choice,choices
+        peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
+            "--name","isolated CLI","--session-type","worktree","--dir","default","prompt-turn-one"],
+            cwd=tmp,env={"FUNFLEET_TOKEN":token},timeout=10))["thread"]
+        isolated=wait_for(lambda: next((s for s in api("fleet")["sessions"]
+            if s["thread"]==peer and s["state"] not in ("queued","running")), None))
+        assert isolated["state"]=="done" and isolated["output"]=="ack-turn-one",isolated
+        assert isolated["worktree"]=="peer-"+peer.replace("-","")
+        assert (Path(pool)/isolated["worktree"]/"example.txt").read_text()=="first version\n"
+        assert tracked.read_text()=="changed text\n"
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
@@ -311,7 +320,7 @@ max_context_size = 200000
                 if agent in ("codex","claude","pi"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
                     print(mode, "usage", usage, flush=True)
-                    if mode in ("claude","claude-control","app-server") and usage.get("generationMs") is None:
+                    if usage.get("generationMs") is None:
                         failures.append((mode,"missing generation duration",usage))
                     if mode=="claude-control" and not usage.get("contextWindow"):
                         failures.append((agent,"missing context window",usage))
