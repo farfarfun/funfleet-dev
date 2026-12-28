@@ -48,6 +48,7 @@ if sys.argv[1] == "--version":
     sys.exit()
 assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
 assert "FUNFLEET_GITHUB_KEY" not in os.environ
+assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY")) for k in os.environ)
 if sys.argv[1:] == ["app-server"]:
     def read():
         return json.loads(sys.stdin.readline())
@@ -529,8 +530,9 @@ else:
         api("sessions", team, dict(task, prompt="isolated"))
         assert api("poll", runner, poll)["prompt"] == "isolated"
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
+        service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY"))}
         processes.append(subprocess.Popen([binary, "runner", "start-sync", directory],
-            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
+            cwd=directory, env={**service_keys,"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
         machines_url="/api/machines"
@@ -1306,6 +1308,9 @@ print('visible text')
         assert api(stale_route,admin,dict(observed,heartbeatAt=1))["ok"]
         cli("job","set",peer,"progress","--label","sync","--run-id","x")
         assert cli("job","clear",peer,"progress","--expected-run-id","x")["ok"]
+        subprocess.run([binary,"job","run",peer,"fixture","--label","key isolation","--","/usr/bin/python3","-c",
+            'import os; assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY")) for k in os.environ)'],
+            cwd=directory,env={**service_keys,"FUNFLEET_TOKEN":admin},check=True,timeout=10)
         for command,expected in [("/bin/true","completed"),("/bin/false","failed")]:
             job=subprocess.run([binary,"job","run",peer,"fixture","--label","runtime","--progress","unknown","--",command],
                 cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10)
