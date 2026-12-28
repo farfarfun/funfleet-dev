@@ -52,6 +52,11 @@ for line in sys.stdin:
         assert resumed == (params["prompt"][0]["text"] == "follow")
         send(method="session/update",params=dict(sessionId=session,update=dict(
             sessionUpdate="tool_call",toolCallId="7",title="read fixture",status="pending",rawInput={"private":"omit"})))
+        for kind,key in [("allow_always","once"),("allow_once","other")]:
+            send(id=6,method="session/request_permission",params=dict(
+                sessionId=session,toolCall=dict(toolCallId="6",title="ambiguous grant"),
+                options=[dict(kind="allow_once",optionId="once"),dict(kind=kind,optionId=key)]))
+            assert json.loads(sys.stdin.readline())["result"]["outcome"]==dict(outcome="cancelled")
         send(id=7, method="session/request_permission", params=dict(
             sessionId=session, toolCall=dict(toolCallId="7", title="read fixture"),
             options=[dict(kind="allow_once", optionId="once", name="once")]))
