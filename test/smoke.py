@@ -577,6 +577,36 @@ else:
             if terminal.poll() is None:
                 terminal.kill()
                 terminal.wait()
+        import signal
+        pane=Path(directory)/"tmux"
+        pane.write_text("""#!/usr/bin/python3
+import os,sys
+assert sys.argv[1:]==['capture-pane','-p','-t','%42']
+assert not any(k.startswith('FUNFLEET_') for k in os.environ)
+print('visible text')
+""")
+        pane.chmod(0o700)
+        sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux","%42"],env=dict(local_env,PATH=directory))
+        screen=f"sessions/{peer}/screen"
+        try:
+            until(lambda:api(screen,owner_jwt)==dict(readOnly=True,text="visible text\n"))
+            for who,code in [(team,404),(node,401)]:
+                try:
+                    api(screen,who)
+                    raise AssertionError("unauthorized terminal screen")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==code
+            sharing.send_signal(signal.SIGINT)
+            assert sharing.wait(timeout=10)==0
+        finally:
+            if sharing.poll() is None:
+                sharing.kill()
+                sharing.wait()
+        try:
+            api(screen)
+            raise AssertionError("terminal screen retained after disconnect")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
         jobs=f"/api/sessions/{peer}/jobs"
         entry=jobs+"/build-fixture"
         generation=str(uuid.uuid4())
