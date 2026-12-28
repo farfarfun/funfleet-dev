@@ -28,16 +28,16 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --locked
-      - run: cargo build --release --locked --bin funfleet
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: python test/installer.py
         env:
           PYTHONPATH: .
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked --bin funfleet
       - run: python test/desktop.py target/release/${{ matrix.binary }}
       - uses: actions/upload-artifact@v6
         with:

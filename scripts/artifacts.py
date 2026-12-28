@@ -44,6 +44,14 @@ def activate(stage: Path, run: int, target: str = "linux-x64") -> None:
     (bundle / binary).chmod(0o700)
     version = root / str(run)
     current = root / "current"
+    backup = root / ".previous"
+    if os.name == "nt" and backup.is_symlink():
+        if not str(backup.readlink()).isdecimal():
+            raise FileExistsError("发现未知的恢复链接")
+        if not current.is_symlink():
+            backup.rename(current)
+        else:
+            backup.unlink()
     if version.is_symlink():
         raise FileExistsError("版本目录不能使用链接")
     if current.is_symlink():
@@ -58,7 +66,18 @@ def activate(stage: Path, run: int, target: str = "linux-x64") -> None:
     link.symlink_to(version.name, target_is_directory=True)
     bundle.rename(version)
     try:
-        link.replace(current)
+        if os.name == "nt" and current.is_symlink():
+            # Windows cannot replace a directory symlink directly.
+            current.rename(backup)
+            try:
+                link.rename(current)
+            except OSError:
+                backup.rename(current)
+                raise
+        else:
+            link.replace(current)
     except OSError:
         version.rename(bundle)
         raise
+    if os.name == "nt" and backup.is_symlink():
+        backup.unlink()

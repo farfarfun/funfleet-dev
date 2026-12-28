@@ -33,7 +33,12 @@ with TemporaryDirectory() as home:
     database.write_text("retained")
     install(root, 1)
     install(root, 1)
+    if platform.system() == "Windows":
+        (root / "current").rename(root / ".previous")
+        install(root, 1)
+        assert (root / "current" / binary).read_text() == "1"
     install(root, 2)
+    assert not (root / ".previous").is_symlink()
     for bad, page in [(True, "index.html"), (False, "../../../escape"), (False, "missing"), (False, "C:/escape"), (False, "../escape")]:
         try:
             install(root, 3, corrupt=bad, page=page)
