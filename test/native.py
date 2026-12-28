@@ -318,6 +318,26 @@ max_context_size = 200000
         wait_for(lambda:current()["state"]!="running")
         assert current()["state"]=="done" and "steer observed" in current()["output"],current()
         print("app-server streamed text and applied live steering",flush=True)
+        for agent,folder,command in [
+            ("codex",home/"sessions",["codex","exec","--sandbox","read-only","native-import-marker"]),
+            ("claude",Path(tmp)/".claude"/"projects",["claude","-p","native-import-marker","--tools",""]),
+        ]:
+            before=set(folder.rglob("*.jsonl"))
+            subprocess.run(command,cwd=tmp,env={k:v for k,v in env.items() if not k.startswith("FUNFLEET_")},capture_output=True,check=True,timeout=50)
+            files=[p for p in set(folder.rglob("*.jsonl"))-before if "native-import-marker" in p.read_text()]
+            assert len(files)==1,(agent,len(files))
+            command=[binary,"import",agent,tmp,files[0]]
+            record=json.loads(subprocess.check_output(command,env=env,timeout=12))
+            assert record["status"]=="created"
+            assert json.loads(subprocess.check_output(command,env=env,timeout=12))["status"]=="unchanged"
+            active=record["sessionId"]
+            assert current()["output"].strip()=="ack-turn-one"
+            if agent=="claude":
+                api("sessions/"+active,dict(archived=False))
+            api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
+            wait_for(lambda:current()["state"] in ("done","failed"))
+            assert current()["output"]=="history-ok",agent
+            print(agent,"imported and resumed local transcript",flush=True)
     finally:
         for process in [runner, hub]:
             process.terminate()

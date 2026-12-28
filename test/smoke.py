@@ -759,6 +759,43 @@ else:
         final_receipt=api(receipt_url,peers,register)["receipt"]
         assert final_receipt["state"]=="delivered" and final_receipt["deliveredAt"]>=receipt["createdAt"]
         assert api("poll",worker,poll) is None
+        transcript=Path(directory)/"history.jsonl"
+        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker):
+            data="".join(json.dumps(row)+"\n" for row in rows)
+            transcript.write_text(data)
+            proc=subprocess.run([binary,"import",agent,root,transcript],capture_output=True,
+                env={"FUNFLEET_RUNNER_TOKEN":secret},text=True,timeout=10)
+            assert transcript.read_text()==data and (proc.returncode==0)==ok
+            if ok:
+                return json.loads(proc.stdout)
+        identities=[dict(type="session_meta",payload=dict(id=str(uuid.uuid4()),cwd=directory))]
+        def pair(prompt,reply):
+            return [dict(type="response_item",payload=dict(type="message",role=role,
+                content=[dict(type=kind,text=text)])) for role,kind,text in
+                [("user","input_text",prompt),("assistant","output_text",reply)]]
+        original=identities+pair("import","first")
+        result=import_history(original)
+        assert result["status"]=="created" and result["added"]==1
+        thread=result["sessionId"]
+        api("sessions/"+thread,peers,dict(title="retained"))
+        assert import_history(original)["status"]=="unchanged"
+        extra=original+pair("more","second")
+        assert import_history(extra)==dict(status="updated",added=1,sessionId=thread)
+        import_history(original,ok=False)
+        import_history(identities+pair("edited","first"),ok=False)
+        import_history(extra,ok=False,secret=peers)
+        import_history(extra,ok=False,root=Path(directory)/"docs")
+        snapshot=api("fleet?thread="+thread+"&exact="+thread,peers)
+        assert snapshot["sessions"][0]["title"]=="retained"
+        assert [row["output"] for row in snapshot["messages"]]==["second","first"]
+        api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=thread))
+        import_history(extra+pair("third","reply"),ok=False)
+        assert api("poll",worker,poll)["resume"]==identities[0]["payload"]["id"]
+        native=str(uuid.uuid4())
+        claude=[dict(sessionId=native,cwd=directory,type=role,message=dict(content=text))
+                for role,text in [("user","Q"),("assistant","A")]]
+        imported=import_history(claude,"claude")["sessionId"]
+        assert api("fleet?exact="+imported,peers)["sessions"][0]["archived"]==1
     finally:
         for process in reversed(processes):
             process.terminate()

@@ -137,3 +137,7 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 会话内也可使用 `funfleet ping-peer --list --all`、`search-peers`、`inspect-peer`。授权后可用 `funfleet spawn-peer --name 审阅 任务描述`、`funfleet ping-peer 会话ID --wake 消息`。未指定 --wake 时拒绝激活空闲会话，退出码为 5。会话凭据优先于控制台凭据。
 
 在授权的 MCP 发送或派生参数中指定 `"replyVia":"hub"`，Hub 将在目标任务结束且调用方可续聊时，将带来源的回复作为新一轮输入，可能产生费用。每个父会话最多等待 50 条，7 天过期。引用最多 8000 个字符，并受 UTF-8 字节上限限制。
+
+### 导入本地历史
+
+关闭仍在写入该会话的 Agent，在对应执行机使用 Runner 环境和令牌执行 `funfleet import codex <默认工作目录> <会话.jsonl>` 或 `funfleet import claude <默认工作目录> <会话.jsonl>`。命令会把所选记录的用户和助手文本上传到 Hub，请先确认内容可共享。源文件不修改。最多 16 MiB 源文件和 500 轮，上传受 Hub 请求体上限约束。Claude 默认进入已归档，恢复后可续聊。再次导入只追加已有文本记录完全匹配之后的新轮次，冲突时保留原记录。
