@@ -92,11 +92,19 @@ else:
         with urllib.request.urlopen(events, timeout=5) as stream:
             first = read_event(stream)
             assert api("poll", node, poll) is None
-            assert first != read_event(stream)
+            second_event = read_event(stream)
+            assert first != second_event
+        events.add_header("Last-Event-ID", first.decode().split(": ", 1)[1])
         task = dict(id=str(uuid.uuid4()), machine="alpha", agent="codex", prompt="hello 智舰")
         for _ in range(2):
             assert api("sessions", admin, task)["id"] == task["id"]
         assert api("poll", other, poll) is None
+        with urllib.request.urlopen(events,timeout=5) as stream:
+            assert read_event(stream) == second_event
+            assert read_event(stream) != second_event
+        events.add_header("Last-Event-ID","stale:77")
+        with urllib.request.urlopen(events,timeout=5) as stream:
+            assert read_event(stream) != second_event
         assert not api("fleet", team)["machines"]
         assert api("poll", runner, poll) is None
         assert not api("fleet?thread=" + task["id"], team)["messages"]
