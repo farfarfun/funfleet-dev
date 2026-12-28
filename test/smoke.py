@@ -271,10 +271,13 @@ else:
         assert results[0][1]["readState"]==results[1][1]["readState"]
         assert results[0][1]["readState"]["manualUnread"]
         try:
-            api(receipt,team_jwt,manual,method="PUT")
+            api("/api/sessions/legacy/read-state",team_jwt,manual,method="PUT")
             raise AssertionError("cross-namespace acknowledgement")
         except urllib.error.HTTPError as exc:
             assert exc.code==404
+        # Both namespaces intentionally have the same root ID. Only the owner saw output.
+        assert not api("fleet?thread="+root,team_jwt)["page"]["manualUnread"]
+        assert api(receipt,team_jwt,manual,method="PUT")["contentRevision"]==0
         for body,code in [(manual,409),(dict(type="read",readRevision=rev+1,expectedVersion=1),400)]:
             try:
                 mark(body)
@@ -285,6 +288,7 @@ else:
         assert stale["readState"]["manualUnread"] and stale["readState"]["readRevision"]==rev
         assert not mark(dict(type="read",readRevision=rev,expectedVersion=stale["readState"]["version"]))["readState"]["manualUnread"]
         assert not api("fleet?unread=true")["sessions"]
+        assert api("fleet?thread="+root,team_jwt)["page"]["manualUnread"]
         notes = f"/api/sessions/{root}/scratchlist"
         note = dict(entryId="one",text="not sent")
         for _ in range(2):
