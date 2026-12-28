@@ -62,6 +62,9 @@ else:
         db.execute("CREATE TABLE sessions(id TEXT PRIMARY KEY,machine TEXT,agent TEXT,prompt TEXT,"
                    "state TEXT DEFAULT 'queued',created INTEGER DEFAULT(unixepoch()),started INTEGER,output TEXT DEFAULT '')")
         db.execute("INSERT INTO sessions(id,machine,agent,prompt,state) VALUES('legacy','alpha','codex','old','done')")
+    acp = Path(directory) / "opencode"
+    acp.write_bytes(Path("test/acp_fixture.py").read_bytes())
+    acp.chmod(0o755)
     mock.chmod(0o755)
     processes = []
     try:
@@ -80,7 +83,7 @@ else:
             assert api("sessions", admin, task)["id"] == task["id"]
         assert api("poll", other, poll) is None
         processes.append(subprocess.Popen([binary, "runner", "start", directory],
-            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory}))
+            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory, "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
         sessions = api("fleet")["sessions"]
         assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
@@ -125,6 +128,26 @@ else:
         api(path, admin, dict(archived=True))
         api(path, method="DELETE")
         assert not api(history)["messages"]
+        acp_root = str(uuid.uuid4())
+        for allow in [True, False]:
+            msg = dict(task, id=acp_root, agent="opencode")
+            if not allow:
+                msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow")
+            api("sessions", admin, msg)
+            until(lambda: api("fleet")["approvals"])
+            request = api("fleet")["approvals"][0]
+            assert request["task"] == msg["id"] and "read fixture" in request["details"]
+            route = "sessions/" + msg["id"] + "/decision"
+            decision = dict(key=request["key"], allow=allow)
+            for who, body, status in [(node, decision, 401), (admin, dict(decision, key="wrong"), 409)]:
+                try:
+                    api(route, who, body)
+                    raise AssertionError("accepted unauthorized or stale approval")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code == status
+            api(route, admin, decision)
+            until(lambda: api("fleet")["sessions"][0]["state"] == "done")
+            assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
     finally:
         for process in reversed(processes):
             process.terminate()
