@@ -147,6 +147,8 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as pool
     home.mkdir()
     (home / "config.toml").write_text(f'''model_provider = "fixture"
 model = "gpt-5.4"
+features.tool_search = false
+features.non_prefixed_mcp_tool_names = false
 [model_providers.fixture]
 name = "fixture"
 base_url = "{url}/v1"
