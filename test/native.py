@@ -356,7 +356,9 @@ def verify_opencode(tmp, env):
         return json.loads(subprocess.check_output(command,cwd=tmp,env=env,timeout=15))
     listing="/api/opencode/sessions?machineId=test&cwd=default"
     rows=api(listing)["sessions"]
-    assert any(row["id"]==session and "hapiSessionId" not in row for row in rows),rows
+    match=next(row for row in rows if row["id"]==session)
+    assert "hapiSessionId" not in match and match["lastUserMessage"]=="prompt-turn-one",match
+    assert api("/api/opencode/sessions?cwd=default")["machineId"]=="test"
     assert not api(listing.replace("default","docs"))["sessions"]
     route="/api/opencode/import-sessions"
     request=dict(machineId="test",cwd="default",sessionIds=[session])
@@ -364,7 +366,7 @@ def verify_opencode(tmp, env):
     assert result["success"] and result["results"][0]["action"]=="created",result
     root=result["results"][0]["hapiSessionId"]
     assert any(row.get("hapiSessionId")==root for row in api(listing)["sessions"])
-    assert api(route,request)["results"][0]["action"]=="unchanged"
+    assert api(route,dict(sessionIds=[session]))["results"][0]["action"]=="unchanged"
     assert not api(route,dict(request,cwd="docs"))["success"]
     try:
         api(route,dict(request,sessionIds=["../../other"]))
