@@ -12,6 +12,7 @@ def send(**fields):
     print(json.dumps(dict(jsonrpc="2.0", **fields)), flush=True)
 
 
+print("Initializing ACP",flush=True)
 session = "session-abc"
 for line in sys.stdin:
     req = json.loads(line)

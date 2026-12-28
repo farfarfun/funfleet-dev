@@ -1,0 +1,36 @@
+name: FunFleet desktop binaries
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos-arm64
+            binary: funfleet
+          - os: windows-2025
+            platform: windows-x64
+            binary: funfleet.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked --bin funfleet
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python test/desktop.py target/release/${{ matrix.binary }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: funfleet-${{ matrix.platform }}
+          path: target/release/${{ matrix.binary }}
+          if-no-files-found: error
