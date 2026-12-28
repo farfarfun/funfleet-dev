@@ -374,8 +374,27 @@ else:
                 data=b'{"cloudflareAccess":true}',headers={"Content-Type":"application/json","Cf-Access-Jwt-Assertion":jwt})
             with urllib.request.urlopen(req,timeout=3) as response:
                 return json.load(response)["token"]
-        valid=assertion()
-        assert api("fleet",cf(valid))["owner"]
+        deadline=int(time.time())+300
+        valid=assertion(exp=deadline)
+        for jwt,limit in [(valid,deadline),(assertion(exp=deadline+86400),None)]:
+            issued=cf(jwt)
+            payload=issued.split(".")[1]
+            decoded=json.loads(base64.urlsafe_b64decode(payload+"=="))
+            assert decoded["exp"]==(limit or decoded["iat"]+14400)
+            assert api("fleet",issued)["owner"]
+        import http.client
+        duplicate=http.client.HTTPConnection("127.0.0.1",7310,timeout=3)
+        try:
+            body=b'{"cloudflareAccess":true}'
+            duplicate.putrequest("POST","/api/auth")
+            duplicate.putheader("Content-Type","application/json")
+            duplicate.putheader("Content-Length",str(len(body)))
+            duplicate.putheader("Cf-Access-Jwt-Assertion",valid)
+            duplicate.putheader("Cf-Access-Jwt-Assertion",valid)
+            duplicate.endheaders(body)
+            assert duplicate.getresponse().status==401
+        finally:
+            duplicate.close()
         for jwt,status in [(valid[:-6]+"AAAAAA",401),("",401),(assertion(exp=1),401),
                 (assertion(aud="wrong"),401),(assertion(iss="wrong"),401),
                 (assertion(nbf=int(time.time())+600),401),(assertion(email="other@example.com"),403)]:

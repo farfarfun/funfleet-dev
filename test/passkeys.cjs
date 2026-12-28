@@ -94,6 +94,10 @@ const {join,resolve} = require('node:path');
       const row=db.prepare('SELECT length(digest) n,expires-unixepoch() ttl FROM passkey_sessions').get();
       assert.equal(row.n,32);
       assert.ok(row.ttl>2591970 && row.ttl<=2592000);
+      const {expires}=db.prepare('UPDATE passkey_sessions SET expires=unixepoch()+120 RETURNING expires').get();
+      const short=await api('auth','POST',null,{passkeySession:expired.passkeySession});
+      assert.equal(JSON.parse(Buffer.from(short.token.split('.')[1],'base64url')).exp,expires);
+      assert.equal((await api('v1/fleet','GET',short.token)).owner,false);
       db.exec('UPDATE passkey_sessions SET expires=unixepoch()');
     }finally{db.close();}
     await api('auth','POST',null,{passkeySession:expired.passkeySession},401);
