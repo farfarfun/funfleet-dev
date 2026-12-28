@@ -49,6 +49,14 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --no-web-resources-cdn
+      - name: Verify share target in Chromium
+        timeout-minutes: 3
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright-core@1.66.1
+          python3 -m http.server 8301 --bind 127.0.0.1 --directory build/web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          CHROME_BIN="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/browser/node_modules" node test/share.cjs
       - uses: actions/upload-artifact@v6
         with:
           name: funfleet-web
