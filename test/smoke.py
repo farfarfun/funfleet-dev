@@ -690,7 +690,45 @@ else:
         assert api("/api/sessions/"+copy)["session"]["metadata"]["conversationBranch"]["state"]=="launching"
         remote=api("poll",other,poll)
         assert remote["id"]==copy and remote["resume"] is None and task["prompt"] in remote["prompt"]
-        api("poll",other,dict(poll,report=dict(id=copy,success=True,output="remote",resume=str(uuid.uuid4()))))
+        snapshot_poll=dict(poll,project=True,pinned_fork=True)
+        native_id=str(uuid.uuid4())
+        turn_id=str(uuid.uuid4())
+        report=dict(id=copy,success=True,output="remote",resume=native_id,codex_turn=turn_id)
+        api("poll",other,dict(snapshot_poll,report=report))
+        base=f"/api/sessions/{copy}"
+        preview=api(base+"/fork-preview",admin,dict(intent="current"))
+        assert preview["boundary"]["nativeTurnId"]==turn_id
+        assert preview["counts"]==dict(kept=2,excluded=0)
+        for token in [node,team]:
+            try:
+                api(base+"/fork-preview",token,dict(intent="current"))
+                raise AssertionError("unauthorized preview")
+            except urllib.error.HTTPError as exc:
+                assert exc.code in (401,404,409)
+        def snapshot_job():
+            incoming=api("poll",other,snapshot_poll)
+            if not incoming:
+                return False
+            job=incoming["project"]
+            assert job["view"]==dict(action="forksnapshot",native=native_id,turn=turn_id,workspace="default"),job
+            # A new message in flight must invalidate a reviewed snapshot.
+            api(base+"/messages",admin,dict(text="concurrent",localId="added"))
+            result=dict(id=job["id"],success=True,output=str(uuid.uuid4()))
+            active=api("poll",other,dict(snapshot_poll,result=result))
+            assert active["resume"]==native_id and active["prompt"]=="concurrent"
+            api("poll",other,dict(snapshot_poll,report=dict(report,id=active["id"],codex_turn=str(uuid.uuid4()))))
+            return True
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending=pool.submit(api,base+"/fork",admin,dict(latestCompleted=True,boundary=preview["boundary"]),timeout=15)
+            until(snapshot_job)
+            try:
+                pending.result()
+                raise AssertionError("source changed while forking")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409 and json.load(exc)["code"]=="boundary_moved"
+        assert api("fleet?thread="+copy)["messages"][0]["canRewind"]
+        api("poll",other,poll)
+        assert "canForkLatest" not in api("fleet?thread="+copy)["messages"][0]
         api("sessions/"+copy,admin,dict(archived=True))
         api("sessions/"+copy,method="DELETE")
         assert len(api(history)["messages"])==2
