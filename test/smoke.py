@@ -192,6 +192,8 @@ if sys.argv[0].endswith("claude"):
     if prompt.startswith("claude-mode-"):
         assert sys.argv[sys.argv.index("--permission-mode")+1]==prompt.split("-")[-1]
         assert sys.argv[sys.argv.index("--resume")+1]==key
+        assert sys.argv[sys.argv.index("--model")+1]=="claude-sonnet-4-6"
+        assert sys.argv[sys.argv.index("--effort")+1]=="high"
         assert sys.argv[sys.argv.index("--tools")+1]==""
     print(json.dumps(dict(type="assistant",message=dict(content=[dict(type="tool_use",id="agent",name="Agent")]))))
     print(json.dumps(dict(type="assistant",parent_tool_use_id="agent",message=dict(content=[dict(type="tool_use",id="a",name="Read")]))))
@@ -898,7 +900,24 @@ else:
             raise AssertionError("peer writes enabled in persistent plan")
         except urllib.error.HTTPError as exc:
             assert exc.code==400
+        for who,route,body,code in [(node,"model",dict(model="fast"),401),(team,"model",dict(model="fast"),404),
+                (admin,"model",dict(model="--bad"),400),(admin,"model",dict(model="gpt-5.4",effort="high"),400),
+                (admin,"effort",dict(effort="low"),400),(admin,"model-reasoning-effort",dict(modelReasoningEffort="bad"),400)]:
+            try:
+                api(base+"/"+route,who,body)
+                raise AssertionError("invalid session configuration")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        assert api(base+"/model",admin,dict(model="gpt-5.4"))["ok"]
+        reasoning=base+"/model-reasoning-effort"
+        assert api(reasoning,admin,dict(modelReasoningEffort="xhigh"))["ok"]
+        assert api(base)["session"]["modelReasoningEffort"]=="xhigh"
         api(base+"/messages",admin,dict(localId="plan-test",text="planned continuation"))
+        try:
+            api(base+"/model",admin,dict(model=None))
+            raise AssertionError("changed model during queued work")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         try:
             api(collab,admin,dict(mode="default"))
             raise AssertionError("changed plan with queued work")
@@ -907,8 +926,12 @@ else:
         assert api("poll",other,poll) is None
         planned=api("poll",other,capable)
         assert planned["plan"] and planned["resume"]==native_id
+        assert planned["model"]=="gpt-5.4" and planned["effort"]=="xhigh"
         api("poll",other,dict(capable,report=dict(report,id=planned["id"],codex_turn=str(uuid.uuid4()))))
         assert api(collab,admin,dict(mode="default"))==dict(ok=True)
+        api(reasoning,admin,dict(modelReasoningEffort=None))
+        api(base+"/model",admin,dict(model=None))
+        assert api(base)["session"]["model"] is None and api(base)["session"]["modelReasoningEffort"] is None
         api("sessions/"+copy,admin,dict(archived=True))
         api("sessions/"+copy,method="DELETE")
         assert len(api(history)["messages"])==2
@@ -981,6 +1004,10 @@ else:
         until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
         claude_id=api("fleet")["sessions"][0]["thread"]
         assert api("fleet?thread="+claude_id)["messages"][0]["tools"]==[dict(id="agent",title="Agent",status="completed"),dict(id="a",parentId="agent",title="Read",status="completed")]
+        claude_base=f"/api/sessions/{claude_id}"
+        api(claude_base+"/model",admin,dict(model="claude-sonnet-4-6",effort="medium"))
+        assert api(claude_base)["session"]["effort"]=="medium"
+        api(claude_base+"/effort",admin,dict(effort="high"))
         for mode in ("plan","default"):
             subprocess.run([binary,"set-mode",claude_id[:8],mode],env={"FUNFLEET_TOKEN":admin},check=True,timeout=8)
             assert api("fleet?exact="+claude_id)["sessions"][0]["permissionMode"]==mode
