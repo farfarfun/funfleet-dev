@@ -109,3 +109,9 @@ Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小�
 ## Codex 交互模式
 
 设置 FUNFLEET_CODEX_APP_SERVER=1 后再启动 Runner，可改用 Codex app-server。默认仍走 exec。两种方式均限制为只读。交互模式拒绝提升工具权限，支持回答非敏感问题，等待回答的时间计入任务时限。切勿把密钥填入回答框。
+
+Claude 可设置 FUNFLEET_CLAUDE_CONTROL=1 使用双向 JSON 控制通道。工具仍禁用。Codex app-server 启用后会尝试发现可用模型。快速模式由用户单轮选择，可能产生额外费用。
+
+## 会话后台任务
+
+funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet job run 会话ID 任务键 --label 名称 --progress unknown -- 命令 参数 启动本机前台监督程序。监督程序每 30 秒发送心跳，子进程退出后按退出状态更新。终端退出可能中断监督，超过 15 分钟没有心跳时，侧栏只提示超时。此功能不会从 Hub 向执行机下发命令。

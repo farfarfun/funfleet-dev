@@ -374,6 +374,35 @@ else:
         assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
 
+        jobs=f"/api/sessions/{peer}/jobs"
+        entry=jobs+"/build-fixture"
+        generation=str(uuid.uuid4())
+        assert api(entry,admin,dict(label="sample",runId=generation,total=10,done=1),method="PUT")["job"]["status"]=="running"
+        assert cli("job","list",peer)["jobs"][0]["stale"] is False
+        assert cli("inspect-peer",peer)["session"]["attachedJob"]["done"]==1
+        for body,verb,code in [(dict(label="replacement",runId="other"),"PUT",409),
+                               (dict(done=-1),"PATCH",400),(dict(expectedRunId="old"),"PATCH",409),
+                               (dict(startedAt=1),"PATCH",400)]:
+            try:
+                api(entry,admin,body,method=verb)
+                raise AssertionError("invalid job write accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        assert api(entry,admin,dict(expectedRunId=generation,done=9),method="PATCH")["job"]["done"]==9
+        try:
+            api(jobs,team)
+            raise AssertionError("cross-namespace job read")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
+        api(entry,admin,dict(expectedRunId=generation,status="completed"),method="PATCH")
+        assert cli("inspect-peer",peer)["session"]["attachedJob"] is None
+        api(entry+"?expectedRunId="+generation,method="DELETE")
+        assert not api(jobs)["jobs"]
+        for command,expected in [("/bin/true","completed"),("/bin/false","failed")]:
+            job=subprocess.run([binary,"job","run",peer,"fixture","--label","runtime","--progress","unknown","--",command],
+                cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10)
+            assert (job.returncode==0)==(expected=="completed")
+            assert api(jobs)["jobs"][0]["status"]==expected
         settings="/api/hub-settings"
         patch=dict(peerSpawnDefaults=dict(agent="codex",models={"codex":"gpt-5.4"}))
         for who,body,code in [(team,patch,403),(team_jwt,patch,403),(admin,dict(peerSpawnDefaults=dict(models={"pi":"--bad"})),400)]:
