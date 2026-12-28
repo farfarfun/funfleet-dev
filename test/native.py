@@ -850,7 +850,19 @@ context_window = 200000
                 assert exc.code==code,exc.code
         assert api("fleet?thread="+source)["messages"][0]["canForkLatest"]
         assert "canForkLatest" not in api("fleet?thread="+root)["messages"][0]
-        child=api(f"/api/sessions/{source}/fork",dict(latestCompleted=True))["sessionId"]
+        route=f"/api/sessions/{source}/fork"
+        preview=api(route+"-preview",dict(intent="current"))
+        assert preview["mode"]=="latestCompleted" and preview["counts"]==dict(kept=2,excluded=0)
+        assert [row["id"] for row in preview["keptTail"]]==[source,"reply:"+source] and not preview["excluded"]
+        boundary=preview["boundary"]
+        assert boundary["tailSeq"]==preview["keptTail"][-1]["seq"]
+        for changed in [dict(epoch=boundary["epoch"]+1),dict(tailSeq=1),dict(sourceActive=True)]:
+            try:
+                api(route,dict(latestCompleted=True,boundary=dict(boundary,**changed)))
+                raise AssertionError("moved boundary accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409 and json.load(exc)["code"]=="boundary_moved"
+        child=api(route,dict(latestCompleted=True,boundary=boundary))["sessionId"]
         assert child!=source and api("/api/sessions/"+child)["session"]["metadata"]["forkedFrom"]==source
         assert api("fleet?thread="+child)["messages"][0]["output"]=="ack-turn-one"
         api("sessions",dict(id=str(uuid.uuid4()),thread=child,machine="test",agent="codex",prompt="prompt-turn-two"))
