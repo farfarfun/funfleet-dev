@@ -48,7 +48,7 @@
 
 [Hub 设置及引用选择器](https://github.com/farfarfun/funfleet-dev/actions/runs/52219575549) 验证默认 Agent 与模型、附加空间只读、Flutter 保存、插入完整会话 ID 和带空格文件名。Hub 设置支持所有者设置 spawn-peer 默认 Agent 及模型。113、118 新增 name_once、单会话锁定和 PATCH 会话标题，已通过 Actions 52237403638。未支持会话摘要、翻译、错误自动恢复、默认转向和默认权限切换。
 
-[工具调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52219887764) 验证模拟 Codex、Claude 和 ACP 调用状态及精简视图。073 默认收集前 32 个调用的 ID、标题、状态以及可用的耗时、退出码。仅在 Runner 和 Hub 同时配置 FUNFLEET_TOOL_DETAILS=1 时保存 Codex 命令及输出，各最多 2048 字节，明文可能含敏感信息，仅在可信环境启用。关闭开关不会删除已保存的历史。新增详情待 CI。实际厂商工具调用、多层子任务、状态断线恢复尚未验证。
+[工具调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52219887764) 验证模拟 Codex、Claude 和 ACP 调用状态及精简视图。073 默认收集前 32 个调用的 ID、标题、状态以及可用的耗时、退出码。仅在 Runner 和 Hub 同时配置 FUNFLEET_TOOL_DETAILS=1 时保存 Codex 命令及输出，各最多 2048 字节，明文可能含敏感信息，仅在可信环境启用。关闭开关不会删除已保存的历史。新增详情已通过 Actions 52248608270。实际厂商工具调用、多层子任务、状态断线恢复尚未验证。
 
 Web 支持同源 URL 片段预填和手工确认，Flutter 用访问令牌换取 4 小时 JWT，快照请求在 401 时重试一次。密钥每次启动重建，原有控制台 Bearer 保留兼容。未验证原生绑定、扫码、设备撤销、持久安全存储、完整 REST 契约与其他请求自动重放。
 
@@ -102,7 +102,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。仅默认工作目录，不含工具、图片、分叉父历史、Claude 旋转 ID、跨设备选择器与其他 Agent。
 
-016 同源 Web 支持 Cloudflare Access，Rust 校验 RS256、签发方、受众、有效期与邮箱白名单。Actions 52230752153 使用临时 RSA 密钥验证合法登录、拒绝错误签名与错误声明，真实边缘登录、在线密钥轮换和原生客户端未验证。
+016 同源 Web 支持 Cloudflare Access，Rust 校验 RS256、签发方、受众、有效期与邮箱白名单。Actions 52230752153 使用临时 RSA 密钥验证合法登录、拒绝错误签名与错误声明，新增未知密钥编号提前刷新、30 秒限频和网络故障时保留未过期缓存，回环测试待 CI。真实边缘登录、在线密钥轮换和原生客户端未验证。
 
 018 Actions 52231499028 已验证 Linux Runner 后台启动、重启、停止接单和日志路径。跨平台后台行为、系统自启动与断网退出未验证。
 
