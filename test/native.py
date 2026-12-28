@@ -873,6 +873,15 @@ context_window = 200000
         wait_for(lambda: api("fleet?thread="+child)["messages"][0]["state"]=="done")
         assert api("fleet?thread="+child)["messages"][0]["output"]=="history-ok"
         assert len(api("fleet?thread="+source)["messages"])==1
+        nested_route=f"/api/sessions/{child}/fork"
+        last=api("fleet?thread="+child)["messages"][0]
+        assert last["canForkBefore"]
+        nested_preview=api(nested_route+"-preview",dict(intent="message",messageId=last["id"]))
+        nested=api(nested_route,dict(messageId=last["id"],boundary=nested_preview["boundary"]))["sessionId"]
+        assert len(api("fleet?thread="+nested)["messages"])==1
+        api("sessions",dict(id=str(uuid.uuid4()),thread=nested,machine="test",agent="codex",prompt="prompt-turn-two"))
+        wait_for(lambda: api("fleet?thread="+nested)["messages"][0]["state"] in ("done","failed"))
+        assert api("fleet?thread="+nested)["messages"][0]["output"]=="history-ok"
         local=str(uuid.uuid4())
         api(f"/api/sessions/{source}/messages",dict(localId=local,text="omit-on-fork"))
         wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
