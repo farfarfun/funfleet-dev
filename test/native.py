@@ -932,7 +932,7 @@ context_window = 200000
         wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
         assert api("fleet?thread="+source)["messages"][0]["output"]=="history-ok"
         handoff_source=source
-        fork_usage=[api("fleet?thread="+thread)["messages"][0]["usage"] for thread in (child,earlier,source)]
+        fork_usage=[api("fleet?thread="+thread)["messages"][0]["usage"] for thread in (child,nested,earlier,source)]
         print("Codex native fork continued separately",fork_usage,flush=True)
         active=peer_target
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
@@ -1183,7 +1183,7 @@ context_window = 200000
             finally:
                 runner.terminate()
                 runner.wait(timeout=10)
-        assert all(u["inputTokens"]==10 and u["outputTokens"]==1 for u in fork_usage),fork_usage
+        assert all(u["inputTokens"]==10 and u["outputTokens"]==1 and u["cacheReadTokens"]==2 for u in fork_usage),fork_usage
     finally:
         for process in [runner, hub]:
             process.terminate()
