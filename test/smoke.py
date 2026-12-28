@@ -2226,12 +2226,37 @@ print('visible text')
         assert [row["output"] for row in snapshot["messages"]]==["second","first"]
         api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=thread))
         import_history(extra+pair("third","reply"),ok=False)
-        assert api("poll",worker,poll)["resume"]==identities[0]["payload"]["id"]
+        ongoing=api("poll",worker,poll)
+        assert ongoing["resume"]==identities[0]["payload"]["id"]
+        agents=dict(poll,agents=["codex","claude","pi"])
+        api("poll",worker,dict(agents,report=dict(first_report,id=ongoing["id"],resume=ongoing["resume"])))
         native=str(uuid.uuid4())
         claude=[dict(sessionId=native,cwd=directory,type=role,message=dict(content=text))
                 for role,text in [("user","Q"),("assistant","A")]]
         imported=import_history(claude,"claude")["sessionId"]
         assert api("fleet?exact="+imported,peers)["sessions"][0]["archived"]==1
+        api("sessions/"+imported,peers,dict(archived=False))
+        def resume_claude(expected,next_id):
+            job=dict(task,id=str(uuid.uuid4()),thread=imported,agent="claude",prompt="Q2")
+            api("sessions",peers,job)
+            running=api("poll",worker,agents)
+            assert running["id"]==job["id"] and running["resume"]==expected
+            api("poll",worker,dict(agents,report=dict(first_report,id=job["id"],output="A2",resume=next_id)))
+        changed=str(uuid.uuid4())
+        resume_claude(native,changed)
+        resumed=[dict(row,sessionId=changed) for row in claude]+[
+            dict(sessionId=changed,cwd=directory,type=role,message=dict(content=text))
+            for role,text in [("user","Q2"),("assistant","A2"),("user","Q3"),("assistant","A3")]]
+        assert import_history(resumed,"claude")==dict(sessionId=imported,status="updated",added=1)
+        assert import_history(resumed,"claude")["status"]=="unchanged"
+        import_history(claude,"claude",ok=False)
+        import_history([dict(resumed[0],message=dict(content="changed")),*resumed[1:]],"claude",ok=False)
+        collision=str(uuid.uuid4())
+        other_history=[dict(row,sessionId=collision) for row in claude]
+        other_id=import_history(other_history,"claude")["sessionId"]
+        resume_claude(changed,collision)
+        assert import_history(other_history,"claude")["sessionId"]==other_id
+        resume_claude(changed,changed)
         pi_rows=[dict(type="session",id=str(uuid.uuid4()),cwd=directory),
                  dict(type="message",id="a",parentId=None,message=dict(role="user",content="Q")),
                  dict(type="message",id="b",parentId="a",message=dict(role="assistant",content="A"))]

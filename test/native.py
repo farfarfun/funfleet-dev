@@ -991,6 +991,7 @@ context_window = 200000
                 assert not api(listing.replace("default","docs"))["sessions"]
                 row,=api(listing)["sessions"]
                 assert row["hapiSessionId"]==active and "native-import-marker" in row["title"],row
+                assert row["messageCount"]==2,row
                 request=dict(machineId="test",sessionIds=[row["id"]])
                 route=f"/api/{agent}/import-sessions"
                 assert not api(route,dict(request,cwd="docs"))["success"]
