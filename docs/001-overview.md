@@ -72,7 +72,7 @@ Claude 双向模式仅开放初始化、消息、上下文查询，工具请求�
 
 [模型目录与控制模式](https://github.com/farfarfun/funfleet-dev/actions/runs/52222809133) 使用真实 Codex 获取 6 个模型并接受快速模式参数，Claude 双向初始化、带图输入、两轮恢复、增量回复与上下文查询通过，模型服务均为测试替身。计费、厂商实际处理速度和完整权限切换未验证。
 
-后台任务支持前台监督进程、30 秒心跳、状态与进度、同名任务代际校验。分离进程、终态唤醒、长时间离线补报和定时心跳实测未验证。
+后台任务支持前台监督进程、30 秒心跳、状态与进度、同名任务代际校验。分离进程、终态唤醒与短时离线补报已验证，定时心跳实测待 CI，长时间断网未验证。
 
 生成图片仅支持内联 PNG，最长边 2048 像素，Base64 最多 180000 字符，受整轮输出限额约束。其他格式、真实生成服务和大图未验证。
 
@@ -138,7 +138,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
 
-095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。新增系统唤醒提示及终止时 Hub 离线、两次重启后单次投递测试，待 CI。Windows 使用仅等待权限的进程句柄，macOS 核对进程启动时间。桌面监视及后台执行待 CI，取消竞态尚未验证。
+095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。Actions 52246022088 验证系统唤醒提示及终止时 Hub 离线、两次重启后单次投递。Windows 使用仅等待权限的进程句柄，macOS 核对进程启动时间。新增登记后启动前的双向确认。桌面监视、父端取消与 30 秒真实心跳待 CI，迟到的登记请求与合并竞态未验证。
 
 071 Claude 多选题支持逐项勾选、补充文字和显式提交，按原始选项顺序以逗号加空格连接。Codex 和 Claude 均跳过敏感问题。待 Actions 真实 Claude CLI 与回环模型验证，多种 Agent 的复杂题型尚未验证。
 

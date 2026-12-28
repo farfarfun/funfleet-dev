@@ -665,6 +665,11 @@ print('visible text')
                 cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10)
             assert (job.returncode==0)==(expected=="completed")
             assert api(jobs)["jobs"][0]["status"]==expected
+        cancelled=subprocess.run([binary,"job","supervise",peer,"cancelled","--label","cancelled",
+            "--progress","unknown","--","/bin/sh","-c","touch unexpected"],input=b"",capture_output=True,
+            env={"FUNFLEET_TOKEN":admin},cwd=directory,timeout=15)
+        assert cancelled.returncode and cancelled.stdout==b"registered\n" and not (Path(directory)/"unexpected").exists()
+        assert next(j for j in api(jobs)["jobs"] if j["key"]=="cancelled")["status"]=="failed"
         log=Path(directory)/"supervisor.log"
         def detached(path,command):
             return subprocess.run([binary,"job","run",peer,"background","--label","background",
@@ -680,6 +685,14 @@ print('visible text')
             assert detached(log,"touch stolen").returncode!=0
             assert detached(Path(directory)/"other.log","touch stolen").returncode!=0
             assert not (Path(directory)/"stolen").exists()
+            initial=background()
+            for _ in range(45):
+                time.sleep(1)
+                latest=background()
+                if latest["heartbeatAt"]>initial["heartbeatAt"]:
+                    break
+            assert latest["heartbeatAt"]-initial["heartbeatAt"]>=29000
+            assert latest["runId"]==initial["runId"] and latest["status"]=="running"
         finally:
             (Path(directory)/"release").touch()
         until(lambda:background()["status"]=="completed")
