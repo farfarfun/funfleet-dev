@@ -894,6 +894,24 @@ context_window = 200000
         api("sessions",dict(id=str(uuid.uuid4()),thread=earlier,machine="test",agent="codex",prompt="prompt-turn-two"))
         wait_for(lambda: api("fleet?thread="+earlier)["messages"][0]["state"]=="done")
         assert api("fleet?thread="+earlier)["messages"][0]["output"]=="history-ok"
+        undo=f"/api/sessions/{source}/rewind"
+        for data,code in [(dict(messageLocalId=local),400),(dict(messageLocalId=local,boundary=prior["boundary"]),409)]:
+            try:
+                api(undo,data)
+                raise AssertionError("unconfirmed rewind accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code,exc.code
+        preview=api(route+"-preview",dict(intent="rewind",messageLocalId=local))
+        assert preview["mode"]=="rewind" and len(preview["excluded"])==2
+        assert api(undo,dict(messageLocalId=local,boundary=preview["boundary"]))==dict(success=True)
+        assert len(api("fleet?thread="+source)["messages"])==1
+        archive=next(s["thread"] for s in api("fleet?archived=true")["sessions"] if s["metadata"]["forkedFrom"]==source)
+        assert api("fleet?thread="+archive)["messages"][0]["prompt"]=="omit-on-fork"
+        api(f"/api/sessions/{source}/messages",dict(localId=local,text="omit-on-fork"))
+        assert len(api("fleet?thread="+source)["messages"])==1
+        api("sessions",dict(id=str(uuid.uuid4()),thread=source,machine="test",agent="codex",prompt="prompt-turn-two"))
+        wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
+        assert api("fleet?thread="+source)["messages"][0]["output"]=="history-ok"
         print("Codex native fork continued separately",flush=True)
         active=peer_target
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
