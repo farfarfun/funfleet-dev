@@ -108,6 +108,17 @@ class Model(BaseHTTPRequestHandler):
             usage = dict(input_tokens=10, output_tokens=1)
             event("message_start", message=dict(id="msg_1", type="message", role="assistant",
                   model="claude-sonnet-4-6", content=[], usage=usage, stop_reason=None))
+            if "native-claude-ask" in text:
+                if "toolu_question" not in text:
+                    question=dict(question="Choose a color",header="Color",multiSelect=False,
+                        options=[dict(label="Blue",description="Cool"),dict(label="Red",description="Warm")])
+                    event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_question",name="AskUserQuestion",input={}))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(questions=[question]))))
+                    event("content_block_stop",index=0)
+                    event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
+                    event("message_stop")
+                    return
+                answer="reply observed" if "Turquoise" in text else "missing answer"
             event("content_block_start", index=0, content_block=dict(type="text", text=""))
             event("content_block_delta", index=0, delta=dict(type="text_delta", text=answer))
             if "claude-stream-start" in text:
@@ -318,6 +329,16 @@ max_context_size = 200000
         wait_for(lambda:current()["state"]!="running")
         assert current()["state"]=="done" and "steer observed" in current()["output"],current()
         print("app-server streamed text and applied live steering",flush=True)
+        active=str(uuid.uuid4())
+        api("sessions",dict(id=active,agent="claude",machine="test",prompt="native-claude-ask"))
+        wait_for(lambda:api("fleet")["approvals"] or current()["state"] in ("done","failed"))
+        pending=api("fleet")["approvals"]
+        assert len(pending)==1 and pending[0]["question"]==1,current()
+        assert json.loads(pending[0]["details"])["question"]=="Choose a color"
+        api("sessions/"+active+"/decision",dict(key=pending[0]["key"],allow=True,answer="Turquoise"))
+        wait_for(lambda:current()["state"] in ("done","failed"))
+        assert current()["output"]=="reply observed",current()
+        print("Claude forwarded the operator answer",flush=True)
         for agent,folder,command in [
             ("codex",home/"sessions",["codex","exec","--sandbox","read-only","native-import-marker"]),
             ("claude",Path(tmp)/".claude"/"projects",["claude","-p","native-import-marker","--tools",""]),
