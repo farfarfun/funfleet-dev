@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright-core');
 const {spawn}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
-const {mkdtempSync,symlinkSync,rmSync}=require('node:fs');
+const {mkdtempSync,symlinkSync,rmSync,readFileSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const origin='http://127.0.0.1:7310';
@@ -24,7 +24,7 @@ async function check(){
   const dir=mkdtempSync(join(tmpdir(),'fleet-read-'));
   symlinkSync(resolve('apps/funfleet-client/build/web'),join(dir,'web'),'dir');
   const hub=spawn(resolve('target/debug/funfleet'),['hub'],{cwd:dir,env:{
-    FUNFLEET_TOKEN:user,FUNFLEET_RUNNERS:JSON.stringify({test:runner})
+    FUNFLEET_MAX_UPLOAD_BYTES:String(10*1024*1024),FUNFLEET_TOKEN:user,FUNFLEET_RUNNERS:JSON.stringify({test:runner})
   },stdio:'inherit'});
   const browsers=[],pages=[];
   try{
@@ -80,6 +80,38 @@ async function check(){
     await unread.waitFor();
     assert.equal(automatic,0);
     assert.equal((await current()).readState.manualUnread,true);
+    for(const page of pages){
+      await page.getByRole('button',{name:'会话操作'}).first().click();
+      const saved=page.waitForEvent('download');
+      await page.getByText('导出会话和草稿（JSON）').first().click();
+      const download=await saved;
+      const archive=JSON.parse(readFileSync(await download.path(),'utf8'));
+      assert.equal(archive.session.id,id);
+      assert.equal(archive.schemaVersion,2);
+      assert.equal(archive.messages.at(-1).content.content.data.message,'first reply');
+      console.log('Verified session download',page.context().browser().browserType().name());
+    }
+    await api('poll',poll,runner);
+    await reader.getByRole('button',{name:'刷新',exact:true}).click();
+    await reader.getByText('新会话',{exact:true}).first().click();
+    const payload=Buffer.alloc(9*1024*1024,65);
+    payload.write('last chunk',payload.length-10);
+    const chooser=reader.waitForEvent('filechooser');
+    await reader.getByRole('button',{name:'添加附件'}).click();
+    await (await chooser).setFiles({name:'large.txt',mimeType:'text/plain',buffer:payload});
+    await reader.getByText('large.txt').first().waitFor();
+    await api('poll',poll,runner);
+    const chunks=[];
+    reader.on('response',res=>{if(res.url().includes('/chunk?index='))chunks.push(res.status());});
+    const created=reader.waitForResponse(res=>res.request().method()==='POST' && res.url()===origin+'/api/v1/sessions',{timeout:60000});
+    await reader.getByRole('button',{name:'发送',exact:true}).click();
+    assert.equal((await created).status(),200);
+    assert.deepEqual(chunks,[200,200,200]);
+    const delivery=await api('poll',poll,runner);
+    assert.notEqual(delivery.id,id);
+    assert.equal(delivery.files[0].name,'large.txt');
+    assert.ok(Buffer.from(delivery.files[0].data,'base64').equals(payload));
+    console.log('Chromium 9 MiB first-message upload verified at Runner poll');
     console.log('Hub, Chromium and Firefox synchronized receipts; private context replay preserved manual unread');
   }catch(error){
     for(const page of pages)console.error((await page.locator('body').ariaSnapshot()).replaceAll(user,'[redacted]').slice(0,1500));
