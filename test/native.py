@@ -344,7 +344,7 @@ max_context_size = 200000
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
     env = dict(HOME=tmp,FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
-                FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+                FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_SUGGESTION_DESCRIPTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
@@ -476,6 +476,8 @@ context_window = 200000
             file=repo/path
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_text("not sent")
+        (repo/".claude/commands/build.md").write_text('---\ndescription: "Build project"\n---\nprivate body')
+        (repo/".claude/commands/qa/test.md").write_text('---\ndescription: incomplete')
         (repo/".claude/commands/link.md").symlink_to(tracked)
         for path in (".codex/skills/private-skill/SKILL.md",".agents/skills/format/SKILL.md",
                      ".claude/commands/personal/check.md",".claude/skills/review/SKILL.md"):
@@ -487,6 +489,7 @@ context_window = 200000
         for name,choice in [("codex","$format\0$private-skill"),("claude","/build\0/format\0/personal:check\0/qa:test\0/review\0/review:pr:start")]:
             choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
             assert choices["success"] and choices["output"]==choice,choices
+        assert choices["descriptions"]=={"/build":"Build project"} and "private body" not in json.dumps(choices)
         plugins=Path(tmp)/".claude/plugins"
         for version in ("old","new"):
             command=plugins/"cache"/"market"/"tools"/version/"commands"/(version+".md")
@@ -600,6 +603,7 @@ context_window = 200000
                         dict(name=name+":new",source="plugin",pluginName=name) for name in ("@team/tools","tools")],commands
                     index.unlink()
                     commands=api(f"/api/sessions/{root}/slash-commands")
+                    assert commands["commands"][0].pop("description")=="Build project"
                     assert commands==dict(success=True,commands=[dict(name=name,source=source) for name,source in [
                         ("build","project"),("format","project"),("personal:check","user"),("qa:test","project"),
                         ("review","user"),("review:pr:start","project")]]),commands
