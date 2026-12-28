@@ -1064,6 +1064,10 @@ else:
         peer = cli("spawn-peer", "--machine", "alpha", "--agent", "codex", "--name",
                    "peer-fixture", "--message-file", "-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
+        for command in ["ping-peer","inspect-peer","search-peers","spawn-peer"]:
+            assert command in subprocess.check_output([binary,command,"--help"],env={},text=True,timeout=5)
+        assert cli("inspect-peer","--limit=1",peer[:8])["session"]["thread"]==peer
+        assert cli("search-peers","--limit=1","--","--unknown","words")==[]
         assert cli("inspect-peer",peer[:8])["session"]["thread"]==peer
         assert cli("inspect-peer",f'[other title](/sessions/{peer})')["session"]["thread"]==peer
         until(lambda: cli("inspect-peer", peer)["session"]["state"] == "done")
@@ -1072,7 +1076,7 @@ else:
         assert cli("ping-peer","--list","--all")[0]["thread"] == peer
         message_file = Path(directory) / "msg.txt"
         message_file.write_text("second")
-        cli("ping-peer", peer, "--wake", "--message-file", str(message_file), "--delivery-mode", "queue")
+        cli("ping-peer","--wake","--delivery-mode=queue",peer,"--message-file="+str(message_file))
         until(lambda: cli("inspect-peer", peer)["messages"][0]["output"] == "second")
         assert len(cli("inspect-peer", peer)["messages"]) == 2
         limited = cli("inspect-peer", peer, "--limit", "1")["messages"]
@@ -1855,6 +1859,10 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert not api(refs,peers,dict(externalRefs=[]),method="PUT")["externalRefs"]
         api(settings,admin,dict(githubPrAwareness=False),method="PUT")
         peer_cli("ping-peer",leader[:8],"hello",code=5)
+        peer_cli("ping-peer","--wake",leader,"--unknown",code=2)
+        peer_cli("ping-peer","--delivery-mode=auto",leader,"msg","--delivery-mode","queue",code=2)
+        peer_cli("search-peers","--unexpected",code=2)
+        peer_cli("inspect-peer","--limit=1",leader,"--limit","2",code=2)
         api("poll",worker,dict(poll,busy=True,agents=["claude"]))
         peer_cli("ping-peer",leader,"--wake","cannot resume",code=3)
         refused=subprocess.run([binary,"ping-peer",leader,"--wake","cannot resume"],
