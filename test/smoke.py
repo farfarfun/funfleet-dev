@@ -1791,7 +1791,7 @@ print('visible text')
         assert '"steering":["steer by default","redirect"]' in through_redirect and "unconfirmed" not in through_redirect
         assert last_reference(through_redirect)["assistant"]==first_report["output"]
         assert last_reference(through_redirect)["tools"]==[dict(title="After redirect",status="completed")]
-        assert "unconfirmed" in check_branch(leader,messageLocalId="lost")
+        assert "unconfirmed" in check_branch(leader,messageLocalId="lost",boundary="after")
         trees=dict(poll,parallel=2,worktrees=True)
         assert api("poll",worker,trees) is None
         tree_id=str(uuid.uuid4())
@@ -2273,7 +2273,7 @@ print('visible text')
             turn=api("fleet?thread="+record["sessionId"],peers)["messages"][0]
             assert turn["tools"]==[dict(id="t",title="Read",status="failed")] and "sensitive" not in str(turn)
         check_branch(image_import["sessionId"],409)
-        ref=check_branch(record["sessionId"],messageId=turn["id"])
+        ref=check_branch(record["sessionId"],messageId=turn["id"],boundary="after")
         assert "Read" in ref and "failed" in ref and "response" in ref and "sensitive" not in ref
         oc_path=Path(directory)/"opencode-test.db"
         with sqlite3.connect(oc_path) as oc:
