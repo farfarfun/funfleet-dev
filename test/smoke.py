@@ -673,6 +673,20 @@ print('visible text')
             (Path(directory)/"release").touch()
         until(lambda:background()["status"]=="completed")
         assert "active" in log.read_text()
+        target=subprocess.Popen(["/bin/sleep","60"])
+        start_ms=int(time.time()*1000)-3000
+        watch=[binary,"job","attach",peer,"observe","--pid",str(target.pid),"--label","existing",
+               "--progress","unknown","--started-at",str(start_ms),"--detail","keep stage"]
+        observer=subprocess.Popen(watch,cwd=directory,env={"FUNFLEET_TOKEN":admin},stderr=subprocess.PIPE)
+        try:
+            until(lambda:any(j["key"]=="observe" and j["status"]=="running" for j in api(jobs)["jobs"]))
+        finally:
+            target.terminate()
+            target.wait(timeout=5)
+        assert b"exit code unknown" in observer.communicate(timeout=10)[1] and observer.returncode==0
+        observed=next(j for j in api(jobs)["jobs"] if j["key"]=="observe")
+        assert observed["status"]=="completed" and observed["detail"]=="keep stage" and observed["startedAt"]==start_ms
+        assert subprocess.run(watch,cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10).returncode!=0
         countdown=cli("job","set",peer,"clock","--label","clock","--progress","until","--until","+5m")["job"]
         assert countdown["remaining"]==300 and countdown["total"]==300 and countdown["unit"]=="s"
         assert cli("job","clear",peer,"clock")["ok"]
