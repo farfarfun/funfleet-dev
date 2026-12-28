@@ -93,4 +93,16 @@ EOF_DART
 adb uninstall "$package"
 adb install -r "$apk"
 cd "$RUNNER_TEMP/binding"
+# Produce a decodable JPEG with the JDK already used by the Android job.
+cat > ShareImage.java <<'EOF_JAVA'
+import java.awt.image.BufferedImage;
+import java.io.File;
+import javax.imageio.ImageIO;
+class ShareImage {
+    public static void main(String[] args) throws Exception {
+        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "jpeg", new File("sample.jpg"));
+    }
+}
+EOF_JAVA
+java -Djava.awt.headless=true ShareImage.java
 node "$GITHUB_WORKSPACE/test/mobile-bind.cjs" android "$package" "$RUNNER_TEMP/maestro/bin/maestro" "$GITHUB_WORKSPACE/target/debug/funfleet"

@@ -80,39 +80,59 @@ async function bind() {
 `);
         await runFlow('preview.yaml');
         assert.equal(submitted,false,'Android share must remain a local draft');
-        async function mediaImage() {
-            const filename='funfleet-'+randomUUID()+'.png';
-            const image='/sdcard/Pictures/'+filename;
-            writeFileSync(filename,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+        async function mediaFile(ext) {
+            const filename='funfleet-'+randomUUID()+'.'+ext;
+            const image='/sdcard/'+(ext==='txt'?'Download':'Pictures')+'/'+filename;
+            if(ext==='txt') writeFileSync(filename,'仅本地文本附件');
+            else if(ext==='jpg') writeFileSync(filename,readFileSync('sample.jpg'));
+            else writeFileSync(filename,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
             execFileSync('adb',['push',filename,image]);
             execFileSync('adb',['shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+image]);
-            const images='content://media/external/images/media';
+            const images='content://media/external/'+(ext==='txt'?'file':'images/media');
             let id;
             for(let i=0;i<20 && !id;i++){
                 const rows=execFileSync('adb',['shell','content','query','--uri',images,'--projection','_id:_display_name'],{encoding:'utf8'});
                 id=rows.split('\n').find(row=>row.includes(filename))?.match(/_id=(\d+)/)?.[1];
                 if(!id) await new Promise(resolve=>setTimeout(resolve,500));
             }
-            assert.ok(id,'shared image missing from MediaStore');
+            assert.ok(id,ext+' missing from MediaStore');
             return images+'/'+id;
         }
-        const uri=await mediaImage();
-        execFileSync('adb',['shell','am','start','-W','-a','android.intent.action.SEND','-t','image/png',
-            '--eu','android.intent.extra.STREAM',uri,'-d',uri,'--grant-read-uri-permission','-n',bundle+'/.MainActivity']);
-        writeFileSync('file.yaml',`appId: ${bundle}
+        async function shareFile(ext,mime) {
+            const uri=await mediaFile(ext);
+            execFileSync('adb',['shell','am','start','-W','-a','android.intent.action.SEND','-t',mime,
+                '--eu','android.intent.extra.STREAM',uri,'-d',uri,'--grant-read-uri-permission','-n',bundle+'/.MainActivity']);
+            const label='(?s).*shared[.]'+ext+'.*';
+            writeFileSync('file.yaml',`appId: ${bundle}
 ---
 - extendedWaitUntil:
-    visible: "(?s).*收到分享文件.*"
+    visible: "(?s).*收到分享文件.*1 个 ${ext}.*"
     timeout: 20000
-- assertNotVisible: "(?s).*shared[.]png.*"
+- assertNotVisible: "${label}"
+- assertNotVisible: "(?s).*仅本地文本附件.*"
 - tapOn: "(?s).*收到分享文件.*"
 - extendedWaitUntil:
-    visible: "(?s).*shared[.]png.*"
+    notVisible: "(?s).*收到分享文件.*"
     timeout: 15000
-- assertNotVisible: "(?s).*收到分享文件.*"
+- repeat:
+    times: 6
+    while:
+      notVisible: "${label}"
+    commands:
+      - swipe:
+          from:
+            text: "(?s).*shared.*[.](png|jpg).*"
+          direction: LEFT
+          duration: 240
+- assertVisible: "${label}"
+- assertNotVisible: "(?s).*仅本地文本附件.*"
 `);
-        await runFlow('file.yaml');
-        const second=await mediaImage();
+            await runFlow('file.yaml');
+            assert.equal(submitted,false,ext+' share must stay local');
+            return uri;
+        }
+        const uri=await shareFile('png','image/png');
+        const second=await mediaFile('png');
         execFileSync('adb',['shell','am','start','-W','-a','android.intent.action.SEND_MULTIPLE','-t','image/png',
             '--es','fixture',uri,'-d',second,'--grant-read-uri-permission','-n',bundle+'/.MainActivity']);
         writeFileSync('multiple.yaml',`appId: ${bundle}
@@ -128,6 +148,8 @@ async function bind() {
 - assertNotVisible: "(?s).*收到分享文件.*"
 `);
         await runFlow('multiple.yaml');
+        await shareFile('jpg','image/jpeg');
+        await shareFile('txt','text/plain');
         assert.equal(submitted,false,'Android file shares must remain local attachments');
     }
     console.log('Mobile client exchanged a single-use pairing code and loaded the Rust Hub');
