@@ -48,3 +48,22 @@ appId: $package
 - assertVisible: "连接 Hub"
 EOF
 "$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/denied.yaml"
+
+# The preview APK was already uploaded. Only this disposable build trusts the test CA.
+(source test/pairing-ca.sh)
+cat > mobile/lib/pairing_test.dart <<EOF_DART
+import 'dart:convert';
+import 'dart:io';
+import 'main.dart' as app;
+
+void main() {
+  SecurityContext.defaultContext.setTrustedCertificatesBytes(
+    base64Decode('$(base64 -w0 "$RUNNER_TEMP/binding/ca.crt")'),
+  );
+  app.main();
+}
+EOF_DART
+(cd mobile && flutter build apk --debug --no-pub -t lib/pairing_test.dart)
+adb install -r "$apk"
+cd "$RUNNER_TEMP/binding"
+node "$GITHUB_WORKSPACE/test/mobile-bind.cjs" android "$package" "$RUNNER_TEMP/maestro/bin/maestro" "$GITHUB_WORKSPACE/target/debug/funfleet"

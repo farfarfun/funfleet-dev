@@ -31,7 +31,15 @@ async function bind() {
     assert.equal(invitation.status,200);
     const {code}=await invitation.json();
     const origin='https://127.0.0.1:'+tls.address().port;
-    execFileSync('xcrun',['simctl','openurl',device,'funfleet://bind?'+new URLSearchParams({hub:origin,code})]);
+    const link='funfleet://bind?'+new URLSearchParams({hub:origin,code});
+    const android=device==='android';
+    if(android) {
+        const port='tcp:'+tls.address().port;
+        execFileSync('adb',['reverse',port,port]);
+        execFileSync('adb',['shell',`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${link}'`]);
+    } else {
+        execFileSync('xcrun',['simctl','openurl',device,link]);
+    }
     writeFileSync('bind.yaml',`appId: ${bundle}
 ---
 - tapOn:
@@ -47,13 +55,13 @@ async function bind() {
     timeout: 30000
 `);
     await new Promise((resolve,reject)=>{
-        const flow=spawn(maestro,['--device',device,'test','bind.yaml'],{stdio:'inherit'});
+        const flow=spawn(maestro,[...(android?[]:['--device',device]),'test','bind.yaml'],{stdio:'inherit'});
         flow.on('error',reject);
         flow.on('exit',status=>status===0?resolve():reject(Error('Pairing UI failed')));
     });
     assert.ok(connected,'No authenticated fleet read through simulator TLS');
     const replay=await fetch(base+'/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairingCode:code})});
     assert.equal(replay.status,401);
-    console.log('iOS exchanged a single-use pairing code and loaded the Rust Hub');
+    console.log('Mobile client exchanged a single-use pairing code and loaded the Rust Hub');
 }
 bind().finally(()=>{tls.close();tls.closeAllConnections();hub.kill();});
