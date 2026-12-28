@@ -1265,6 +1265,7 @@ else:
             (team,"DELETE",github+"?expectedRevision=0",None,403),
             (team,"POST",github+"/recheck",{},403),
             (admin,"DELETE",github+"?expectedRevision=",None,400),
+            (admin,"PUT",github,dict(token="x"*4096,expectedRevision=0),413),
             (admin,"PUT",github,dict(token="fixture"),400),
             (admin,"PUT",github,dict(token="fixture-secret-no-key",expectedRevision=0),503),
             (admin,"DELETE",github+"?expectedRevision=2",None,409),
@@ -1274,6 +1275,7 @@ else:
                 raise AssertionError("unexpected GitHub settings access")
             except urllib.error.HTTPError as exc:
                 assert exc.code==code and b"fixture-secret" not in exc.read()
+                assert exc.headers["cache-control"]=="no-store" and exc.headers["referrer-policy"]=="no-referrer"
         assert api(github+"?expectedRevision=0",method="DELETE")["revision"]==1
         def cli(*args, text=None):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
