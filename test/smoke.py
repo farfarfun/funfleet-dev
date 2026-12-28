@@ -1306,12 +1306,17 @@ print('visible text')
         receipt=api(receipt_url,peers,register)["receipt"]
         assert created["receipt"]==receipt and receipt["state"]=="pending"
         for who,body,status in [(team,register,404),(peers,dict(register,taskLocalId=outsider),404),
-                                (peers,dict(register,parentSessionId=child_id),400),(worker,register,401)]:
+                                (peers,dict(register,parentSessionId=child_id),400),(worker,register,401),
+                                (peers,dict(register,parentSessionId=str(uuid.uuid4())),404),(peers,{},400)]:
             try:
                 api(receipt_url,who,body)
                 raise AssertionError("invalid session receipt")
             except urllib.error.HTTPError as exc:
                 assert exc.code==status
+                if who==peers and status==404:
+                    assert json.load(exc)["code"]==("parent_not_found" if body["parentSessionId"]!=sibling else "task_not_found")
+                if status==400:
+                    assert json.load(exc)["error"]=="Invalid body"
         reply_text='review "ready"\n归档'
         api("poll",worker,dict(poll,report=dict(first_report,id=child_id,output=reply_text)))
         deliveries=[]
