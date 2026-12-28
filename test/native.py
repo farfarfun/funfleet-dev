@@ -204,7 +204,6 @@ def wait_for(check):
 
 
 def verify_permissions(repo):
-    (repo/"example.txt").write_text("permission read marker")
     for allow in (True, False, None):
         read_observed.clear()
         task_id=str(uuid.uuid4())
@@ -344,6 +343,12 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+    if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
+        # Keep OpenCode state outside the checkout and give the project a stable Git identity.
+        env.update(HOME=pool,FUNFLEET_ACP='["opencode"]')
+        (repo/"example.txt").write_text("permission read marker")
+        subprocess.run(["git","add","example.txt"],cwd=repo,check=True)
+        subprocess.run(["git","-c","user.name=CI","-c","user.email=ci@example.org","commit","-qm","read fixture"],cwd=repo,check=True)
     if acp_agent=="cursor":
         env.update(FUNFLEET_ACP='["cursor"]')
     if acp_agent=="antigravity":
