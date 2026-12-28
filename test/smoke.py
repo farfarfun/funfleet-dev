@@ -827,6 +827,17 @@ else:
             for group in ("byModel","byAgent","daily"):
                 assert sum(row["totalTokens"] for row in summary[group]) == totals["totalTokens"]
             assert {row["key"] for row in summary["byAgent"]} == {"codex","claude","opencode"}
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:
+            latest=db.execute("SELECT max(ended) FROM sessions WHERE usage IS NOT NULL").fetchone()[0]
+        for zone in ("Asia/Shanghai","America/New_York","Asia/Kathmandu"):
+            page=stats("usage/summary?range=7d&timeZone="+zone,admin)
+            assert page["timeZone"]==zone
+            today=datetime.fromtimestamp(page["range"]["to"]/1000,ZoneInfo(zone))
+            start=today.replace(hour=0,minute=0,second=0,microsecond=0)-timedelta(days=6)
+            assert page["range"]["from"]==int(start.timestamp()*1000)
+            assert page["daily"][-1]["key"]==datetime.fromtimestamp(latest,ZoneInfo(zone)).date().isoformat()
         for url, who, expected in [("usage/summary",team,403),("usage/summary?range=2d",admin,400),
                                     ("usage/summary?timeZone=bad",admin,400),("storage/sqlite", team, 403),("activity?since=1",admin,400)]:
             try:
