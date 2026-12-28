@@ -79,13 +79,22 @@ class Model(BaseHTTPRequestHandler):
                     if "sessions" in str(outputs) and "caller" in str(outputs):
                         peer_observed.set()
                 else:
-                    name = next((t["name"] for t in request["tools"]
-                        if t.get("name","").endswith("list_peers")),None)
-                    if name:
+                    found = [i for i in request["input"] if i.get("type")=="tool_search_output"]
+                    catalog = request["tools"] + [t for i in found for t in i["tools"]]
+                    names = [(t.get("name") if t.get("type")=="namespace" else None, f.get("name",""))
+                             for t in catalog for f in t.get("tools",[t])]
+                    peer = next((entry for entry in names if entry[1].endswith("list_peers")),None)
+                    if peer:
+                        namespace,name = peer
                         item = dict(type="function_call",id="fc_peer",call_id="call_peer",
                                     name=name,arguments='{"includeInactive":true}',status="completed")
+                        if namespace:
+                            item["namespace"] = namespace
+                    elif not found and any(t["type"]=="tool_search" for t in catalog):
+                        item = dict(type="tool_search_call",id="ts_peer",call_id="find_peer",
+                                    execution="client",arguments=dict(query="list_peers"),status="completed")
                     else:
-                        print("available tools", [t.get("name",t["type"]) for t in request["tools"]],flush=True)
+                        print("available tools",names,flush=True)
             if answer=="first segment":
                 event("response.output_item.added", output_index=0,item=dict(item,content=[]))
                 event("response.output_text.delta",item_id="msg_1",output_index=0,content_index=0,delta="first segment")
@@ -147,8 +156,6 @@ with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as pool
     home.mkdir()
     (home / "config.toml").write_text(f'''model_provider = "fixture"
 model = "gpt-5.4"
-features.tool_search = false
-features.non_prefixed_mcp_tool_names = false
 [model_providers.fixture]
 name = "fixture"
 base_url = "{url}/v1"
