@@ -62,6 +62,9 @@ class Model(BaseHTTPRequestHandler):
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
         if "prompt-turn-two" in text:
+            if os.environ.get("FUNFLEET_TEST_DSH")=="1":
+                print("DSH previous prompt", "prompt-turn-one" in text, "roles",
+                      [m.get("role") for m in json.loads(text).get("messages",[])], flush=True)
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
         if "native-steer-instruction" in text:
             answer="steer observed"
