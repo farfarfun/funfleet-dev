@@ -102,7 +102,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 056 支持在分支对话框指定目标机器与工作目录，Actions 52229495362 已验证文本交接和目标拒绝。原会话保持不变，原生历史、附件、文件与草稿不迁移。
 
-053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。新增 import <agent> --workspace <alias> <file>，需在 FUNFLEET_WORKSPACES 登记并由当前在线 Runner 声明，通过 Actions 52269672499 冒烟检查。新增 --include-images 选择性导入用户内嵌 PNG 与 JPEG，默认仅文本。不访问图片地址或外部文件。每轮上限 8 张、合计 1 MiB，整份请求受 Hub 的 JSON 大小限制。导入和图片内容去重待验证。新增 --include-tools 仅导入工具编号、名称及状态，未写入参数和原始输出，三种格式待验证。不含分叉父历史、Claude 旋转 ID、跨设备选择器与其他 Agent。
+053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。新增 import <agent> --workspace <alias> <file>，需在 FUNFLEET_WORKSPACES 登记并由当前在线 Runner 声明，通过 Actions 52269672499 冒烟检查。新增 --include-images 选择性导入用户内嵌 PNG 与 JPEG，默认仅文本。不访问图片地址或外部文件。每轮上限 8 张、合计 1 MiB，整份请求受 Hub 的 JSON 大小限制。Codex 模拟图片导入和内容去重已通过 Actions 52270101264。新增 --include-tools 仅导入工具编号、名称及状态，未写入参数和原始输出，三种格式的模拟记录通过 Actions 52270505689 冒烟检查。不含分叉父历史、Claude 旋转 ID、跨设备选择器与其他 Agent。
 
 016 同源 Web 支持 Cloudflare Access，Rust 校验 RS256、签发方、受众、有效期与邮箱白名单。Actions 52230752153 使用临时 RSA 密钥验证合法登录、拒绝错误签名与错误声明，新增未知密钥编号提前刷新、30 秒限频和网络故障时保留未过期缓存，回环测试已通过 Actions 52249762868。真实边缘登录、在线密钥轮换和原生客户端未验证。
 
@@ -152,7 +152,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。Actions 52246022088 验证系统唤醒提示及终止时 Hub 离线、两次重启后单次投递。Windows 使用仅等待权限的进程句柄，macOS 核对进程启动时间。新增登记后启动前的双向确认。Actions 52247406599 通过 Windows x64 和 macOS ARM64 独立执行与进程监视，Actions 52246930491 通过父端取消与 30 秒真实心跳，迟到的登记请求与合并竞态未验证。
 
-071 Claude 多选题支持逐项勾选、补充文字和显式提交，按原始选项顺序以逗号加空格连接。Codex 和 Claude 均跳过敏感问题。Actions 52246350659 通过真实 Claude CLI 与回环模型问答。Codex 运行中异步问题支持去重、逐项回答、跳过及继续输出，Actions 52247384898 的 Linux 冒烟测试通过。轮次成功结束后保留未回答问题，使用新编号，明确确认后在原会话排队，Actions 52248165546 通过重启恢复、拒绝旧页面与重复提交。新增 Codex 恢复时与本轮原生回复同步，仅回传问题标识，成功结束后按同一会话和原生编号撤下旧问题。乱序与恢复待验证，其他 Agent 尚未验证。
+071 Claude 多选题支持逐项勾选、补充文字和显式提交，按原始选项顺序以逗号加空格连接。Codex 和 Claude 均跳过敏感问题。Actions 52246350659 通过真实 Claude CLI 与回环模型问答。Codex 运行中异步问题支持去重、逐项回答、跳过及继续输出，Actions 52247384898 的 Linux 冒烟测试通过。轮次成功结束后保留未回答问题，使用新编号，明确确认后在原会话排队，Actions 52248165546 通过重启恢复、拒绝旧页面与重复提交。新增 Codex 恢复时与本轮原生回复同步，仅回传问题标识，成功结束后按同一会话和原生编号撤下旧问题。运行中暂时隐藏并拒绝旧轮次问题，乱序与恢复待验证，其他 Agent 尚未验证。
 
 ## 差距与验收条件
 

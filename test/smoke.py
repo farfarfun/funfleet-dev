@@ -62,6 +62,21 @@ if sys.argv[1:] == ["app-server"]:
         assert "capabilities" not in init["params"]
         emit(id=2,result=dict(data=[dict(model="gpt-5.4"),dict(model="invalid argument"),dict(model="hidden",hidden=True)]))
         sys.exit()
+    if request["method"]=="thread/resume":
+        assert "capabilities" not in init["params"]
+        thread=request["params"]["threadId"]
+        answer=dict(questionItemId=json.dumps(["request_user_input_async","native",0],separators=(",",":")),answer="other terminal")
+        message="<send_user_message_question_reply>"+json.dumps(answer)+"</send_user_message_question_reply>"
+        turns=[dict(items=[dict(type="userMessage",content=[dict(type="text",text=message)])])]
+        emit(id=2,result=dict(thread=dict(id=thread,turns=turns),model="gpt-5.4"))
+        start=read()
+        assert start["method"]=="turn/start" and "collaborationMode" not in start["params"]
+        emit(id=3,result=dict(turn=dict(id="fresh")))
+        info=dict(threadId=thread,turnId="fresh")
+        emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",id="native",delivery="async",questions=[dict(title="Elsewhere?")])))
+        emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",text="resumed")))
+        emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="fresh",status="completed")))
+        sys.exit()
     assert init["params"]["capabilities"]==dict(experimentalApi=True)
     assert request["params"]["serviceTier"]=="fast"
     assert request["params"]["sandbox"]=="read-only" and request["params"]["approvalPolicy"]=="never"
@@ -101,6 +116,7 @@ if sys.argv[1:] == ["app-server"]:
     print(frame[10:],flush=True)
     emit(id=steer["id"],result=dict(turnId="turn"))
     emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",id="late",delivery="async",questions=[dict(title="Ask later?")])))
+    emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",id="native",delivery="async",questions=[dict(title="Elsewhere?")])))
     emit(method="item/completed",params=dict(info,item=dict(type="plan",text="done blue")))
     emit(method="item/completed",params=dict(info,item=dict(type="imageGeneration",result="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")))
     emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
@@ -1007,6 +1023,18 @@ print('visible text')
             raise AssertionError("accepted late steer")
         except urllib.error.HTTPError as exc:
             assert exc.code==409
+        elsewhere=optional_question("Elsewhere?")
+        assert elsewhere["afterTurn"]==1
+        follow_id=str(uuid.uuid4())
+        api("sessions",admin,dict(task,id=follow_id,thread=question_id,machine="beta"))
+        until(lambda:api("fleet?thread="+question_id)["messages"][0]["output"]=="resumed")
+        until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
+        assert not optional_question("Elsewhere?")
+        try:
+            api(route,admin,dict(key=elsewhere["key"],allow=True,answer="duplicate"))
+            raise AssertionError("replayed a question resolved in the original CLI")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         # The auxiliary runner has not polled during the primary runner's tests.
         assert not api("fleet", team)["machines"][0]["online"]
         first_report = dict(id=root, success=True, resume=str(uuid.uuid4()), output="isolated")
@@ -1598,10 +1626,16 @@ print('visible text')
             raise AssertionError("duplicate late answer")
         except urllib.error.HTTPError as exc:
             assert exc.code==409
+        native_pending=next(q for q in api("fleet",peers)["approvals"] if "Native?" in q["details"])
         next_turn=api("poll",worker,poll)
         assert next_turn["resume"]==first_report["resume"]
         assert json.loads(next_turn["prompt"].splitlines()[1])==[dict(questionItemId=details["id"],question="Continue?",answer="Go")]
-        assert any("Native?" in q["details"] for q in api("fleet",peers)["approvals"])
+        assert not any("Native?" in q["details"] for q in api("fleet",peers)["approvals"])
+        try:
+            api(decision,peers,dict(key=native_pending["key"],allow=True,answer="during resume"))
+            raise AssertionError("submitted a stale question while resuming")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"],resolved_questions=[answered["id"]])))
         assert not api("fleet",peers)["approvals"]
         assert api("poll",worker,poll) is None
