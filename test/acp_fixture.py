@@ -68,7 +68,7 @@ for line in sys.stdin:
                  usage=dict(inputTokens=5,outputTokens=1,totalTokens=6,cachedReadTokens=cached))))
         send(method="session/update",params=dict(sessionId=session,update=dict(
             sessionUpdate="usage_update",used=800,size=1000,cumulativeUsage=dict(totalTokens=9999))))
-        result = dict(stopReason="end_turn")
+        result = dict(stopReason="end_turn", usage=dict(inputTokens=99, outputTokens=1, totalTokens=100))
     else:
         raise AssertionError(method)
     send(id=req["id"], result=result)

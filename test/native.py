@@ -415,7 +415,7 @@ max_context_size = 200000
                     assert tracked.read_text()=="changed text\n"
                     branch=subprocess.check_output(["git","branch","--show-current"],cwd=worktree,text=True).strip()
                     assert branch=="funfleet-"+worktree.name
-                if agent in ("codex","claude","pi"):
+                if agent in ("codex","claude","pi","opencode"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
                     print(mode, "usage", usage, flush=True)
                     if usage.get("generationMs") is None:
