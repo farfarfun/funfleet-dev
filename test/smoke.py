@@ -283,8 +283,20 @@ else:
         assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
 
-        child=cli("spawn-peer","--machine","alpha","--agent","codex","--name","child","--parent",peer,"--message-file","-",text="child")["thread"]
+        settings="/api/hub-settings"
+        patch=dict(peerSpawnDefaults=dict(agent="codex",models={"codex":"gpt-5.4"}))
+        for who,body,code in [(team,patch,403),(admin,dict(peerSpawnDefaults=dict(models={"pi":"--bad"})),400)]:
+            try:
+                api(settings,who,body,method="PUT")
+                raise AssertionError("invalid settings update accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        assert api(settings,admin,patch,method="PUT")["canEdit"]
+        assert not api(settings,team)["canEdit"]
+        assert api(settings,team)["peerSpawnDefaults"]["agent"]=="codex"
+        child=cli("spawn-peer","--machine","alpha","--name","child","--parent",peer,"--message-file","-",text="child")["thread"]
         until(lambda: cli("inspect-peer", child)["session"]["state"]=="done")
+        assert cli("inspect-peer",child)["messages"][0]["model"]=="gpt-5.4"
         route="sessions/"+peer+"/dissolve"
         preview=api(route)
         assert len(preview["sessions"])==2
