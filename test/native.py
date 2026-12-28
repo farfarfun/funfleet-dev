@@ -835,8 +835,12 @@ context_window = 200000
                         catalog=api("/api/"+path+"/pi-models")
                         choices=catalog["availableModels"]
                         assert catalog["success"] and any(m["provider"]=="anthropic" and m["modelId"]=="claude-sonnet-4-6" for m in choices)
-                        assert all(set(m)<={"provider","modelId","reasoning","contextWindow"} for m in choices)
+                        assert all(set(m)<={"provider","modelId","reasoning","contextWindow","thinkingLevelMap","supportedReasoningEfforts"} for m in choices)
                     task["model"]="anthropic/claude-sonnet-4-6"
+                    entry=next(m for m in choices if m["provider"]+"/"+m["modelId"]==task["model"])
+                    assert "medium" in entry["supportedReasoningEfforts"]
+                    for level in ("max","xhigh"):
+                        assert (level in entry["supportedReasoningEfforts"]) == (entry.get("thinkingLevelMap",{}).get(level) is not None)
                 if agent=="claude" and expected=="history-ok":
                     claude_plan_observed.clear()
                     config_route=f"/api/sessions/{root}/permission-mode"
