@@ -142,6 +142,21 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 
 关闭仍在写入该会话的 Agent，在对应执行机使用 Runner 环境和令牌执行 `funfleet import codex <默认工作目录> <会话.jsonl>` 或 `funfleet import claude <默认工作目录> <会话.jsonl>`。命令会把所选记录的用户和助手文本上传到 Hub，请先确认内容可共享。源文件不修改。最多 16 MiB 源文件和 500 轮，上传受 Hub 请求体上限约束。同样支持 funfleet import pi 导入无分叉的历史。Claude 和 Pi 默认进入已归档，恢复后可续聊。再次导入只追加已有文本记录完全匹配之后的新轮次，冲突时保留原记录。
 
+导入 OpenCode 时指定本机数据库与原生会话编号。确认所选会话已停止写入，工作目录与数据库中的目录相符。导入的文字会进入 Hub 归档，恢复后可由启用 OpenCode 的 Runner 续聊。
+
+    funfleet import opencode /path/to/project "$HOME/.local/share/opencode/opencode.db" --session ses_example
+
+如需远程选择，在启动 Runner 前同时启用 OpenCode、设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_OPENCODE_DB` 的绝对路径。同空间的客户端可查看登记目录下最近 100 条会话标题并选择导入。Flutter 新会话选择 OpenCode 后点击「导入 OpenCode 历史」。共享前请核对该空间的访问权限。
+
+### 只读查看外部 Codex 对话
+
+在 Unix 执行机上指定当前用户私有的 app-server 套接字。先列出已加载的根线程，在目标线程的工作目录中使用对应机器的 Runner 令牌执行第二条命令。
+
+    funfleet attach --socket /absolute/path/engine.sock --list
+    funfleet attach <原生线程编号> --socket /absolute/path/engine.sock
+
+首次同步会将已完成的历史文字上传到 Hub，随后每 3 秒检查一次。文字可能包含敏感信息。此模式不复制图片、工具事件和推理，也不能从 Hub 发送输入。默认复用原视图，追加 `--new-view` 可创建独立副本。按 Ctrl+C 或在同一执行机上使用 `funfleet detach <Hub 会话编号>` 停止观察。断开后原进程继续运行，已同步的内容仍保留在 Hub。
+
 ### Cloudflare Access
 
 同源 Web 部署可设置 Hub 的 CF_ACCESS_TEAM_DOMAIN（例如 team.cloudflareaccess.com）、CF_ACCESS_AUD 与 CF_ACCESS_ALLOWED_EMAILS（逗号分隔）。允许的邮箱均有默认空间所有者权限，请严格限制名单。登录时由 Cloudflare 注入 Cf-Access-Jwt-Assertion，Hub 从团队域名获取公钥，缓存五分钟。可选 CF_ACCESS_JWKS 为固定公钥集 JSON，配置后需自行维护轮换。请确保反向代理覆盖客户端自带的断言头并限制源站访问。
