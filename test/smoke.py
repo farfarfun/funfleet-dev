@@ -154,10 +154,21 @@ if sys.argv[0].endswith("claude") and "--strict-mcp-config" in sys.argv:
     assert sys.argv[sys.argv.index("--setting-sources")+1]=="user"
     assert json.loads(sys.stdin.readline())["request"]["subtype"]=="initialize"
     req=json.loads(sys.stdin.readline())
+    assert req["request"]==dict(subtype="get_status")
+    status_id=req["request_id"]
+    req=json.loads(sys.stdin.readline())
     assert req["request"]==dict(subtype="get_usage",skip_behaviors=True)
+    flag=os.path.join(os.path.dirname(__file__),"quota-mode")
+    mode=open(flag).read() if os.path.exists(flag) else None
     limits=dict(five_hour=dict(utilization=1.5),seven_day=dict(utilization=77,resets_at="2030-01-01T00:00:00Z"))
-    response=dict(request_id=req["request_id"],subtype="success",response=dict(rate_limits=limits,account="private"))
+    response=dict(request_id=req["request_id"],subtype="success",response=dict(rate_limits={} if mode=="key" else limits,account="private"))
     print(json.dumps(dict(type="control_response",response=response)),flush=True)
+    if mode:
+        rows=[dict(label="Gateway URL",value="https://private"),dict(label="Email",value="private")]
+        if mode=="none":
+            rows.append(dict(label="Login",value="Expired private"))
+        status=dict(request_id=status_id,subtype="success",response=dict(sections=[dict(rows=rows)]))
+        print(json.dumps(dict(type="control_response",response=status)),flush=True)
     sys.exit()
 prompt = sys.stdin.read()
 key = "12345678-1234-1234-1234-123456789abc"
@@ -1505,8 +1516,10 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         flag=Path(directory)/"quota-mode"
         for auth,status in [("key","custom_provider"),("none","unauthenticated")]:
             flag.write_text(auth)
-            account=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)["accounts"][0]
-            assert account["status"]==status and not account["buckets"] and "private" not in str(account),account
+            accounts=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)["accounts"]
+            assert [a["agent"] for a in accounts[:2]]==["codex","claude"]
+            for account in accounts[:2]:
+                assert account["status"]==status and not account["buckets"] and "private" not in str(account),account
         flag.unlink()
         question_id=str(uuid.uuid4())
         for extra,status in [(dict(machine="alpha"),409),(dict(machine="beta",allowPeerWrites=True),400),(dict(agent="claude"),400)]:
