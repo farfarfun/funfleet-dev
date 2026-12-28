@@ -1441,6 +1441,15 @@ print('visible text')
             assert api(events+"?related_session_id="+thread,peers)["events"][0]["provenance"]=="AGENT_NOTIFY_SUMMARY"
 
         finish_note(outsider,"stalled")
+        def chat_note():
+            msg=api("fleet?thread="+outsider,peers)["messages"][0]
+            assert msg["chatOutput"]=="message" and "AGENT_NOTIFY_SUMMARY" in msg["output"]
+            return msg.get("chatSummary")
+        assert not api(settings,peers)["sessionSummaryInChat"] and chat_note() is None
+        assert api(settings,admin,dict(sessionSummaryInChat=True),method="PUT")["sessionSummaryInChat"]
+        assert api(settings,peers)["sessionSummaryInChat"] and chat_note()=="状态"
+        assert not api(settings,admin,dict(sessionSummaryInChat=False),method="PUT")["sessionSummaryInChat"]
+        assert chat_note() is None
         api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=leader))
         finish_note(leader,"needs_review")
         result = api(loops+"?limit=1&project=fleet",peers)
