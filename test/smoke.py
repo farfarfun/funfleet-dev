@@ -768,6 +768,33 @@ else:
         assert "canForkBefore" not in older[1] and "canRewind" not in older[1]
         api("poll",other,poll)
         assert "canForkLatest" not in api("fleet?thread="+copy)["messages"][0]
+        collab=base+"/collaboration-mode"
+        for who,mode,code in [(node,"plan",401),(team,"plan",404),(admin,"bad",400),(admin,"plan",409)]:
+            try:
+                api(collab,who,dict(mode=mode))
+                raise AssertionError("invalid collaboration change")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        capable=dict(poll,codex_models=["gpt-5.4"],codex_plan=True)
+        api("poll",other,capable)
+        assert api(collab,admin,dict(mode="plan"))==dict(ok=True)
+        assert api(base)["session"]["collaborationMode"]=="plan"
+        try:
+            api("sessions",admin,dict(task,id=str(uuid.uuid4()),machine="beta",thread=copy,allowPeerWrites=True))
+            raise AssertionError("peer writes enabled in persistent plan")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==400
+        api(base+"/messages",admin,dict(localId="plan-test",text="planned continuation"))
+        try:
+            api(collab,admin,dict(mode="default"))
+            raise AssertionError("changed plan with queued work")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        assert api("poll",other,poll) is None
+        planned=api("poll",other,capable)
+        assert planned["plan"] and planned["resume"]==native_id
+        api("poll",other,dict(capable,report=dict(report,id=planned["id"],codex_turn=str(uuid.uuid4()))))
+        assert api(collab,admin,dict(mode="default"))==dict(ok=True)
         api("sessions/"+copy,admin,dict(archived=True))
         api("sessions/"+copy,method="DELETE")
         assert len(api(history)["messages"])==2
