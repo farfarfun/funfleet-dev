@@ -1014,6 +1014,15 @@ print('visible text')
         threads = first["sessions"] + more["sessions"]
         turns = first["messages"] + more["messages"]
         assert len(threads) == len({x["thread"] for x in threads}) == 42
+        def next_session(current):
+            return api("fleet?compact=true&next_after="+current,team)["sessions"][0]["thread"]
+        remote=threads[-1]["thread"]
+        assert remote!=root
+        api("sessions/"+remote,team,dict(unread=True))
+        assert next_session(root)==remote
+        assert next_session(remote)==root
+        api("sessions/"+remote,team,dict(unread=False))
+        assert next_session(root)==threads[1]["thread"]
         assert len(turns) == len({x["id"] for x in turns}) == 43
         message_history=f"/api/sessions/{root}/messages"
         timeline=api(message_history,team)["messages"]
