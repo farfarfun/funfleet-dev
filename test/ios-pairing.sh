@@ -41,7 +41,13 @@ for mode in cold warm; do
     if [[ -n $pid ]]; then break; fi
   done
   if [[ -z $pid ]]; then
-    xcrun simctl spawn "$device" log show --last 3m --predicate "process == '$executable' OR eventMessage CONTAINS '$bundle'" | tail -40
+    mkdir -p "$RUNNER_TEMP/ios-link"
+    xcrun simctl io "$device" screenshot "$RUNNER_TEMP/ios-link/screen.png" || true
+    ps -axww -o pid=,comm= | grep -F "$executable" || true
+    xcrun simctl spawn "$device" log show --last 4m --info --style compact \
+      --predicate "process == '$executable' OR eventMessage CONTAINS[c] 'funfleet' OR (process IN {'SpringBoard','runningboardd','lsd'} AND eventMessage CONTAINS[c] 'openurl')" \
+      > "$RUNNER_TEMP/ios-link/launch.log"
+    grep -Ei 'openurl|denied|crash|exited|failed|terminate' "$RUNNER_TEMP/ios-link/launch.log" | tail -60 || true
     exit 1
   fi
   if [[ $mode == cold ]]; then

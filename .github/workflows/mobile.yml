@@ -97,3 +97,9 @@ jobs:
         run: |
           (cd mobile && flutter build ios --simulator --debug)
           bash test/ios-pairing.sh
+      - uses: actions/upload-artifact@v6
+        if: failure() && matrix.platform == 'ios'
+        with:
+          name: ios-pairing-diagnostics
+          path: ${{ runner.temp }}/ios-link
+          retention-days: 3
