@@ -40,7 +40,7 @@
 
 [用量与存储](https://github.com/farfarfun/funfleet-dev/actions/runs/52217804496) 验证控制台按日、模型、Agent 查询，附加空间拒绝查询，三种 CLI 均有用量输出。该轮 Codex 第二轮返回累计值，[修正后](https://github.com/farfarfun/funfleet-dev/actions/runs/52218435251) 测得两轮均为 10 个输入、1 个输出。用量统计仅覆盖保留的会话，默认按 UTC 聚合，模型按请求参数归类。新增 IANA 时区选择，按当地日期聚合和确定 7 天、30 天起点。Actions 52340094528 的 smoke 核对上海、纽约和加德满都的日期及窗口起点，52340465042 的 Web 作业通过时区切换。52341081038 的 Rust 测试通过纽约夏令时开始和结束的日期边界。速率按全轮秒数计算，含等待时间。实时生成速率和上下文窗口占用未验证。尚未验证真实计费和在线账户配额。其他 Agent 的统计范围见下文。
 
-115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。真实账户、其他 Agent 与自定义提供商未验证。
+115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。新增已启用 Antigravity ACP 的机器并行调用 agy usage --json，仅读取五小时与周窗口，协议替身待验。真实账户、积分、其他 Agent 与自定义提供商未验证。
 
 [已读回执](https://github.com/farfarfun/funfleet-dev/actions/runs/52218171135) 覆盖手动未读冲突、未来版本拒绝、旧回执保留新消息、Flutter 前台自动提交。回执按空间共享，仅在前台显示最新输出后自动提交。离线回执重试另见下文，多设备实测、旧版时间戳迁移尚未验证。
 
@@ -146,9 +146,9 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 119、113、118 新增默认关闭的 githubPrAwareness、运行中任务 link-pr 与 external-refs 查询、替换、更新和移除主关联，仅限 github.com，最多 32 条，不请求 GitHub。52359547389 的 Flutter 测试通过开关保存。新增主关联来源展示、可选中地址和命令行丢弃查询参数。52359547389 的 smoke 验证任务自身关联、跨空间拒绝、替换校验和移除，52359892015 的 Flutter 测试通过来源展示，同轮 smoke 验证去掉查询参数与忽略仓库名大小写去重。企业域名、状态刷新和检查结果未实现。
 
-036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其他模式与 Agent 尚未支持。新增运行器在线及能力检查和 Flutter 切换菜单，52361258063 的 Flutter 测试通过菜单与切换结果，52360828919 的 smoke 通过 CLI 前缀、ACP 模式设置与拒绝运行中切换，同次真实 OpenCode 恢复会话通过 plan 切换。恢复 default 后 ACP build 派发待验。
+036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其他模式与 Agent 尚未支持。新增运行器在线及能力检查和 Flutter 切换菜单，52361258063 的 Flutter 测试通过菜单与切换结果，52360828919 的 smoke 通过 CLI 前缀、ACP 模式设置与拒绝运行中切换，同次真实 OpenCode 恢复会话通过 plan 切换。52363275957 的 smoke 通过恢复 default 后 ACP build 派发及工具拒绝。
 
-119 inspect-peer、ping-peer 和 set-mode 支持唯一会话前缀、单条 /sessions/ 引用及 Markdown 引用，任务凭据限同组，52362335842 的 smoke 已验证前缀、歧义和组隔离。复制引用中的标题干扰、编码路径、重复编号与歧义拒绝待验。新增参数、歧义及权限错误退出码 2、模式应用失败退出码 4，保留非活动退出码 5，待验。恢复失败退出码 3 尚未独立区分。
+119 inspect-peer、ping-peer 和 set-mode 支持唯一会话前缀、单条 /sessions/ 引用及 Markdown 引用，任务凭据限同组，52362335842 的 smoke 已验证前缀、歧义和组隔离。52363275957 的 smoke 已验证复制引用中的标题干扰、编码路径、重复编号与歧义拒绝。新增参数、歧义及权限错误退出码 2、模式应用失败退出码 4，保留非活动退出码 5，待验。恢复失败退出码 3 尚未独立区分。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 

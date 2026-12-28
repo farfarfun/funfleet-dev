@@ -1215,8 +1215,25 @@ print('visible text')
         (Path(directory) / "complete").touch()
         until(lambda: not api("fleet?active=true")["sessions"])
 
+        agy=Path(directory)/"agy"
+        agy.write_text("""#!/usr/bin/python3
+import os, sys, json
+assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
+if sys.argv[1:]==["--version"]:
+    print("agy fixture")
+    sys.exit()
+assert sys.argv[1:]==["usage","--json"]
+print("private startup noise")
+print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
+    dict(name="Gemini",account="private",buckets=[
+        dict(window="5h",remaining_fraction=0.75,reset_time="2030-01-01T00:00:00Z"),
+        dict(window="weekly",remaining_fraction=0.25,reset_time=1900000000),
+        dict(window="weekly",remaining_fraction=1.5),
+        dict(window="private",remaining_fraction=0.42)])])))))
+""")
+        agy.chmod(0o700)
         processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
-            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
+            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_ACP":json.dumps(["antigravity"]),"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
         catalog=api("/api/machines/beta/codex-models")
         assert catalog==dict(success=True,models=[dict(id="gpt-5.4",displayName="GPT 5.4",isDefault=True,
@@ -1236,6 +1253,10 @@ print('visible text')
         assert claude_quota["agent"]=="claude" and claude_quota["status"]=="ok"
         assert [(b["label"],b["remainingPercent"],b["resetsAt"]) for b in claude_quota["buckets"]]==[
             ("5h",98.5,None),("7d",23,1893456000000)]
+        agy_quota=beta["accounts"][2]
+        assert agy_quota["agent"]=="agy" and agy_quota["status"]=="ok"
+        assert [(b["label"],b["remainingPercent"],b["resetsAt"]) for b in agy_quota["buckets"]]==[
+            ("Gemini · 5h",75,1893456000000),("Gemini · 7d",25,1900000000000)]
         single=api("/api/machines/beta/agent-quotas",timeout=15)
         assert single==dict(accounts=beta["accounts"],fetchedAt=beta["fetchedAt"])
         refreshed=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)
