@@ -280,6 +280,8 @@ max_context_size = 200000
                 if agent in ("codex","claude","pi"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
                     print(mode, "usage", usage, flush=True)
+                    if mode in ("claude","claude-control","app-server") and usage.get("generationMs") is None:
+                        failures.append((mode,"missing generation duration",usage))
                     if mode=="claude-control" and not usage.get("contextWindow"):
                         failures.append((agent,"missing context window",usage))
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
