@@ -875,7 +875,12 @@ context_window = 200000
         local=str(uuid.uuid4())
         api(f"/api/sessions/{source}/messages",dict(localId=local,text="omit-on-fork"))
         wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
+        latest=api("fleet?thread="+source)["messages"][0]
+        assert latest["canForkBefore"]
+        direct=api(route+"-preview",dict(intent="message",messageId=latest["id"]))
+        assert direct["boundary"]["messageId"]==latest["id"]
         prior=api(route+"-preview",dict(intent="message",messageLocalId=local))
+        assert direct["keptTail"]==prior["keptTail"]
         assert prior["mode"]=="message" and prior["counts"]==dict(kept=2,excluded=2)
         assert prior["excluded"][0]["localId"]==local and prior["keptTail"]==preview["keptTail"]
         for invalid in [dict(latestCompleted=True,boundary=boundary),dict(messageLocalId=local,boundary=boundary)]:
