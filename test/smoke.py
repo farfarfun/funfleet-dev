@@ -553,6 +553,30 @@ else:
         assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
 
+        local_env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNER_TOKEN=node)
+        available=subprocess.check_output([binary,"resume"],env=local_env,text=True,timeout=10)
+        assert peer in [json.loads(line)["id"] for line in available.splitlines()]
+        wrong=subprocess.run([binary,"resume",peer],input="/exit\n",text=True,env=dict(local_env,FUNFLEET_RUNNER_TOKEN=other),timeout=10)
+        assert wrong.returncode!=0
+        terminal=subprocess.Popen([binary,"resume",peer],env=local_env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        try:
+            until(lambda:api("fleet?thread="+peer)["terminalControlled"])
+            try:
+                api("sessions",admin,dict(task,id=str(uuid.uuid4()),thread=peer,prompt="blocked"))
+                raise AssertionError("remote input accepted during terminal control")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+            terminal.stdin.write("terminal input\n")
+            terminal.stdin.flush()
+            until(lambda:cli("inspect-peer",peer)["messages"][0]["output"]=="terminal input")
+            assert api(f"/api/sessions/{peer}/switch",owner_jwt,{})["ok"]
+            assert terminal.wait(timeout=10)==0
+            assert not api("fleet?thread="+peer)["terminalControlled"]
+            assert not any(m["prompt"]=="blocked" for m in cli("inspect-peer",peer)["messages"])
+        finally:
+            if terminal.poll() is None:
+                terminal.kill()
+                terminal.wait()
         jobs=f"/api/sessions/{peer}/jobs"
         entry=jobs+"/build-fixture"
         generation=str(uuid.uuid4())
