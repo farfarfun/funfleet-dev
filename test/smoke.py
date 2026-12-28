@@ -929,6 +929,25 @@ else:
             api("poll",other,dict(capable,report=dict(id=second["id"],success=True,output="two",resume=resume)))
             assert len(api(messages)["messages"])==4 and len(api("fleet?thread="+blank)["messages"])==2
             api("sessions/"+blank,admin,dict(archived=True))
+            reopen=f"/api/sessions/{blank}/reopen"
+            assert api("poll",other,poll) is None
+            for who,code in [(admin,409),(team,404),(node,401)]:
+                try:
+                    api(reopen,who,{})
+                    raise AssertionError("incompatible Runner or unauthorized reopen")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==code,exc
+            assert api("fleet?exact="+blank)["sessions"][0]["archived"]==1
+            api("poll",other,capable)
+            for resumed in (True,False):
+                assert api(reopen,admin,{})==dict(ok=True,sessionId=blank,resumed=resumed)
+            assert api("poll",other,capable) is None
+            api(messages,admin,dict(localId="third",text="third"))
+            assert not api(reopen,admin,{})["resumed"]
+            third=api("poll",other,capable)
+            assert third["resume"]==resume and third["prompt"]=="third"
+            api("poll",other,dict(capable,report=dict(id=third["id"],success=True,output="three",resume=resume)))
+            api("sessions/"+blank,admin,dict(archived=True))
             api("sessions/"+blank,method="DELETE")
         verify_empty_spawn()
         assert api(collab,admin,dict(mode="plan"))==dict(ok=True)

@@ -161,13 +161,15 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
 
-118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。其他 Agent、模型对象、运行中修改未实现。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。 新增 Flutter 会话操作菜单的默认模型和推理强度，Hub 仅对空闲、可恢复、非桌面共享的 Claude 和 Codex 返回 sessionDefaults。52392431677 的 Flutter 已通过清除默认模型与保存 xhigh。
+118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。其他 Agent、模型对象、运行中修改未实现。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。 新增 Flutter 会话操作菜单的默认模型和推理强度，Hub 仅对空闲、可恢复、非桌面共享的 Claude 和 Codex 返回 sessionDefaults。52392431677 的 Flutter 已通过清除默认模型与保存 xhigh，冒烟通过空闲时显示、排队时隐藏。
 
 118 新增 Codex 空闲会话 /service-tier，要求在线 Runner 声明 codex_tiers。主动选择 fast 后续聊和自动唤醒可能产生额外费用，standard 清除快速模式。52389004919 全部通过，52390201786 已验证真实 app-server 切换标准模式后保留历史，在线服务层级和计费未验。
 
 118 新增机器 list-directory，路径从登记的 Git 工作区别名开始，要求启用 FUNFLEET_PROJECT。默认隐藏点文件，仅列 Git 索引和未忽略的未跟踪路径，不含空目录，索引可能保留已删除路径。52390201786 的真实 Runner 已验证子目录、隐藏文件与越界拒绝。新增 paths/exists，限启用项目查询的新 Unix Runner，每批最多 1000 个路径，按工作区别名检查 Git 可见路径并拒绝跟随符号链接。空目录、忽略文件不可见，52390621787 的冒烟已验证旧 Runner 拒绝，52390621787 已通过真实 Runner 的文件、目录、忽略文件、删除文件和符号链接检查，空列表和去重待验。
 
-118 新增 POST /api/machines/{id}/spawn，省略 Agent 时使用 Hub 的默认 Agent 和模型，显式 Agent 不继承默认模型，只接受登记工作区别名和 remote 启动，创建后等待首条消息，不提前调用 Agent。支持工作树、父会话分组、Codex 计划模式与服务层级。拒绝 yolo、pty 和非默认权限。52391299435 已运行通过首次派发、重复消息和续聊断言，后续冒烟因测试变量重名中断，52391845448 的冒烟已通过隔离变量后的复跑，新增拒绝夹带首条消息的 spawn_remit_not_supported 错误，默认值、父会话分组和错误码待验，其他模式、真实跨机器运行尚未对齐。
+118 新增 POST /api/machines/{id}/spawn，省略 Agent 时使用 Hub 的默认 Agent 和模型，显式 Agent 不继承默认模型，只接受登记工作区别名和 remote 启动，创建后等待首条消息，不提前调用 Agent。支持工作树、父会话分组、Codex 计划模式与服务层级。拒绝 yolo、pty 和非默认权限。52391299435 已运行通过首次派发、重复消息和续聊断言，后续冒烟因测试变量重名中断，52391845448 的冒烟已通过隔离变量后的复跑，新增拒绝夹带首条消息的 spawn_remit_not_supported 错误，52392816990 的冒烟已验证默认值、父会话分组和错误码。其他模式、真实跨机器运行尚未对齐。
+
+118 新增 POST /api/sessions/{id}/reopen。在原机器在线、工作区与能力匹配时解除可续聊会话的归档。resumed 表示本次解除归档，Agent 等待下一条真实消息才启动。活动会话重复调用不派发新任务。能力不符时保留归档、恢复后续聊待验。未实现跨机自动选择、PTY 恢复和换号。
 
 014、107 iOS 已通过无签名构建，52380986829 模拟器打开链接后未看到配对页面，52388054583 在 macOS 26 的 iOS 模拟器通过冷启动、同进程热启动、取消、HTTPS 单次码兑换、已认证列表读取和重放 401。014 按 Web 与两个移动模拟器的配对绑定流程通过，真机和摄像头扫码未验证。
 
