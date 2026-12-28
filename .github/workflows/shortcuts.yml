@@ -1,0 +1,31 @@
+name: FunFleet keyboard checks
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - working-directory: apps/funfleet-client
+        run: flutter build web --release --no-web-resources-cdn
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright-core@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          node "$NODE_PATH/playwright-core/cli.js" install --with-deps chromium firefox
+          python3 -m http.server 8301 --bind 127.0.0.1 --directory apps/funfleet-client/build/web &
+          server=$!
+          trap 'kill "$server"' EXIT
+          failed=0
+          for browser in chromium firefox; do
+            node test/shortcuts.cjs "$browser" || failed=1
+          done
+          exit "$failed"
