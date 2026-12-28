@@ -1466,13 +1466,23 @@ print('visible text')
                 dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
         answered=[register_reply(local) for local in (target_id,"lost")]
         assert answered[1]["taskLocalId"]=="lost" and register_reply("lost")==answered[1]
+        hub.terminate()
+        hub.wait(timeout=5)
+        hub=start_hub()
+        assert [register_reply(local) for local in (target_id,"lost")]==answered
         merged=api("poll",worker,poll)
         assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
         assert merged["prompt"].count("Peer reply from /sessions/"+leader)==2
         assert all(register_reply(local)["state"]=="delivered" for local in (target_id,"lost"))
         entry=next(m for m in api(f"/api/sessions/{sibling}/messages",peers)["messages"] if m["id"]==merged["id"])
         assert entry["localId"]==merged["id"] and entry["content"]["meta"]["sentFrom"]=="hapi-system"
+        receipt_turn=api("fleet?thread="+sibling,peers)["messages"][0]
+        assert receipt_turn["localId"]==merged["id"] and receipt_turn["sentFrom"]=="hapi-system"
         api("poll",worker,dict(poll,report=dict(first_report,id=merged["id"])))
+        hub.terminate()
+        hub.wait(timeout=5)
+        hub=start_hub()
+        assert register_reply("lost")["state"]=="delivered"
         assert api("poll",worker,poll) is None
         upload_url=f"/api/sessions/{leader}/upload"
         payload=dict(filename="note.txt",mimeType="text/plain",content=base64.b64encode(b"hello").decode())
