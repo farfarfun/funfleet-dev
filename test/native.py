@@ -350,7 +350,7 @@ max_context_size = 200000
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
     env = dict(HOME=tmp,FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
-                FUNFLEET_CLAUDE_COMMANDS="1", FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_SUGGESTION_DESCRIPTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+                FUNFLEET_PROJECT_FILES="1", FUNFLEET_CLAUDE_COMMANDS="1", FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_SUGGESTION_DESCRIPTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
@@ -564,6 +564,19 @@ context_window = 200000
         skill.parent.mkdir(parents=True)
         skill.write_text("not sent")
         assert api(f"/api/sessions/{peer}/skills") == dict(success=True, skills=[dict(name="format"),dict(name="isolated"),dict(name="private-skill")])
+        read=f"/api/sessions/{peer}/file?path="
+        assert api(read+"example.txt")==dict(success=True,size=14,content=base64.b64encode(b"first version\n").decode())
+        assert api(read+"example.txt&maxBytes=13")["reason"]=="too-large"
+        assert api(f"/api/sessions/{selection}/file?path=private.txt")["reason"]=="not-found"
+        assert api(f"/api/sessions/{selection}/file?path=.claude/commands/link.md")["reason"]=="access-denied"
+        assert api(read+".git/config")["reason"]=="not-found"
+        sample=checkout/"sample.bin"
+        sample.write_bytes(bytes(range(256)))
+        assert base64.b64decode(api(read+"sample.bin")["content"])==sample.read_bytes()
+        os.link(sample,checkout/"alias.bin")
+        assert api(read+"alias.bin")["reason"]=="not-regular-file"
+        (checkout/"alias.bin").unlink()
+        sample.unlink()
         search=f"/api/sessions/{peer}/files?"
         assert api(search+"query=ExPlT&limit=1")==dict(success=True,files=[
             dict(fileName="example.txt",filePath="",fullPath="example.txt",fileType="file")])
