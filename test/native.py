@@ -5,6 +5,7 @@ import zlib
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -291,6 +292,27 @@ def verify_form(agent,prompt):
     print(agent,"form choice returned to model",flush=True)
 
 
+def verify_opencode_tools(repo,env):
+    read_observed.clear()
+    config=json.loads(env["OPENCODE_CONFIG_CONTENT"])
+    config["permission"]={"read":{"*":"deny","*example.txt":"allow"}}
+    subprocess.run(["opencode","run","--format","json","native-opencode-permission"],cwd=repo,
+        env=dict(env,OPENCODE_CONFIG_CONTENT=json.dumps(config)),timeout=60,check=True,stdout=subprocess.DEVNULL)
+    assert read_observed.is_set()
+    db=Path(env["HOME"])/".local/share/opencode/opencode.db"
+    with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True) as connection:
+        session,=connection.execute("SELECT id FROM session_v2 WHERE directory=? ORDER BY time_updated DESC LIMIT 1",(str(repo),)).fetchone()
+    connection.close()
+    command=[binary,"import","opencode","--workspace","docs",db,"--session",session,"--include-tools"]
+    for status in ("created","unchanged"):
+        result=json.loads(subprocess.check_output(command,cwd=repo,env=env,timeout=15))
+        assert result["status"]==status,result
+        msg=api("fleet?thread="+result["sessionId"])["messages"][0]
+        assert msg["output"].strip()=="file observed" and "permission read marker" not in str(msg)
+        assert [(t["title"],t["status"]) for t in msg["tools"]]==[("read","completed")],msg["tools"]
+    print("OpenCode v2 tool history imported twice without file content",flush=True)
+
+
 def verify_permissions(repo):
     for allow in (True, False, None):
         read_observed.clear()
@@ -528,6 +550,7 @@ context_window = 200000
             assert choices["success"] and choices["output"].split("\0")==sorted(["$shared",*expected]),choices
             raise SystemExit(0)
         if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
+            verify_opencode_tools(repo,env)
             verify_permissions(repo)
             verify_form("opencode","native-opencode-form")
             raise SystemExit(0)
