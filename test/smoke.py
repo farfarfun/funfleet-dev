@@ -1319,6 +1319,18 @@ print('visible text')
         assert replies[6]["result"]["isError"] and replies[8]["result"]["isError"]
         assert payload(7) == dict(id=sibling, title="Child")
         assert api("fleet?exact="+sibling,peers)["sessions"][0]["metadata"]["titleLocked"]
+        summary_route=rename+"/summary"
+        for invalid in ("  ","字"*256):
+            try:
+                api(summary_route,peers,dict(text=invalid,titleLocked=False),method="PATCH")
+                raise AssertionError("invalid summary")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        assert api(summary_route,peers,dict(text="  Summary-marker  "),method="PATCH")==dict(ok=True)
+        assert api(rename,peers)["session"]["metadata"]["summary"]==dict(text="Summary-marker")
+        assert api("fleet?q=summary-marker",peers)["sessions"][0]["title"]=="Child"
+        assert api("/api/sessions/search",peers,dict(q="summary-marker"))["sessions"][0]["id"]==sibling
+        assert not api("/api/sessions/search",team,dict(q="summary-marker"))["sessions"]
         assert api(rename,peers,dict(name="Locked manual title"),method="PATCH")["ok"]
         change=dict(name="change_title",arguments=dict(title="Child"))
         try:
