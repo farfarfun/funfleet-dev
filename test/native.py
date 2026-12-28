@@ -793,6 +793,11 @@ context_window = 200000
                     if agent not in ("kimi","opencode"):
                         task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="xhigh" if agent=="codex" else "medium")
                     xhigh_observed.clear()
+                if mode=="app-server" and expected=="history-ok":
+                    plan_observed.clear()
+                    config_route=f"/api/sessions/{root}/collaboration-mode"
+                    assert api(config_route,dict(mode="plan"))["ok"]
+                    assert api("/api/sessions/"+root)["session"]["collaborationMode"]=="plan"
                 api("sessions", task)
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))
@@ -807,6 +812,10 @@ context_window = 200000
                     break
                 if mode=="app-server" and expected=="ack-turn-one":
                     assert plan_observed.is_set(), "missing plan instructions on Responses request"
+                if mode=="app-server" and expected=="history-ok":
+                    assert result["collaborationMode"]=="plan" and plan_observed.is_set()
+                    assert api(config_route,dict(mode="default"))["ok"]
+                    assert api("fleet?exact="+root)["sessions"][0]["collaborationMode"]=="default"
                 if agent=="codex" and expected=="history-ok":
                     assert xhigh_observed.is_set(), "missing xhigh effort on Responses request"
                 if mode=="claude" and expected=="ack-turn-one":
