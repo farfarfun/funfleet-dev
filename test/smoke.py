@@ -65,7 +65,7 @@ if sys.argv[1:] == ["app-server"]:
     if request["method"]=="model/list":
         assert "capabilities" not in init["params"]
         emit(id=2,result=dict(data=[dict(model="gpt-5.4",displayName="GPT 5.4",isDefault=True,
-            supportedReasoningEfforts=[dict(reasoningEffort="xhigh")],serviceTiers=[dict(id="priority",name="Fast")],
+            supportedReasoningEfforts=[dict(reasoningEffort=e) for e in ("minimal","medium","xhigh")],serviceTiers=[dict(id="priority",name="Fast")],
             defaultReasoningEffort="medium",credentials="private"),dict(model="invalid argument"),dict(model="hidden",hidden=True)]))
         sys.exit()
     if request["method"]=="thread/resume":
@@ -90,7 +90,7 @@ if sys.argv[1:] == ["app-server"]:
     emit(id=2,result=dict(thread=dict(id=thread),model="gpt-5.4"))
     start=read()
     assert start["method"]=="turn/start"
-    assert start["params"]["collaborationMode"]==dict(mode="plan",settings=dict(model="gpt-5.4",reasoning_effort="medium",developer_instructions=None))
+    assert start["params"]["collaborationMode"]==dict(mode="plan",settings=dict(model="gpt-5.4",reasoning_effort="minimal",developer_instructions=None))
     emit(id=3,result=dict(turn=dict(id="turn")))
     info=dict(threadId=thread,turnId="turn")
     emit(method="item/agentMessage/delta",params=dict(info,delta="partial"))
@@ -1078,7 +1078,7 @@ print('visible text')
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
         catalog=api("/api/machines/beta/codex-models")
         assert catalog==dict(success=True,models=[dict(id="gpt-5.4",displayName="GPT 5.4",isDefault=True,
-            defaultReasoningEffort="medium",defaultServiceTier=None,supportedReasoningEfforts=["xhigh"],serviceTiers=["fast","priority"])])
+            defaultReasoningEffort="medium",defaultServiceTier=None,supportedReasoningEfforts=["minimal","medium","xhigh"],serviceTiers=["fast","priority"])])
         for endpoint,who,status in [("/api/machines/beta/codex-models",team,503),("/api/usage/quotas",team,403),("/api/machines/alpha/agent-quotas",admin,409)]:
             try:
                 api(endpoint,who)
@@ -1106,7 +1106,13 @@ print('visible text')
                 raise AssertionError("unsupported plan accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==status
-        api("sessions",admin,dict(task,machine="beta",id=question_id,fast=True,planMode=True,effort="medium"))
+        for invalid in [dict(machine="alpha"),dict(machine="beta",model="other")]:
+            try:
+                api("sessions",admin,dict(task,id=question_id,effort="minimal",**invalid))
+                raise AssertionError("effort was not advertised for this model")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        api("sessions",admin,dict(task,machine="beta",id=question_id,fast=True,planMode=True,effort="minimal"))
         until(lambda:api("fleet")["approvals"])
         q=api("fleet")["approvals"][0]
         assert api(f"/api/sessions/{question_id}/codex-models")==catalog
