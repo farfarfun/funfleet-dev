@@ -190,18 +190,24 @@ max_context_size = 200000
         except urllib.error.HTTPError as exc:
             assert exc.code==400
         failures=[]
-        for mode in ["kimi","opencode","codex", "claude", "pi","app-server"]:
+        for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
             if mode=="app-server":
                 runner.terminate()
                 runner.wait(timeout=10)
                 runner=subprocess.Popen([binary,"runner","start-sync",tmp],cwd=tmp,
-                    env=dict(env,FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_ACP="[]"))
+                    env=dict(env,FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
                 agent="codex"
+                wait_for(lambda: api("fleet")["machines"][0]["codexModels"] is not None)
+                print("Codex catalog count",len(api("fleet")["machines"][0]["codexModels"]),flush=True)
+            if mode=="claude-control":
+                agent="claude"
             assert agent in machine["agents"], machine
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
+                if mode=="app-server" and expected=="ack-turn-one":
+                    task.update(fast=True)
                 if expected == "ack-turn-one" and agent in ("codex", "claude", "pi"):
                     task["files"] = [
                         dict(name="note.txt",mime="text/plain",data="Zml4dHVyZS1ub3Rl"),
@@ -226,6 +232,8 @@ max_context_size = 200000
                 if agent in ("codex","claude","pi"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
                     print(mode, "usage", usage, flush=True)
+                    if mode=="claude-control" and not usage.get("contextWindow"):
+                        failures.append((agent,"missing context window",usage))
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
