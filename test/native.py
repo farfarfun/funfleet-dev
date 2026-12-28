@@ -88,6 +88,10 @@ wire_api = "responses"
 request_max_retries = 0
 stream_max_retries = 0
 ''')
+    pi = Path(tmp) / ".pi" / "agent"
+    pi.mkdir(parents=True)
+    (pi / "models.json").write_text(json.dumps({"providers": {"anthropic": {"baseUrl": url}}}))
+    (pi / "settings.json").write_text(json.dumps({"defaultProvider": "anthropic", "defaultModel": "claude-sonnet-4-6"}))
     env = dict(HOME=tmp, PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
@@ -96,7 +100,7 @@ stream_max_retries = 0
     runner = subprocess.Popen([binary, "runner", "start", tmp], cwd=tmp, env=env)
     try:
         machine = wait_for(lambda: api("fleet")["machines"])[0]
-        for agent in ["codex", "claude"]:
+        for agent in ["codex", "claude", "pi"]:
             assert agent in machine["agents"], machine
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
