@@ -127,7 +127,23 @@ else:
     mock.chmod(0o755)
     processes = []
     try:
+        keyfile = Path(directory)/"cf-fixture.key"
+        subprocess.run(["openssl","genrsa","-out",keyfile,"2048"],check=True,capture_output=True)
+        modulus=subprocess.check_output(["openssl","rsa","-in",keyfile,"-noout","-modulus"],text=True)
+        def b64(data):
+            return base64.urlsafe_b64encode(data).decode().rstrip("=")
+        keyset=dict(keys=[dict(kty="RSA",kid="one",alg="RS256",use="sig",e="AQAB",
+            n=b64(bytes.fromhex(modulus.split("=")[1].strip())))])
+        def assertion(**overrides):
+            now=int(time.time())
+            claims=dict(email="Owner@example.com",iss="https://team.cloudflareaccess.com",aud=["fleet"],exp=now+600)
+            claims.update(overrides)
+            data=(b64(b'{"alg":"RS256","kid":"one"}')+"."+b64(json.dumps(claims).encode())).encode()
+            sig=subprocess.check_output(["openssl","dgst","-sha256","-sign",keyfile],input=data)
+            return data.decode()+"."+b64(sig)
         processes.append(subprocess.Popen([binary, "hub"], cwd=directory, env={
+            "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
+            "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
             "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}))
         until(lambda: api("fleet"))
@@ -138,6 +154,21 @@ else:
             raise AssertionError("runner read the console")
         except urllib.error.HTTPError as exc:
             assert exc.code == 401
+        def cf(jwt):
+            req=urllib.request.Request("http://127.0.0.1:7310/api/auth",
+                data=b'{"cloudflareAccess":true}',headers={"Content-Type":"application/json","Cf-Access-Jwt-Assertion":jwt})
+            with urllib.request.urlopen(req,timeout=3) as response:
+                return json.load(response)["token"]
+        valid=assertion()
+        assert api("fleet",cf(valid))["owner"]
+        for jwt,status in [(valid[:-6]+"AAAAAA",401),("",401),(assertion(exp=1),401),
+                (assertion(aud="wrong"),401),(assertion(iss="wrong"),401),
+                (assertion(nbf=int(time.time())+600),401),(assertion(email="other@example.com"),403)]:
+            try:
+                cf(jwt)
+                raise AssertionError("invalid assertion allowed")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
         def exchange(access):
             req=urllib.request.Request("http://127.0.0.1:7310/api/auth",
                 data=json.dumps({"accessToken":access}).encode(),headers={"Content-Type":"application/json"})

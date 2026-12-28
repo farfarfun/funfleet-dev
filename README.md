@@ -141,3 +141,7 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 ### 导入本地历史
 
 关闭仍在写入该会话的 Agent，在对应执行机使用 Runner 环境和令牌执行 `funfleet import codex <默认工作目录> <会话.jsonl>` 或 `funfleet import claude <默认工作目录> <会话.jsonl>`。命令会把所选记录的用户和助手文本上传到 Hub，请先确认内容可共享。源文件不修改。最多 16 MiB 源文件和 500 轮，上传受 Hub 请求体上限约束。Claude 默认进入已归档，恢复后可续聊。再次导入只追加已有文本记录完全匹配之后的新轮次，冲突时保留原记录。
+
+### Cloudflare Access
+
+同源 Web 部署可设置 Hub 的 CF_ACCESS_TEAM_DOMAIN（例如 team.cloudflareaccess.com）、CF_ACCESS_AUD 与 CF_ACCESS_ALLOWED_EMAILS（逗号分隔）。允许的邮箱均有默认空间所有者权限，请严格限制名单。登录时由 Cloudflare 注入 Cf-Access-Jwt-Assertion，Hub 从团队域名获取公钥，缓存五分钟。可选 CF_ACCESS_JWKS 为固定公钥集 JSON，配置后需自行维护轮换。请确保反向代理覆盖客户端自带的断言头并限制源站访问。
