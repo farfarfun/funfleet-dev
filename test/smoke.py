@@ -17,12 +17,12 @@ binary = Path("target/debug/funfleet").resolve()
 admin, node, other, team, runner, peers, worker = (uuid.uuid4().hex for _ in range(7))
 
 
-def api(path, token=admin, data=None, method=None, timeout=3):
+def api(path, token=admin, data=None, method=None, timeout=3, headers=None):
     req = urllib.request.Request(
         method=method,
         url="http://127.0.0.1:7310" + (path if path.startswith("/") else "/api/v1/" + path),
         data=json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
-        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", **(headers or {})},
     )
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.load(response)
@@ -891,15 +891,16 @@ else:
         pane=Path(directory)/"tmux"
         pane.write_text("""#!/usr/bin/python3
 import os,sys
-assert sys.argv[1:]==['capture-pane','-p','-t','%42']
+assert sys.argv[1:]==['display-message','-p','-t','%42','#{pane_width}x#{pane_height}',';','capture-pane','-p','-t','%42']
 assert not any(k.startswith('FUNFLEET_') for k in os.environ)
+print('80x24')
 print('visible text')
 """)
         pane.chmod(0o700)
         sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux","%42"],env=dict(local_env,PATH=directory))
         screen=f"sessions/{peer}/screen"
         try:
-            until(lambda:api(screen,owner_jwt)==dict(readOnly=True,text="visible text\n"))
+            until(lambda:api(screen,owner_jwt)==dict(readOnly=True,cols=80,rows=24,text="visible text\n"))
             for who,code in [(team,404),(node,401)]:
                 try:
                     api(screen,who)
@@ -917,6 +918,17 @@ print('visible text')
             raise AssertionError("terminal screen retained after disconnect")
         except urllib.error.HTTPError as exc:
             assert exc.code==404
+        legacy=dict(share=str(uuid.uuid4()),text="legacy")
+        auth={"x-funfleet-runner":node}
+        for size in ("-1x1","0x1","80x10001","80"):
+            try:
+                api(screen,admin,legacy,"PUT",headers={**auth,"x-funfleet-size":size})
+                raise AssertionError("invalid pane size")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        api(screen,admin,legacy,"PUT",headers=auth)
+        assert api(screen)==dict(readOnly=True,text="legacy")
+        api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
         # Keep the real server separate from any existing tmux server on the runner.
         tmux_env=dict(PATH="/usr/bin:/bin",HOME=directory,TMUX_TMPDIR=directory,LANG="C.UTF-8")
         target=subprocess.check_output(["tmux","-f","/dev/null","new-session","-d","-P","-F","#{pane_id}",
@@ -927,8 +939,12 @@ print('visible text')
             until(lambda:"visible-终端" in api(screen,owner_jwt)["text"])
             frame=api(screen,owner_jwt)
             assert frame["readOnly"] and "old-history" not in frame["text"]
+            assert (frame["cols"],frame["rows"])==(80,10)
+            subprocess.run(["tmux","resize-window","-x","92","-y","12"],env=tmux_env,check=True,timeout=5)
             subprocess.run(["tmux","send-keys","-t",target,"refresh-line","Enter"],env=tmux_env,check=True,timeout=5)
             until(lambda:"refresh-line" in api(screen,owner_jwt)["text"])
+            frame=api(screen,owner_jwt)
+            assert (frame["cols"],frame["rows"])==(92,12)
             sharing.kill()
             sharing.wait(timeout=5)
             def frame_expired():
