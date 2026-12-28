@@ -14,19 +14,39 @@ def send(**fields):
 
 print("Initializing ACP",flush=True)
 session = "session-abc"
+configured = False
+model = dict(category="model",id="provider",type="select",currentValue="old",
+             options=[dict(group="one",options=[dict(value="test-v2")])])
+effort = dict(category="thought_level",id="reasoning",type="select",currentValue="low",
+              options=[dict(value="medium")])
 for line in sys.stdin:
     req = json.loads(line)
     method, params = req["method"], req["params"]
     if method == "initialize":
         result = dict(protocolVersion=1, agentCapabilities=dict(loadSession=True))
     elif method == "session/new":
-        result = dict(sessionId=session)
+        result = dict(sessionId=session,configOptions=[model])
         resumed = False
     elif method == "session/load":
         assert params["sessionId"] == session
         result = {}
         resumed = True
+    elif method == "session/set_config_option":
+        assert params["sessionId"]==session and not resumed
+        if params["configId"]=="provider":
+            assert params["value"]=="test-v2"
+            model["currentValue"]="test-v2"
+        else:
+            assert params["configId"]=="reasoning" and params["value"]=="medium" and model["currentValue"]=="test-v2"
+            effort["currentValue"]="medium"
+            configured=True
+        result=dict(configOptions=[model,effort])
+    elif method=="session/set_model":
+        assert resumed and params==dict(sessionId=session,modelId="legacy")
+        configured=True
+        result={}
     elif method == "session/prompt":
+        assert configured
         assert params["sessionId"] == session
         assert resumed == (params["prompt"][0]["text"] == "follow")
         send(method="session/update",params=dict(sessionId=session,update=dict(

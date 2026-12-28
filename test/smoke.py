@@ -379,9 +379,9 @@ else:
         assert not api(notes)["entries"]
         acp_root = str(uuid.uuid4())
         for allow in [True, False]:
-            msg = dict(task, id=acp_root, agent="opencode")
+            msg = dict(task,id=acp_root,agent="opencode",model="test-v2",effort="medium")
             if not allow:
-                msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow")
+                msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow",model="legacy",effort=None)
             api("sessions", admin, msg)
             until(lambda: api("fleet")["approvals"])
             request = api("fleet")["approvals"][0]
@@ -399,6 +399,10 @@ else:
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="completed" if allow else "failed")]
+        rejected=str(uuid.uuid4())
+        api("sessions",admin,dict(task,id=rejected,agent="opencode",model="test-v2",effort="high"))
+        until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")
+        assert "unsupported ACP configuration choice" in api("fleet?thread="+rejected)["messages"][0]["output"]
         def cli(*args, text=None):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN": admin}, input=text, text=True, timeout=10))
