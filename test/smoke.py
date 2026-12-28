@@ -855,6 +855,15 @@ print('visible text')
         assert len(threads) == len({x["thread"] for x in threads}) == 42
         assert len(turns) == len({x["id"] for x in turns}) == 43
         assert len(api("fleet?active=true", team)["sessions"]) == 40
+        def team_cli(*args):
+            return json.loads(subprocess.check_output([binary, *args], cwd=directory,
+                env={"FUNFLEET_TOKEN":team}, timeout=10))
+        assert len(team_cli("search-peers","new ")) == 30
+        assert len(team_cli("search-peers","--limit","41","--","new ")) == 41
+        assert team_cli("search-peers","--","-missing-fixture") == []
+        assert len(team_cli("search-peers","new ","--limit","1")) == 1
+        full = team_cli("inspect-peer",root,"--limit","100")
+        assert [m["id"] for m in full["messages"]] == [m["id"] for m in turns]
         priority = turns[0]["id"]
         api("sessions/" + priority + "/queue",team,dict(prompt="new prompt",first=True))
         api("poll",runner,dict(poll,report=dict(id=scheduled["id"],success=True,output="complete")))
@@ -1048,7 +1057,7 @@ print('visible text')
         denied(grant,"inspect_peer",400,sessionId=leader,limit=-1)
         assert peer_cli("inspect-peer",leader)["id"]==leader
         assert [row["id"] for row in peer_cli("ping-peer","--list","--all")]==[leader]
-        assert peer_cli("search-peers","Lead")[0]["id"]==leader
+        assert peer_cli("search-peers","--limit","1","Lead")[0]["id"]==leader
         denied(grant,"ping_peer",403,sessionId=outsider,message="cross group",wake=True)
         denied(grant,"ping_peer",409,sessionId=leader,message="no wake")
         denied(grant,"ping_peer",400,sessionId=leader,message="From: /sessions/"+outsider,wake=True)

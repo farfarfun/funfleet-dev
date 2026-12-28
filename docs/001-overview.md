@@ -120,7 +120,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 111 网页后台通知需每次登录主动开启。页面隐藏时仅通知新增审批或问答数量及当前列表可见的会话结束数量。Chromium 替身已通过 Actions 52233862053 的 Web 作业，页面关闭、过滤掉的会话、跨设备推送、原生通知和真机点击未验证。
 
-098、119 同组 MCP 支持按原生会话 ID、工作区和摘要搜索，inspect-peer 新增 --limit 1–100。默认取 30 条，超限拒绝。Actions 52235247148 验证限额、元数据、原生 ID 及 Codex 授权投递。超过 40 条的历史仍待验证。
+098、119 同组 MCP 支持按原生会话 ID、工作区和摘要搜索，inspect-peer 新增 --limit 1–100。默认取 30 条，超限拒绝。Actions 52235247148 验证限额、元数据、原生 ID 及 Codex 授权投递。search-peers 新增 --limit 1–100，默认 30，支持 -- 后的短横线开头查询。保留 JSON 数组输出。41 条搜索和 43 条历史待 Actions 验证。
 
 098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。Actions 52235247148 已验证真实 CLI 的 MCP 投递及模拟并发转向。119 命令行 --delivery-mode 与任务内 --receipt hub 已通过 Actions 52235465449，新增 --receipt caller，调用进程等待该轮结束再登记回复，Pi 直接使用 Hub 回执。依赖调用任务仍有效并有空闲执行槽，当前任务上限 300 秒，未覆盖上游六小时持续等待及重连。Actions 52249026166 已验证两槽位 ping 和 spawn 回复。
 
