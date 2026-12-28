@@ -117,6 +117,11 @@ max_context_size = 200000
                 FUNFLEET_PROJECT="1", PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+    for cli in ("kimi","opencode"):
+        probe = subprocess.run([cli,"acp"],cwd=tmp,env={k:v for k,v in env.items() if k!="FUNFLEET_RUNNER_TOKEN"},
+            input='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}\n',
+            text=True,capture_output=True,timeout=25)
+        print(cli,"init",probe.returncode,probe.stdout[:400],probe.stderr[-1000:],flush=True)
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
         FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node})))
     runner = subprocess.Popen([binary, "runner", "start", tmp], cwd=tmp, env=env)
@@ -136,7 +141,8 @@ max_context_size = 200000
             raise AssertionError("accepted traversal")
         except urllib.error.HTTPError as exc:
             assert exc.code == 400
-        for agent in ["codex", "claude", "pi","kimi","opencode"]:
+        failures=[]
+        for agent in ["kimi","opencode","codex", "claude", "pi"]:
             assert agent in machine["agents"], machine
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
@@ -149,7 +155,10 @@ max_context_size = 200000
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))
                 print(agent, prompt, result["state"], flush=True)
-                assert result["state"] == "done" and result["output"] == expected and result["resumable"], result
+                if result["state"] != "done" or result["output"] != expected or not result["resumable"]:
+                    failures.append(result)
+                    break
+        assert not failures, failures
     finally:
         for process in [runner, hub]:
             process.terminate()
