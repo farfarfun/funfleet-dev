@@ -952,7 +952,11 @@ else:
         reasoning=base+"/model-reasoning-effort"
         assert api(reasoning,admin,dict(modelReasoningEffort="xhigh"))["ok"]
         assert api(base)["session"]["modelReasoningEffort"]=="xhigh"
+        def defaults_for_copy():
+            return api("fleet?exact="+copy)["sessions"][0]["sessionDefaults"]
+        assert defaults_for_copy()==dict(model="gpt-5.4",effort="xhigh")
         api(base+"/messages",admin,dict(localId="plan-test",text="planned continuation"))
+        assert defaults_for_copy() is None
         try:
             api(base+"/model",admin,dict(model=None))
             raise AssertionError("changed model during queued work")
