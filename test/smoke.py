@@ -184,6 +184,26 @@ else:
         cli("ping-peer", peer, "--wake", "--message-file", str(message_file))
         until(lambda: cli("inspect-peer", peer)["messages"][0]["output"] == "second")
         assert len(cli("inspect-peer", peer)["messages"]) == 2
+        activity = cli("usage", "--since", "7d", "--json")
+        by_id = {s["id"]: s for s in activity["sessions"]}
+        assert len(by_id[peer]["turns"]) == 2
+        assert len(by_id[acp_root]["waits"]) == 2
+        assert all(w["end"] >= w["start"] for w in by_id[acp_root]["waits"])
+
+        def stats(path, who):
+            req = urllib.request.Request("http://127.0.0.1:7310/api/" + path,
+                headers={"Authorization":"Bearer " + who})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                return json.load(response)
+
+        assert stats("storage/sqlite", admin)["databaseBytes"] > 0
+        assert len(stats("activity",team)["sessions"]) == 1
+        for url, who, expected in [("storage/sqlite", team, 403),("activity?since=1",admin,400)]:
+            try:
+                stats(url,who)
+                raise AssertionError("invalid stats request accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == expected
         assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
 
