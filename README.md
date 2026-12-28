@@ -127,3 +127,7 @@ funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet j
 ### 会话内 MCP
 
 在可信 Runner 设置 FUNFLEET_PEERS=1。Codex 自动注册，其他 Agent 请在 MCP 配置中注册标准输入输出命令 `funfleet mcp`，允许传递 FUNFLEET_URL 和 FUNFLEET_PEER_TOKEN。任务领取时注入短期凭据，任务结束或 Hub 重启后失效。请勿写入配置文件或转发给其他进程。开启后 Agent 能通过 list_peers、search_peers、inspect_peer 查看同组未归档会话及近期对话，change_title 仅修改自己的标题。
+
+### 未收尾任务
+
+Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"status":"needs_review","summary":"请确认部署窗口","project":"fleet"}`。点击新会话右侧的「未收尾任务」可查看最近状态，筛选等你决定或尚未完成的会话并跳转。每个会话以最新摘要为准，后续 `done` 摘要将其移出列表。列表最多显示 100 项。
