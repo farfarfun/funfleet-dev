@@ -36,6 +36,7 @@ def has_image(request):
 
 read_observed = threading.Event()
 plan_observed = threading.Event()
+xhigh_observed = threading.Event()
 peer_observed = threading.Event()
 ping_observed = threading.Event()
 mention_observed = threading.Event()
@@ -60,6 +61,8 @@ class Model(BaseHTTPRequestHandler):
         text = body.decode()
         if agent=="codex" and "prompt-turn-one" in text and "Plan Mode" in text:
             plan_observed.set()
+        if agent=="codex" and "prompt-turn-two" in text and (json.loads(text).get("reasoning") or {}).get("effort")=="xhigh":
+            xhigh_observed.set()
         answer = "ack-turn-one"
         if "native-image-required" in text and ("fixture-note" not in text or not has_image(json.loads(text))):
             answer="missing attachment"
@@ -222,10 +225,11 @@ def verify_permissions(repo):
             page=wait_for(observe_read)
         assert not page["approvals"]
         message=page["messages"][0]
-        assert message["state"]=="done" and read_observed.is_set()==bool(allow),message
+        assert read_observed.is_set()==bool(allow),message
         assert [(t["id"],t["status"]) for t in message["tools"]]==[("toolu_read","completed" if allow else "failed")],message
-        # OpenCode may end the turn immediately on rejection.
-        assert message["output"] in (("file observed",) if allow else ("","read blocked")),message
+        # OpenCode 2 cancels the prompt on permission rejection.
+        expected=("done","file observed") if allow else ("failed",'ACP stopped: "cancelled"')
+        assert (message["state"],message["output"])==expected,message
         print("OpenCode read permission",allow,message["output"],flush=True)
 
 
@@ -563,7 +567,8 @@ context_window = 200000
                 if expected == "history-ok":
                     task.update(thread=root, id=str(uuid.uuid4()))
                     if agent not in ("kimi","opencode"):
-                        task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="medium")
+                        task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="xhigh" if agent=="codex" else "medium")
+                    xhigh_observed.clear()
                 api("sessions", task)
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))
@@ -578,6 +583,8 @@ context_window = 200000
                     break
                 if mode=="app-server" and expected=="ack-turn-one":
                     assert plan_observed.is_set(), "missing plan instructions on Responses request"
+                if agent=="codex" and expected=="history-ok":
+                    assert xhigh_observed.is_set(), "missing xhigh effort on Responses request"
                 if mode=="claude" and expected=="ack-turn-one":
                     assert api(f"/api/sessions/{root}/skills")==dict(success=True,skills=[dict(name="format"),dict(name="review")])
                     commands=api(f"/api/sessions/{root}/slash-commands")

@@ -607,6 +607,12 @@ else:
             pending=[json.loads(line)["approval"] for line in outcome.stdout.splitlines() if '"approval"' in line]
             assert pending and pending[0]["key"]==key
             assert not api("fleet?thread="+thread,user)["terminalControlled"]
+        for agent, effort in [("opencode","xhigh"),("claude","xhigh"),("codex","invalid")]:
+            try:
+                api("sessions",admin,dict(task,id=str(uuid.uuid4()),agent=agent,effort=effort))
+                raise AssertionError("unsupported effort accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         for invalid in ("fixture//model","fixture/../model","/model","fixture/","fixture/-option"):
             try:
                 api("sessions",admin,dict(task,id=str(uuid.uuid4()),agent="opencode",model=invalid))
