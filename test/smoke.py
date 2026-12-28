@@ -17,7 +17,7 @@ admin, node, other, team, runner = (uuid.uuid4().hex for _ in range(5))
 def api(path, token=admin, data=None, method=None):
     req = urllib.request.Request(
         method=method,
-        url=f"http://127.0.0.1:7310/api/v1/{path}",
+        url="http://127.0.0.1:7310" + (path if path.startswith("/") else "/api/v1/" + path),
         data=json.dumps(data).encode() if data is not None else None,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
@@ -112,6 +112,17 @@ else:
         assert api("fleet?unread=true")["sessions"][0]["thread"] == task["id"]
         root = task["id"]
         path = "sessions/" + root
+        notes = f"/api/sessions/{root}/scratchlist"
+        note = dict(entryId="one",text="not sent")
+        for _ in range(2):
+            assert api(notes,admin,note)["entry"]["text"] == "not sent"
+        assert len(api(notes)["entries"]) == 1
+        assert not api(notes,team)["entries"]
+        api(notes + "/one",admin,dict(text="revised"),method="PUT")
+        assert api("fleet?notes=true&thread="+root)["notes"][0]["text"] == "revised"
+        api(notes + "/one",method="DELETE")
+        assert not api(notes)["entries"]
+        api(notes,admin,note)
         api(path, admin, dict(unread=False))
         assert not api("fleet?unread=true")["sessions"]
         try:
@@ -149,6 +160,7 @@ else:
         api(path, admin, dict(archived=True))
         api(path, method="DELETE")
         assert not api(history)["messages"]
+        assert not api(notes)["entries"]
         acp_root = str(uuid.uuid4())
         for allow in [True, False]:
             msg = dict(task, id=acp_root, agent="opencode")
