@@ -82,7 +82,7 @@ Claude 双向模式仅开放初始化、消息、上下文查询，工具请求�
 
 [后台任务管理](https://github.com/farfarfun/funfleet-dev/actions/runs/52223958319) 验证命令行登记、修改、清除、过期心跳清理及 Flutter 交互。会话分支仅复制可见文本，附件和图片历史拒绝复制。尚未验证原生回退、工具观察、跨机迁移或原工作树内分支。
 
-命令及技能提示仅使用 Git 工作目录中的文件名，支持 Codex 项目技能、Claude 项目命令和技能、Copilot prompt 文件。Codex 内置命令新增 help、status、model、effort、reasoning 和本轮 fast，12 个终端专属命令显示提示且保留草稿，待 CI。用户目录、插件、其他内置命令和远程执行效果未验证。
+命令及技能提示仅使用 Git 工作目录中的文件名，支持 Codex 项目技能、Claude 项目命令和技能、Copilot prompt 文件。Codex 内置命令新增 help、status、model、effort、reasoning 和本轮 fast，12 个终端专属命令显示提示且保留草稿，Actions 52238841006 已验证部分命令。用户目录、插件、其他内置命令和远程执行效果未验证。
 
 Actions 52224882658 和 52225088544 已通过分支、项目命令及技能提示集成检查。094、098 新增任务级凭据及 MCP 标准输入输出，限同组查询和自身改名。Actions 52225804949 的 smoke 步骤已验证跨组隔离、结束失效、协议交互。Actions 52227866937 验证 Codex 0.154.0 app-server 自动注册、延迟发现并调用 list_peers，回环模型收到结果。其他 Agent 自动注册、授权发送与派生尚未验证。
 
@@ -130,9 +130,9 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 109 新增 phone、wear、ios 设备注册、按空间注销、推送密钥格式和偏好校验，公开稳定的 hubId。注册数据与推送密钥保存在空间的 SQLite 中，新建 Unix 数据库权限 0600，已有数据库和备份须单独保护。注册接口已通过 Actions 52238630229，未接入系统推送 SDK、FCM/APNs 投递、加密中继和原生通知操作。
 
-054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身待 CI，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
+054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。虚拟认证器待 CI，未覆盖官方共享 RP、跨域弹窗与 PKCE、30 天刷新、原生系统登录或真机。已签发的 JWT 仍受四小时有效期约束。
+015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。虚拟认证器待 CI，未覆盖官方共享 RP、跨域弹窗与 PKCE、30 天刷新、原生系统登录或真机。已签发的 JWT 仍受四小时有效期约束。
 
 ## 差距与验收条件
 

@@ -21,6 +21,8 @@ const {join,resolve} = require('node:path');
     const page=await browser.newPage();
     await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Test</title>'}));
     await page.goto(origin);
+    await page.addScriptTag({path:'apps/funfleet-client/web/passkey.js'});
+    assert.equal(await page.evaluate(()=>window.funfleetPasskeys),true);
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('WebAuthn.enable');
     await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{
@@ -38,10 +40,8 @@ const {join,resolve} = require('node:path');
     const user=(await api('auth','POST',null,{accessToken:member})).token;
     await api(local+'register/start','POST',user,{},403,'https://other.example');
     const register=await api(local+'register/start','POST',user,{name:'Laptop'});
-    const proof=await page.evaluate(async options=>{
-      const publicKey=PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey);
-      return (await navigator.credentials.create({publicKey})).toJSON();
-    },register.options);
+    const proof=JSON.parse(await page.evaluate(options=>
+      window.funfleetCredential(true,JSON.stringify(options)),register.options));
     const reg={response:proof,transaction:register.transaction};
     const saved=await api(local+'register/finish','POST',user,reg);
     await api(local+'register/finish','POST',user,reg,401);
@@ -51,10 +51,8 @@ const {join,resolve} = require('node:path');
     assert.equal(key.id,saved.id);
     async function sign(){
       const {options,transaction}=await api(local+'login/start','POST');
-      const response=await page.evaluate(async options=>{
-        const publicKey=PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);
-        return (await navigator.credentials.get({publicKey})).toJSON();
-      },options);
+      const response=JSON.parse(await page.evaluate(options=>
+        window.funfleetCredential(false,JSON.stringify(options)),options));
       return {transaction,response};
     }
     const assertion=await sign();
