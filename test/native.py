@@ -154,7 +154,8 @@ class Model(BaseHTTPRequestHandler):
 
 
 def api(path, data=None):
-    request = urllib.request.Request("http://127.0.0.1:7310/api/v1/" + path,
+    base="http://127.0.0.1:7310"
+    request = urllib.request.Request(base + (path if path.startswith("/api/") else "/api/v1/" + path),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
         data=json.dumps(data).encode() if data else None)
     with urllib.request.urlopen(request, timeout=15) as response:
@@ -298,6 +299,8 @@ max_context_size = 200000
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
+                if mode=="claude":
+                    task.update(workspace="docs")
                 if mode=="codex" and expected=="ack-turn-one":
                     task.update(worktreeName="isolated")
                 if mode=="app-server" and expected=="ack-turn-one":
@@ -326,6 +329,12 @@ max_context_size = 200000
                     break
                 if mode=="app-server" and expected=="ack-turn-one":
                     assert plan_observed.is_set(), "missing plan instructions on Responses request"
+                if mode=="claude" and expected=="ack-turn-one":
+                    assert api(f"/api/sessions/{root}/skills")==dict(success=True,skills=[dict(name="review")])
+                    commands=api(f"/api/sessions/{root}/slash-commands")
+                    assert commands==dict(success=True,commands=[dict(name=name,source=source) for name,source in [
+                        ("build","project"),("personal:check","user"),("qa:test","project"),
+                        ("review","user"),("review:pr:start","project")]]),commands
                 if mode=="codex":
                     worktree=Path(pool)/result["worktree"]
                     assert worktree.name=="isolated-"+root.replace("-","")
