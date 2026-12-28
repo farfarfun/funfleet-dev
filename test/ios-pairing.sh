@@ -50,8 +50,14 @@ appId: $bundle
     visible: "(?s).*${mode/cold/hub}[.]example.*"
     timeout: 45000
 - assertVisible: "填入配对码"
-- tapOn: "取消"
-- assertNotVisible: "填入配对码"
+- waitForAnimationToEnd
+- tapOn:
+    text: "取消"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: "填入配对码"
+    timeout: 15000
+- assertVisible: "连接 Hub"
 EOF
   if ! "$RUNNER_TEMP/maestro/bin/maestro" --device "$device" test "$RUNNER_TEMP/pairing.yaml" || ! pid=$(app_pid) || [[ -z $pid ]]; then
     mkdir -p "$RUNNER_TEMP/ios-link"
