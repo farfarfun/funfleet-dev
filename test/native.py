@@ -157,7 +157,7 @@ def api(path, data=None):
     base="http://127.0.0.1:7310"
     request = urllib.request.Request(base + (path if path.startswith("/api/") else "/api/v1/" + path),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
-        data=json.dumps(data).encode() if data else None)
+        data=json.dumps(data).encode() if data is not None else None)
     with urllib.request.urlopen(request, timeout=15) as response:
         return json.load(response)
 
@@ -396,6 +396,23 @@ max_context_size = 200000
         try:
             wait_for(lambda: current()["output"]=="first segment" or current()["state"] in ("failed","done"))
             assert current()["state"]=="running" and current()["steerable"]
+            terminal=subprocess.Popen([binary,"resume",active],cwd=tmp,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                env={"FUNFLEET_TOKEN":token,"FUNFLEET_RUNNER_TOKEN":node},text=True)
+            try:
+                wait_for(lambda:api("fleet?thread="+active)["terminalControlled"])
+                try:
+                    api("sessions/"+active+"/steer",dict(id=str(uuid.uuid4()),text="blocked instruction"))
+                    raise AssertionError("remote steer while locally controlled")
+                except urllib.error.HTTPError as error:
+                    assert error.code==409
+                assert api(f"/api/sessions/{active}/switch",{})["ok"]
+                assert terminal.wait(timeout=10)==0
+                assert "first segment" in terminal.stdout.read()
+            finally:
+                if terminal.poll() is None:
+                    terminal.kill()
+                    terminal.wait()
+            assert not api("fleet?thread="+active)["terminalControlled"]
             api("sessions/"+active+"/steer",dict(id=str(uuid.uuid4()),text="native-steer-instruction"))
             wait_for(lambda: current()["steering"][0]["state"]!="pending")
             assert current()["steering"][0]["state"]=="accepted",current()
@@ -410,7 +427,10 @@ max_context_size = 200000
         pending=api("fleet")["approvals"]
         assert len(pending)==1 and pending[0]["question"]==1,current()
         assert json.loads(pending[0]["details"])["question"]=="Choose a color"
-        api("sessions/"+active+"/decision",dict(key=pending[0]["key"],allow=True,answer="Turquoise"))
+        local=subprocess.run([binary,"resume",active],cwd=tmp,
+            env={"FUNFLEET_TOKEN":token,"FUNFLEET_RUNNER_TOKEN":node},
+            input="/answer "+pending[0]["key"]+" Turquoise\n/exit\n",capture_output=True,text=True,timeout=12,check=True)
+        assert "Choose a color" in local.stdout and not api("fleet?thread="+active)["terminalControlled"]
         wait_for(lambda:any(item["key"]!=pending[0]["key"] for item in api("fleet")["approvals"]) or current()["state"] in ("done","failed"))
         choice=api("fleet")["approvals"]
         assert len(choice)==1 and json.loads(choice[0]["details"])["multiSelect"] is True,current()
