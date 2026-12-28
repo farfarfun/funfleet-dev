@@ -807,6 +807,12 @@ context_window = 200000
                     catalog=api("/api/machines/test/codex-models")
                     assert catalog["success"] and [m["id"] for m in catalog["models"]]==ids
                 print("Codex catalog count",len(ids),flush=True)
+                claude_route="/api/machines/test/claude-models"
+                catalog=api(claude_route)
+                assert catalog["success"] and catalog["availableModels"]
+                assert all(m["value"] and set(m)<={"value","displayName","effortLevels"} for m in catalog["availableModels"])
+                assert api(claude_route)==catalog
+                print("Claude model count",len(catalog["availableModels"]),flush=True)
                 route="/api/machines/test/agent-quotas"
                 quotas=api(route+"?refresh=true")
                 assert "fixture" not in str(quotas) and url not in str(quotas)
