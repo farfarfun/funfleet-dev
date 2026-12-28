@@ -188,14 +188,16 @@ class Model(BaseHTTPRequestHandler):
                     question=dict(question="Choose a test color",header="Color",options=[
                         dict(label="RED",description="Warm"),dict(label="BLUE",description="Cool")])
                     event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_form",name="question",input={}))
-                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(questions=[question]))))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(questions=[question,
+                        dict(question="Choose a test material",header="Material",options=[
+                            dict(label="OAK",description="Wood"),dict(label="SLATE",description="Stone")])]))))
                     event("content_block_stop",index=0)
                     event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
                     event("message_stop")
                     return
                 answers=[block for message in json.loads(text)["messages"] if isinstance(message["content"],list)
                          for block in message["content"] if block.get("tool_use_id")=="toolu_form"]
-                answer="blue observed" if "BLUE" in str(answers) else "missing choice"
+                answer="blue observed" if "BLUE" in str(answers) and "SLATE" in str(answers) else "missing choice"
             if "native-opencode-permission" in text and json.loads(text).get("tools"):
                 if "toolu_read" not in text:
                     assert any(t["name"]=="read" for t in json.loads(text)["tools"])
@@ -273,6 +275,16 @@ def verify_form(agent,prompt):
     ask=state["approvals"][0]
     assert ask["question"] and ask["task"]==form_id and "BLUE" in ask["details"]
     api("sessions/"+form_id+"/decision",dict(key=ask["key"],allow=True,answer="BLUE"))
+    if agent=="opencode":
+        def next_form():
+            row=form_status()
+            if row and (not row["approvals"] or row["approvals"][0]["key"]!=ask["key"]):
+                return row
+        state=wait_for(next_form)
+        assert state["approvals"],state["messages"][0]["output"][:180]
+        next_ask=state["approvals"][0]
+        assert next_ask["question"] and next_ask["task"]==form_id and "SLATE" in next_ask["details"]
+        api("sessions/"+form_id+"/decision",dict(key=next_ask["key"],allow=True,answer="SLATE"))
     wait_for(lambda:api("fleet?thread="+form_id)["messages"][0]["state"] in ("done","failed"))
     result=api("fleet?thread="+form_id)["messages"][0]
     assert result["state"]=="done" and result["output"]=="blue observed",result
