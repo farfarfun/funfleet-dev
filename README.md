@@ -204,6 +204,8 @@ Hub 默认只监听 127.0.0.1:7310。已配置 Cloudflare 具名隧道的操作�
 funfleet terminal 会话ID --share-tmux %3 --color
 ```
 
+同一会话可共享 4 个终端，默认编号 1。每个终端单独运行共享命令，例如 `FUNFLEET_TERMINAL_SLOT=2 funfleet terminal 会话ID --share-tmux %4`。在客户端通过“共享终端”标题栏切换，临时码按终端分别填写。
+
 默认只读。同空间的用户能看到当前屏幕，每秒更新一次。请先清除敏感信息。按 Ctrl+C 停止共享，异常中断后 Hub 在 6 秒内停止提供旧画面。
 
 需要远程输入时，可在上面的命令末尾加 `--allow-input`，或从当前目录新建专用终端。

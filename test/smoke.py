@@ -1495,7 +1495,23 @@ print('visible text')
                 assert exc.code==404
             assert "input" not in api(screen,admin,interactive,"PUT",headers=auth)
             api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
+        second_screen=screen+"s/2"
+        alternate=dict(interactive,share=str(uuid.uuid4()),text="second")
+        for slot in ("0","5"):
+            try:
+                api(screen+"s/"+slot,admin,alternate,"PUT",headers=auth)
+                raise AssertionError("invalid terminal number")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         queue_terminal_input()
+        api(second_screen,admin,alternate,"PUT",headers=auth)
+        assert api(second_screen)["text"]=="second" and api(screen+"s/1")==api(screen)
+        try:
+            api(second_screen+"/input",admin,dict(code=legacy["share"],challenge=api(second_screen)["challenge"],input=dict(key="Enter")))
+            raise AssertionError("terminal code accepted across slots")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==403
+        assert "input" not in api(second_screen,admin,alternate,"PUT",headers=auth)
         api("sessions/"+peer+"/terminal",admin,{},headers=auth)
         try:
             api(screen,admin,interactive,"PUT",headers=auth)
@@ -1504,6 +1520,11 @@ print('visible text')
             assert exc.code==409
         assert api(f"/api/sessions/{peer}/switch",owner_jwt,{})["ok"]
         check_terminal_reset()
+        try:
+            api(second_screen)
+            raise AssertionError("second terminal survived local takeover")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
         queue_terminal_input()
         api(f"/api/sessions/{peer}/archive",admin,{})
         api("sessions/"+peer,admin,dict(archived=False))
@@ -1574,8 +1595,9 @@ print('visible text')
             subprocess.run(["tmux","set-window-option","synchronize-panes","on"],env=tmux_env,check=True,timeout=5)
             assert sharing.wait(timeout=8)!=0
             until(frame_expired)
+            screen=second_screen
             sharing=subprocess.Popen([binary,"terminal",peer,"--new-tmux","--allow-input"],cwd=directory,
-                env=dict(tmux_env,**local_env),stderr=subprocess.PIPE,text=True)
+                env=dict(tmux_env,**local_env,FUNFLEET_TERMINAL_SLOT="2"),stderr=subprocess.PIPE,text=True)
             code=input_code(sharing)
             until(interactive_frame)
             def deliver_terminal(**action):
@@ -1590,6 +1612,7 @@ print('visible text')
             deliver_terminal(key="Disconnect")
             assert sharing.wait(timeout=10)==0
             until(frame_expired)
+            screen=f"sessions/{peer}/screen"
         finally:
             if sharing.poll() is None:
                 sharing.kill()
