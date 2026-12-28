@@ -283,6 +283,28 @@ else:
         assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
 
+        child=cli("spawn-peer","--machine","alpha","--agent","codex","--name","child","--parent",peer,"--message-file","-",text="child")["thread"]
+        until(lambda: cli("inspect-peer", child)["session"]["state"]=="done")
+        route="sessions/"+peer+"/dissolve"
+        preview=api(route)
+        assert len(preview["sessions"])==2
+        nested=dict(task,id=str(uuid.uuid4()),parentSessionId=child,scheduled=int(time.time())+3600)
+        api("sessions",admin,nested)
+        assert cli("inspect-peer",nested["id"])["session"]["metadata"]["groupLeaderId"]==peer
+        for who,code in [(team,404),(admin,409)]:
+            try:
+                api(route,who,preview)
+                raise AssertionError("invalid group dissolution accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        current=api(route)
+        assert len(current["sessions"])==3
+        assert [t for r in current["sessions"] for t in r["tasks"]]==[nested["id"]]
+        api(route,admin,current)
+        assert {r["thread"] for r in api("fleet?archived=true")["sessions"]}=={peer,child,nested["id"]}
+        assert cli("inspect-peer",nested["id"])["session"]["state"]=="cancelled"
+        api("sessions/"+peer,method="DELETE")
+        assert cli("inspect-peer",child)["session"]["metadata"]["groupLeaderId"] is None
         for alias, text in [("default","parallel-root"),("docs","parallel-docs")]:
             api("sessions",admin,dict(task,id=str(uuid.uuid4()),workspace=alias,prompt=text))
         until(lambda: all((Path(directory) / sub / "active").exists() for sub in [".","docs"]))
