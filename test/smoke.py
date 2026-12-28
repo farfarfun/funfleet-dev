@@ -1355,6 +1355,47 @@ print('visible text')
                 raise AssertionError("unexpected message accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==status
+        upload_url=f"/api/sessions/{leader}/upload"
+        payload=dict(filename="note.txt",mimeType="text/plain",content=base64.b64encode(b"hello").decode())
+        temporary=api(upload_url,peers,payload)
+        assert temporary["success"]
+        for _ in range(2):
+            assert api(upload_url+"/delete",peers,dict(path=temporary["path"]))["success"]
+        uploaded=api(upload_url,peers,payload)
+        file_meta=dict(id="note",path=uploaded["path"],filename="note.txt",mimeType="text/plain",size=5)
+        message=dict(localId="file-1",attachments=[file_meta],deliveryMode="default")
+        for endpoint,who,data,expected in [
+            (upload_url,team,payload,404),
+            (upload_url,peers,dict(payload,filename="../note"),400),
+            (upload_url,peers,dict(payload,mimeType="image/png"),400),
+            (upload_url,peers,dict(payload,content=base64.b64encode(b"a"*1048577).decode()),413),
+            (f"/api/sessions/{sibling}/messages",peers,message,400),
+            (messages_url,peers,dict(message,attachments=[dict(file_meta,path=temporary["path"])]),400),
+            (messages_url,peers,dict(message,attachments=[dict(file_meta,size=4)]),400),
+            (messages_url,peers,dict(message,attachments=[file_meta,dict(file_meta,id="copy")]),400),
+            (messages_url,peers,dict(message,deliveryMode="steer"),400),
+            (messages_url,peers,dict(message,scheduledAt=int(time.time()*1000)+60000),400),
+        ]:
+            try:
+                api(endpoint,who,data)
+                raise AssertionError("invalid attachment accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==expected,(endpoint,exc.code)
+        for _ in range(2):
+            assert api(messages_url,peers,message)=={"ok":True}
+        sent_file=next(m for m in api(messages_url,peers)["messages"] if m["localId"]=="file-1")
+        assert sent_file["content"]["content"]==dict(type="text",text="",attachments=[file_meta])
+        assert sent_file["content"]["meta"]["deliveryMode"]=="queue"
+        try:
+            api(messages_url,peers,dict(message,localId="file-2"))
+            raise AssertionError("consumed upload reused")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==400
+        with_file=api("poll",worker,poll)
+        assert with_file["id"]==sent_file["id"] and with_file["files"]==[
+            dict(name="note.txt",mime="text/plain",data=payload["content"])]
+        api("poll",worker,dict(poll,report=dict(first_report,id=with_file["id"])))
+        assert api("poll",worker,poll) is None
         scheduled_ms=int(time.time()*1000)+60000
         queued_body=dict(localId="pending",text="later",scheduledAt=scheduled_ms,deliveryMode="default")
         for _ in range(2):
