@@ -660,7 +660,14 @@ print('visible text')
                         "--total","5","--remaining","3","--wake-on-terminal","--","/bin/true"],
                        cwd=directory,env={"FUNFLEET_TOKEN":admin},check=True,timeout=10)
         until(lambda:cli("inspect-peer",peer)["messages"][0]["output"]=='Background job "meter" completed.')
-        assert next(j for j in api(jobs)["jobs"] if j["key"]=="meter")["status"]=="completed"
+        meter=next(j for j in api(jobs)["jobs"] if j["key"]=="meter")
+        assert meter["status"]=="completed"
+        assert api(jobs+"/meter",admin,dict(status="completed",expectedRunId=meter["runId"]),method="PATCH")["job"]["status"]=="completed"
+        subprocess.run([binary,"job","run",peer,"delay","--label","delay","--","sleep","1"],
+                       env={"FUNFLEET_TOKEN":admin},check=True,timeout=10)
+        delay=next(j for j in api(jobs)["jobs"] if j["key"]=="delay")
+        assert delay["total"]==1 and delay["unit"]=="s"
+        assert sum(m["prompt"]=='Background job "meter" completed.' for m in cli("inspect-peer",peer)["messages"])==1
         settings="/api/hub-settings"
         patch=dict(peerSpawnDefaults=dict(agent="codex",models={"codex":"gpt-5.4"}))
         for who,body,code in [(team,patch,403),(team_jwt,patch,403),(admin,dict(peerSpawnDefaults=dict(models={"pi":"--bad"})),400)]:
@@ -987,6 +994,9 @@ print('visible text')
         api("sessions", peers, dict(task, id=writer_id, thread=sibling, allowPeerWrites=True))
         assert api("poll", worker, parallel)["id"] == target_id
         writer = api("poll", worker, dict(parallel, peers=True))["peer_token"]
+        busy_job=f"/api/sessions/{leader}/jobs/busy"
+        api(busy_job,peers,dict(label="busy",wakeOnTerminal=True),method="PUT")
+        api(busy_job,peers,dict(status="completed"),method="PATCH")
         ping = dict(sessionId=leader, message="steer fixture")
         denied(writer, "ping_peer", 422, **ping, deliveryMode="steer")
         denied(writer, "ping_peer", 400, **ping, deliveryMode="invalid")

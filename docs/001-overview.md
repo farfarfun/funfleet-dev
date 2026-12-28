@@ -138,7 +138,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
 
-095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 结束后排队一次，待 CI。独立后台模式、进程监视、跨重启恢复、MCP 管理和终止后离线唤醒尚未验证。
+095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。新增 sleep 倒计时推断和最终更新重试，待 CI。独立后台模式、进程监视、跨重启恢复、MCP 管理和终止后离线唤醒尚未验证。
 
 ## 差距与验收条件
 
