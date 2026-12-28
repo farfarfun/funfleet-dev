@@ -1596,6 +1596,16 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert api("peer",key,change)["title"]=="Child"
         assert api("fleet?exact="+sibling,peers)["sessions"][0]["metadata"]["titleLocked"]
         assert api(settings,admin,dict(agentTitlePolicy="allow_rename"),method="PUT")["agentTitlePolicy"]=="allow_rename"
+        unlocked=api(rename,peers)["session"]["metadata"]
+        assert not unlocked["titleLocked"] and "titleLockSource" not in unlocked
+        assert api("/api/sessions/legacy")["session"]["metadata"]["titleLockSource"]=="user"
+        api(settings,admin,dict(agentTitlePolicy="name_once"),method="PUT")
+        assert api("peer",key,change)["title"]=="Child"
+        assert api(rename,peers)["session"]["metadata"]["titleLockSource"]=="name_once"
+        assert api(rename,peers,dict(titleLocked=True),method="PATCH")["ok"]
+        api(settings,admin,dict(agentTitlePolicy="allow_rename"),method="PUT")
+        locked=api(rename,peers)["session"]["metadata"]
+        assert locked["titleLocked"] and locked["titleLockSource"]=="user"
         assert replies[9]["error"]["code"] == -32601
         assert "session_job" in {tool["name"] for tool in replies[2]["result"]["tools"]}
         assert payload(10)["jobs"][0]["key"]=="mcp" and payload(11)["job"]["done"]==2
