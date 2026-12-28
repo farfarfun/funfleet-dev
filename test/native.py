@@ -106,6 +106,11 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0),
     subprocess.run(["git","add","example.txt"],cwd=tmp,check=True)
     subprocess.run(["git","-c","user.name=CI","-c","user.email=ci@example.org","commit","-qm","fixture"],cwd=tmp,check=True)
     tracked.write_text("changed text\n")
+    repo = Path(tmp) / "docs"
+    subprocess.run(["git","init","-q",str(repo)],check=True)
+    (repo/"file with spaces.md").write_text("not sent")
+    (repo/".gitignore").write_text("private.txt")
+    (repo/"private.txt").write_text("not sent")
     home = Path(tmp) / ".codex"
     home.mkdir()
     (home / "config.toml").write_text(f'''model_provider = "fixture"
@@ -138,7 +143,7 @@ max_context_size = 200000
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
     env = dict(HOME=tmp, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
-                FUNFLEET_PROJECT="1", PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+                FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
@@ -160,6 +165,13 @@ max_context_size = 200000
             raise AssertionError("accepted traversal")
         except urllib.error.HTTPError as exc:
             assert exc.code == 400
+        answer=api("machines/test/project",dict(action="references",workspace="docs"))
+        assert answer["success"] and set(answer["output"].split("\0"))=={"file with spaces.md",".gitignore",""},answer
+        try:
+            api("machines/test/project",dict(action="references",workspace="../docs"))
+            raise AssertionError("unknown workspace")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==400
         failures=[]
         for agent in ["kimi","opencode","codex", "claude", "pi"]:
             assert agent in machine["agents"], machine
