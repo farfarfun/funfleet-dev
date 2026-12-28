@@ -496,9 +496,12 @@ context_window = 200000
         index.write_text(json.dumps(dict(plugins={
             "tools@market":[dict(installPath=str(plugins/"cache"/"market"/"tools"/version),
                                  lastUpdated=f"2026-01-0{day}T00:00:00Z") for day,version in [(2,"new"),(1,"old")]],
+            **{key:[dict(installPath=str(command.parents[1]))] for key in
+               ("@team/tools@market","@../tools@market","@team/bad/tools@market","@/tools@market")},
             "outside@market":[dict(installPath=str(repo/".claude"))]})))
         commands=api("machines/test/project",dict(action="suggestions",workspace="docs",agent="claude"))
-        assert commands["output"]==choice+"\0/tools:new",commands
+        assert commands["output"]=="/@team/tools:new\0"+choice+"\0/tools:new",commands
+        plugin_manifest=index.read_bytes()
         index.unlink()
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
             "--name","isolated CLI","--session-type","worktree","--dir","default","prompt-turn-one"],
@@ -587,6 +590,11 @@ context_window = 200000
                     assert xhigh_observed.is_set(), "missing xhigh effort on Responses request"
                 if mode=="claude" and expected=="ack-turn-one":
                     assert api(f"/api/sessions/{root}/skills")==dict(success=True,skills=[dict(name="format"),dict(name="review")])
+                    index.write_bytes(plugin_manifest)
+                    commands=api(f"/api/sessions/{root}/slash-commands")
+                    assert [c for c in commands["commands"] if c["source"]=="plugin"]==[
+                        dict(name=name+":new",source="plugin",pluginName=name) for name in ("@team/tools","tools")],commands
+                    index.unlink()
                     commands=api(f"/api/sessions/{root}/slash-commands")
                     assert commands==dict(success=True,commands=[dict(name=name,source=source) for name,source in [
                         ("build","project"),("format","project"),("personal:check","user"),("qa:test","project"),
