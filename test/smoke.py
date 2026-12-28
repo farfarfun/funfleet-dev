@@ -355,6 +355,7 @@ else:
         assert window["page"]["readThroughRevision"]==rev
         user,reply=window["messages"]
         assert user["contentRevision"]==0 and reply["contentRevision"]==rev
+        assert api(transcript+"/"+reply["id"]+"/context")["targetMessageId"]==reply["id"]
         assert reply["content"]["content"]["data"]["message"]==task["prompt"]
         start=f'?afterAt={user["invokedAt"]}&afterSeq={user["seq"]}'
         assert api(transcript+start)["page"]["readThroughRevision"]==rev
@@ -961,6 +962,14 @@ print('visible text')
         turns = first["messages"] + more["messages"]
         assert len(threads) == len({x["thread"] for x in threads}) == 42
         assert len(turns) == len({x["id"] for x in turns}) == 43
+        message_history=f"/api/sessions/{root}/messages"
+        timeline=api(message_history,team)["messages"]
+        target=timeline[21]["id"]
+        context=api(message_history+"/"+target+"/context",team)
+        assert context["targetMessageId"]==target and context["messages"]==timeline[1:42]
+        assert context["page"]["hasMore"] and context["page"]["nextBeforeSeq"]==timeline[1]["seq"]
+        assert "readThroughRevision" not in context["page"]
+        assert api(message_history+"/missing/context",team) is None
         assert len(api("fleet?active=true", team)["sessions"]) == 40
         def team_cli(*args):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
