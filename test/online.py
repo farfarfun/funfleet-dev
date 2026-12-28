@@ -35,6 +35,10 @@ class Gateway(BaseHTTPRequestHandler):
             return
         self.server.status = -1
         body = json.loads(raw)
+        # Exercise the gateway's Messages translation for CLIs using Anthropic wire format.
+        body["model"] = models["codex"]
+        body.pop("output_config", None)
+        print("Upstream model",body["model"],flush=True)
         headers = {"Content-Type":"application/json", "Authorization":"Bearer "+key}
         if path == "/v1/messages":
             headers["anthropic-version"] = "2023-06-01"
@@ -52,6 +56,14 @@ class Gateway(BaseHTTPRequestHandler):
             print("Provider HTTP",res.status,flush=True)
             data = res.read(2097152)
             if res.status>=400:
+                try:
+                    import re
+                    error=json.loads(data)["error"]
+                    kind=error.get("code") or error.get("type")
+                    if isinstance(kind,str) and re.fullmatch("[A-Za-z0-9_]{2,48}",kind):
+                        print("Provider code",kind,flush=True)
+                except (ValueError,KeyError,AttributeError,TypeError):
+                    pass
                 for reason in (b"insufficient",b"quota",b"model_not_found",b"no available",b"unsupported",b"overloaded",b"rate_limit",b"invalid_request"):
                     if reason in data.lower():
                         print("Provider code",reason.decode(),flush=True)

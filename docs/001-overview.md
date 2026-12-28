@@ -142,7 +142,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、原生系统登录或真机。新增同源 30 天 passkeySession，仅保存摘要，令牌轮换、凭据删除、退出或到期后无法刷新。已签发的 JWT 仍受四小时有效期约束。Flutter 仅在页面内存保存刷新凭据，不跨浏览器重启恢复。Actions 52249452646 已通过虚拟认证器的刷新、过期与撤销验证。
 
-032 仅手动触发 online.yml，在 GitHub Actions 使用 FUNFLEET_MODEL_URL 和密钥 FUNFLEET_MODEL_KEY。默认只查目录，在线验证在空 Git 目录从 Hub 发起任务，受限转发到指定供应商，每个 CLI 最多一次推理请求，仅检查随机短答。会产生费用。目录检查 52259198703 已通过，Actions 52259396480 中 Codex 通过线上随机短答与用量回传，Claude 和 Pi 使用 Haiku 收到 HTTP 502。切换到 Sonnet 单独验证。
+032 仅手动触发 online.yml，在 GitHub Actions 使用 FUNFLEET_MODEL_URL 和密钥 FUNFLEET_MODEL_KEY。默认只查目录，在线验证在空 Git 目录从 Hub 发起任务，受限转发到指定供应商，每个 CLI 最多一次推理请求，仅检查随机短答。会产生费用。目录检查 52259198703 已通过，Actions 52259396480 中 Codex 通过线上随机短答与用量回传，Claude 和 Pi 使用 Haiku 收到 HTTP 502。52259909309 切换到 Sonnet 仍收到 HTTP 502。接下来通过供应商 Messages 入口请求已验证的 GPT 模型，不能据此认定 Claude 模型可用。
 
 035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，resume 新增 /allow KEY、/deny KEY、/answer KEY TEXT，只处理本会话运行中的请求。Hub 校验控制租约，错误键不发送。交互终端不传 ID 时可输入 /关键词 搜索并按编号选择。管道仍输出 JSON 行。终端拒绝通过 Actions 52256331066，伪终端选择和控制交还通过 52256576992，终端批准和回答仍未单独验证，原生 Agent TUI 和远程 Shell 尚未验证。
 
