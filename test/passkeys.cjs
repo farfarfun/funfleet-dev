@@ -140,7 +140,11 @@ const {join,resolve} = require('node:path');
       return {code,verifier};
     }
     const registration=await authorize('register');
+    assert.equal((await api('passkeys','GET',user)).passkeys.length,0);
+    await api(local+'login/start','POST',null,null,401);
     assert.deepEqual(await api(bridge+'exchange','POST',null,registration),{operation:'register'});
+    await api(bridge+'exchange','POST',null,registration,401);
+    assert.equal((await api('passkeys','GET',user)).passkeys.length,1);
     const login=await authorize('login');
     const accepted=await api(bridge+'exchange','POST',null,login);
     assert.equal(accepted.operation,'login');
