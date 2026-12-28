@@ -2054,6 +2054,11 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert finish_tree(first["id"]) is None
         assert api("poll",worker,trees)["id"]==children[1]
         assert finish_tree(children[1]) is None
+        with_files=str(uuid.uuid4())
+        transfer_file=dict(name="handoff.txt",mime="text/plain",data="aGFuZG9mZg==")
+        api("sessions",peers,dict(task,id=with_files,files=[transfer_file]))
+        assert api("poll",worker,trees)["id"]==with_files
+        assert finish_tree(with_files) is None
         def register_reply(local):
             return api(f"/api/sessions/{leader}/receipts",peers,
                 dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
@@ -2087,6 +2092,24 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert api("poll",transfer_runner,poll) is None
         api("sessions/"+new_thread,peers,dict(archived=True))
         api("sessions/"+new_thread,peers,method="DELETE")
+        with_files_route=f"/api/sessions/{with_files}/branch"
+        send=dict(transfer,requestId=str(uuid.uuid4()),messageId=with_files,boundary="after")
+        for opts,status in [(send,409),(dict(send,sendAttachments=True,messageId=None),400)]:
+            try:
+                api(with_files_route,peers,opts)
+                raise AssertionError("sent files without consent or boundary")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        send["sendAttachments"]=True
+        sent=api(with_files_route,peers,send)["sessionId"]
+        assert api(with_files_route,peers,send)["sessionId"]==sent
+        forwarded=api("poll",transfer_runner,poll)
+        assert forwarded["id"]==sent and forwarded["files"]==[transfer_file]
+        assert transfer_file["name"] in forwarded["prompt"] and transfer_file["data"] not in forwarded["prompt"]
+        assert api("poll",transfer_runner,dict(poll,report=dict(first_report,id=sent,resume=str(uuid.uuid4())))) is None
+        for temp_id in (sent,with_files):
+            api("sessions/"+temp_id,peers,dict(archived=True))
+            api("sessions/"+temp_id,peers,method="DELETE")
         del tenants["peers"]["runners"]["target"]
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==legacy_summary
