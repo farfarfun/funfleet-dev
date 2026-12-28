@@ -998,6 +998,23 @@ context_window = 200000
                 assert not api(route,dict(request,cwd="docs"))["success"]
                 synced,=api(route,dict(sessionIds=request["sessionIds"]))["results"]
                 assert synced[agent+"SessionId"]==row["id"] and synced["action"]=="unchanged",synced
+                if agent=="pi":
+                    fork_id=str(uuid.uuid4())
+                    entries=[json.loads(line) for line in files[0].read_text().splitlines() if line.strip()]
+                    entries[0].update(id=fork_id,parentSession="/not-shared/parent.jsonl")
+                    entries.extend([
+                        dict(type="session_info",id="ignored",parentId=entries[-1]["id"],name="other branch"),
+                        dict(type="model_change",id="model",parentId=entries[-1]["id"],modelId="visible-model"),
+                        dict(type="thinking_level_change",id="level",parentId="model",thinkingLevel="high"),
+                        dict(type="session_info",id="leaf",parentId="level",name="Selected fork"),
+                    ])
+                    (shared/"fork.jsonl").write_text("\n".join(map(json.dumps,entries)))
+                    fork=next(m for m in api(listing)["sessions"] if m["id"]==fork_id)
+                    assert fork["title"]=="Selected fork" and fork["leafEntryId"]=="leaf",fork
+                    assert fork["thinkingLevel"]=="high" and fork["model"]=="visible-model",fork
+                    assert "native-import-marker" in fork["lastUserMessage"] and "parent.jsonl" not in json.dumps(fork)
+                    for action in ("created","unchanged"):
+                        assert api(route,dict(sessionIds=[fork_id]))["results"][0]["action"]==action
                 api("sessions/"+active,dict(archived=False))
             api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
             wait_for(lambda:current()["state"] in ("done","failed"))
