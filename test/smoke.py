@@ -93,6 +93,7 @@ if sys.argv[1:] == ["app-server"]:
     assert steer["params"]["input"]==[dict(type="text",text="focus on blue")]
     print(frame[10:],flush=True)
     emit(id=steer["id"],result=dict(turnId="turn"))
+    emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",id="late",delivery="async",questions=[dict(title="Ask later?")])))
     emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",text="done blue")))
     emit(method="item/completed",params=dict(info,item=dict(type="imageGeneration",result="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")))
     emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
@@ -808,6 +809,10 @@ print('visible text')
             assert api(steer_url,admin,steering)["id"]==steering["id"]
         until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
         final=api("fleet?thread="+question_id)["messages"][0]
+        late_question=optional_question("Ask later?")
+        assert late_question["afterTurn"]==1
+        api(route,admin,dict(key=late_question["key"],allow=False))
+        assert not optional_question("Ask later?")
         assert final["output"].startswith("done blue\n\n![Agent 图片](data:image/png;base64,iVBOR") and final["steering"]==[dict(steering,state="accepted")],final
         try:
             api(steer_url,admin,dict(steering,id=str(uuid.uuid4())))
@@ -1138,7 +1143,34 @@ print('visible text')
         assert wake["resume"]==first_report["resume"] and wake["id"].startswith("job-wake:")
         assert wake["prompt"]=='Background job "offline" failed.\nJob detail (data): "stage 2"\nverify stage'
         assert api("fleet?thread="+leader,peers)["messages"][0]["sentFrom"]=="hapi-system"
-        api("poll",worker,dict(poll,report=dict(first_report,id=wake["id"])))
+        stale_key=str(uuid.uuid4())
+        details=dict(id='["request_user_input_async","fixture",0]',question="Continue?",isBlocking=False)
+        question=dict(key=stale_key,question=True,details=json.dumps(details))
+        report=dict(first_report,id=wake["id"],questions=[question])
+        api("poll",worker,dict(poll,report=report))
+        hub.terminate()
+        hub.wait(timeout=5)
+        hub=start_hub()
+        late=api("fleet",peers)["approvals"][0]
+        assert late["afterTurn"]==1 and late["key"]!=stale_key
+        decision=f'sessions/{wake["id"]}/decision'
+        reply=dict(key=late["key"],allow=True,answer="Go")
+        for who,key in [(peers,stale_key),(team,late["key"])]:
+            try:
+                api(decision,who,dict(reply,key=key))
+                raise AssertionError("stale or cross-namespace late answer")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+        api(decision,peers,reply)
+        try:
+            api(decision,peers,reply)
+            raise AssertionError("duplicate late answer")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        next_turn=api("poll",worker,poll)
+        assert next_turn["resume"]==first_report["resume"]
+        assert json.loads(next_turn["prompt"].splitlines()[1])==[dict(questionItemId=details["id"],question="Continue?",answer="Go")]
+        api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"])))
         assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker):
