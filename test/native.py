@@ -103,6 +103,7 @@ stream_max_retries = 0
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
                 if expected == "history-ok":
                     task.update(thread=root, id=str(uuid.uuid4()))
+                    task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="medium")
                 api("sessions", task)
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))

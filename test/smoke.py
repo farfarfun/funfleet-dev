@@ -14,8 +14,9 @@ binary = Path("target/debug/funfleet").resolve()
 admin, node, other = (uuid.uuid4().hex for _ in range(3))
 
 
-def api(path, token=admin, data=None):
+def api(path, token=admin, data=None, method=None):
     req = urllib.request.Request(
+        method=method,
         f"http://127.0.0.1:7310/api/v1/{path}",
         data=json.dumps(data).encode() if data is not None else None,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
@@ -84,8 +85,16 @@ else:
         sessions = api("fleet")["sessions"]
         assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
         assert sessions[1]["thread"] == "legacy"
+        assert api("fleet?unread=true")["sessions"][0]["thread"] == task["id"]
         root = task["id"]
         path = "sessions/" + root
+        api(path, admin, dict(unread=False))
+        assert not api("fleet?unread=true")["sessions"]
+        try:
+            api(path, method="DELETE")
+            raise AssertionError("deleted unarchived session")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 409
         history = "fleet?thread=" + root
         second = dict(task, thread=root, id=str(uuid.uuid4()), prompt="second")
         try:
@@ -113,6 +122,9 @@ else:
         until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
         assert api(history)["messages"][0]["state"] == "queued"
         api("sessions/" + later["id"] + "/cancel", admin, {})
+        api(path, admin, dict(archived=True))
+        api(path, method="DELETE")
+        assert not api(history)["messages"]
     finally:
         for process in reversed(processes):
             process.terminate()
