@@ -651,6 +651,27 @@ else:
                 raise AssertionError("invalid graph operation")
             except urllib.error.HTTPError as exc:
                 assert exc.code == status
+        loops = graph+"open-loops"
+        def finish_note(thread, status):
+            claim = api("poll", worker, poll)
+            note = dict(version=1,status=status,summary="状态",action="None.",project="fleet")
+            report = dict(first_report,id=claim["id"],output="message\nAGENT_NOTIFY_SUMMARY "+json.dumps(note))
+            api("poll",worker,dict(poll,report=report))
+            assert api(events+"?related_session_id="+thread,peers)["events"][0]["provenance"]=="AGENT_NOTIFY_SUMMARY"
+
+        finish_note(outsider,"stalled")
+        api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=leader))
+        finish_note(leader,"needs_review")
+        result = api(loops+"?limit=1&project=fleet",peers)
+        assert result["counts"] == dict(total=2,waitingOnYou=1,halfFinished=1)
+        assert len(result["openLoops"])==1 and result["openLoops"][0]["sessionId"]==leader
+        blocked = api(loops+"?bucket=half_finished",peers)["openLoops"][0]
+        assert blocked["status"]=="blocked" and blocked["action"] is None
+        assert not api(loops+"?min_age_ms=86400000",peers)["openLoops"]
+        assert not api(loops,team)["openLoops"]
+        api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=leader))
+        finish_note(leader,"done")
+        assert api(loops,peers)["counts"] == dict(total=1,waitingOnYou=0,halfFinished=1)
     finally:
         for process in reversed(processes):
             process.terminate()
