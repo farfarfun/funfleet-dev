@@ -1284,14 +1284,18 @@ print('visible text')
         assert queued_state()==dict(queuedLocalIds=[],indeterminateLocalIds=["steer-a"],dispatchingLocalIds=["steer-a"],invokedLocalMessages=[])
         steer_url=messages_url+"/"+incoming["id"]
         pending=api(steer_url+"/context",peers)["messages"]
-        assert next(m for m in pending if m["id"]==incoming["id"])["deliveryPending"]
+        dispatch=next(m for m in pending if m["id"]==incoming["id"])
+        assert dispatch["deliveryPending"] and dispatch["createdAt"]==dispatch["receivedAt"]>0
+        assert dispatch["content"]["meta"]==dict(sentFrom="webapp",deliveryMode="steer")
         assert api(steer_url,peers,method="DELETE")==dict(status="busy",localId="steer-a")
         assert api(steer_url+"/retry",peers,method="POST")["status"]=="retry-unavailable"
         assert api("poll",worker,dict(running,steer_ack=dict(id=incoming["id"],accepted=True))) is None
         assert api(steer_url+"/retry",peers,method="POST")["message"]["invokedAt"]>0
         from concurrent.futures import ThreadPoolExecutor
-        api(messages_url,peers,dict(text="redirect",localId="redirect"))
-        redirect=next(m for m in api(messages_url,peers)["messages"] if m["localId"]=="redirect")
+        api(messages_url,peers,dict(text="redirect"))
+        redirect=next(m for m in api(messages_url,peers)["messages"] if m["content"]["content"].get("text")=="redirect")
+        assert uuid.UUID(redirect["localId"]).version==4
+        assert redirect["content"]["meta"]==dict(sentFrom="webapp",deliveryMode="queue")
         redirect_url=messages_url+"/"+redirect["id"]
         assert api(redirect_url+"/retry",peers,method="POST")["status"]=="already-queued"
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -1304,7 +1308,7 @@ print('visible text')
                 api("poll",worker,dict(running,steer_ack=dict(id=redirect["id"],accepted=True)))
                 return True
             until(receive_redirect)
-            assert result.result()==dict(status="steered",localId="redirect")
+            assert result.result()==dict(status="steered",localId=redirect["localId"])
         assert api(redirect_url,peers,method="DELETE")["status"]=="invoked"
         for mode in ("auto", "steer"):
             sent = api("peer", writer, dict(name="ping_peer",arguments=dict(ping,deliveryMode=mode)))
@@ -1333,6 +1337,9 @@ print('visible text')
             queuedLocalIds=[],indeterminateLocalIds=["lost"],invokedLocalMessages=[])
         assert api(lost_url+"/retry",peers,method="POST")==dict(status="retried",localId="lost")
         assert api(lost_url+"/retry",peers,method="POST")["status"]=="already-queued"
+        retried=next(m for m in api(messages_url,peers)["messages"] if m["id"]==lost["id"])
+        assert retried["content"]["meta"]["deliveryMode"]=="queue"
+        assert retried["receivedAt"]==next(m["receivedAt"] for m in unresolved if m["id"]==lost["id"])
         assert api("poll",worker,poll)["id"]==lost["id"]
         api("poll",worker,dict(poll,report=dict(first_report,id=lost["id"])))
         assert api(lost_url+"/retry",peers,method="POST")["status"]=="invoked"
