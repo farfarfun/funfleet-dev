@@ -175,6 +175,16 @@ class Model(BaseHTTPRequestHandler):
                 if "permission read marker" in text:
                     read_observed.set()
                 answer="file observed" if read_observed.is_set() else "read blocked"
+            if "native-claude-peer" in text:
+                tool="mcp__funfleet__list_peers"
+                if "toolu_list" not in text and any(t.get("name")==tool for t in json.loads(text).get("tools",[])):
+                    event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_list",name=tool,input={}))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json='{"includeInactive":true}'))
+                    event("content_block_stop",index=0)
+                    event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
+                    event("message_stop")
+                    return
+                answer="list observed" if "toolu_list" in text and "caller" in text and "sessions" in text else "missing list result" if "toolu_list" in text else "missing list tool"
             if "native-claude-ask" in text:
                 if "toolu_question" not in text:
                     question=dict(question="Choose a color",header="Color",multiSelect=False,
@@ -631,7 +641,7 @@ context_window = 200000
                 runner.terminate()
                 runner.wait(timeout=10)
                 runner=subprocess.Popen([binary,"runner","start-sync",tmp],cwd=tmp,
-                    env=dict(env,FUNFLEET_PEERS="1",FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
+                    env=dict(env,FUNFLEET_PEERS="1",FUNFLEET_CLAUDE_MCP="1",FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
                 agent="codex"
                 wait_for(lambda: api("fleet")["machines"][0]["codexModels"] is not None)
                 ids=api("fleet")["machines"][0]["codexModels"]
@@ -759,6 +769,13 @@ context_window = 200000
         wait_for(lambda:current()["state"]!="running")
         assert current()["output"]=="ack-turn-one finished",current()
         print("Claude streamed text before completion",flush=True)
+        active=str(uuid.uuid4())
+        api("sessions",dict(id=active,agent="claude",machine="test",prompt="native-claude-peer"))
+        wait_for(lambda:current()["state"] in ("done","failed"))
+        claude_peer=current()
+        assert claude_peer["output"]=="list observed" and claude_peer["state"]=="done",claude_peer
+        assert any(t["title"].endswith("list_peers") and t["status"]=="completed" for t in claude_peer["tools"])
+        print("Claude MCP group list returned to the model",flush=True)
         active=str(uuid.uuid4())
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-steer-start"))
         try:
