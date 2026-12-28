@@ -1,0 +1,20 @@
+name: Verify FunFleet installer
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: scripts/install.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUNFLEET_HOME: ${{ runner.temp }}/funfleet
+      - run: |
+          test -f "$RUNNER_TEMP/funfleet/web/index.html"
+          "$RUNNER_TEMP/funfleet/current/funfleet" --help

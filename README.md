@@ -145,3 +145,9 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 ### Cloudflare Access
 
 同源 Web 部署可设置 Hub 的 CF_ACCESS_TEAM_DOMAIN（例如 team.cloudflareaccess.com）、CF_ACCESS_AUD 与 CF_ACCESS_ALLOWED_EMAILS（逗号分隔）。允许的邮箱均有默认空间所有者权限，请严格限制名单。登录时由 Cloudflare 注入 Cf-Access-Jwt-Assertion，Hub 从团队域名获取公钥，缓存五分钟。可选 CF_ACCESS_JWKS 为固定公钥集 JSON，配置后需自行维护轮换。请确保反向代理覆盖客户端自带的断言头并限制源站访问。
+
+### Linux x64 安装及升级
+
+需要 Python 3.11+、jq 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `scripts/install.sh`，再执行同一命令即可升级。它下载 master 最近一次成功集成的 Web 和 Linux 构件，校验 GitHub 提供的 SHA-256，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
+
+按快速开始配置令牌后进入安装目录执行 `./current/funfleet hub`，数据库保存在该目录下，Web 文件通过 web 链接提供。升级前先停止 Hub 并备份数据库，升级后重新启动进程。旧版本目录保留，不自动回退数据库。
