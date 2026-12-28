@@ -959,8 +959,10 @@ context_window = 200000
             if agent!="codex":
                 shared = Path(pool)/agent
                 (shared/"linked.jsonl").symlink_to(files[0])
+                os.link(files[0],shared/"alias.jsonl")
                 listing=f"/api/{agent}/sessions?machineId=test&cwd=default"
                 assert not api(listing)["sessions"]
+                (shared/"alias.jsonl").unlink()
                 (shared/"shared.jsonl").write_bytes(files[0].read_bytes())
                 assert not api(listing.replace("default","docs"))["sessions"]
                 row,=api(listing)["sessions"]
