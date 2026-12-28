@@ -548,7 +548,11 @@ context_window = 200000
                     env=dict(env,FUNFLEET_PEERS="1",FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
                 agent="codex"
                 wait_for(lambda: api("fleet")["machines"][0]["codexModels"] is not None)
-                print("Codex catalog count",len(api("fleet")["machines"][0]["codexModels"]),flush=True)
+                ids=api("fleet")["machines"][0]["codexModels"]
+                if ids:
+                    catalog=api("/api/machines/test/codex-models")
+                    assert catalog["success"] and [m["id"] for m in catalog["models"]]==ids
+                print("Codex catalog count",len(ids),flush=True)
             if mode=="claude-control":
                 agent="claude"
             assert agent in machine["agents"], machine
