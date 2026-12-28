@@ -66,7 +66,10 @@ if sys.argv[1:] == ["app-server"]:
         if os.path.exists(flag):
             if open(flag).read()=="broken":
                 sys.exit(1)
-            emit(id=2,result={})
+            if open(flag).read()=="pace":
+                emit(id=2,result=dict(rateLimits=dict(primary=dict(usedPercent=75,windowDurationMins=300,resetsAt=int(time.time())+9000))))
+            else:
+                emit(id=2,result={})
             assert read()["method"]=="account/read"
             account=dict(type="apiKey",email="private",planType="private") if open(flag).read()=="key" else None
             emit(id=3,result=dict(account=account,requiresOpenaiAuth=True))
@@ -1733,6 +1736,11 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert [a["buckets"] for a in refreshed["accounts"]]==[a["buckets"] for a in beta["accounts"]]
         assert api("/api/machines/beta/agent-quotas")==refreshed
         flag=Path(directory)/"quota-mode"
+        flag.write_text("pace")
+        projected=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)["accounts"][0]
+        bucket=projected["buckets"][0]
+        assert bucket["pace"]["status"]=="runsOut"
+        assert projected["updatedAt"] < bucket["pace"]["at"] < bucket["resetsAt"]
         flag.write_text("broken")
         partial=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)
         assert partial["accounts"][0]["status"]=="error" and not partial["accounts"][0]["buckets"]
