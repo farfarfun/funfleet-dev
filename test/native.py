@@ -172,6 +172,21 @@ class Model(BaseHTTPRequestHandler):
             usage = dict(input_tokens=10, output_tokens=1)
             event("message_start", message=dict(id="msg_"+uuid.uuid4().hex, type="message", role="assistant",
                   model=json.loads(text).get("model","claude-sonnet-4-6"), content=[], usage=usage, stop_reason=None))
+            if "native-opencode-form" in text and json.loads(text).get("tools"):
+                if "toolu_form" not in text:
+                    names=[t["name"] for t in json.loads(text)["tools"]]
+                    print("OpenCode question tools",[n for n in names if "question" in n],flush=True)
+                    question=dict(question="Choose a test color",header="Color",options=[
+                        dict(label="RED",description="Warm"),dict(label="BLUE",description="Cool")])
+                    event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_form",name="question",input={}))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(questions=[question]))))
+                    event("content_block_stop",index=0)
+                    event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
+                    event("message_stop")
+                    return
+                answers=[block for message in json.loads(text)["messages"] if isinstance(message["content"],list)
+                         for block in message["content"] if block.get("tool_use_id")=="toolu_form"]
+                answer="blue observed" if "BLUE" in str(answers) else "missing choice"
             if "native-opencode-permission" in text and json.loads(text).get("tools"):
                 if "toolu_read" not in text:
                     assert any(t["name"]=="read" for t in json.loads(text)["tools"])
@@ -236,6 +251,23 @@ def wait_for(check):
             pass
         time.sleep(0.5)
     raise AssertionError(api("fleet"))
+
+
+def verify_form(agent,prompt):
+    form_id=str(uuid.uuid4())
+    api("sessions",dict(id=form_id,machine="test",agent=agent,prompt=prompt))
+    def form_status():
+        row=api("fleet?thread="+form_id)
+        return row if row["approvals"] or row["messages"][0]["state"] in ("done","failed") else None
+    state=wait_for(form_status)
+    assert state["approvals"],state["messages"][0]["output"][:180]
+    ask=state["approvals"][0]
+    assert ask["question"] and ask["task"]==form_id and "BLUE" in ask["details"]
+    api("sessions/"+form_id+"/decision",dict(key=ask["key"],allow=True,answer="BLUE"))
+    wait_for(lambda:api("fleet?thread="+form_id)["messages"][0]["state"] in ("done","failed"))
+    result=api("fleet?thread="+form_id)["messages"][0]
+    assert result["state"]=="done" and result["output"]=="blue observed",result
+    print(agent,"ACP form choice returned to model",flush=True)
 
 
 def verify_permissions(repo):
@@ -453,20 +485,7 @@ context_window = 200000
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
             if acp_agent=="antigravity":
-                form_id=str(uuid.uuid4())
-                api("sessions",dict(id=form_id,machine="test",agent=acp_agent,prompt="native-agy-form"))
-                def form_status():
-                    row=api("fleet?thread="+form_id)
-                    return row if row["approvals"] or row["messages"][0]["state"] in ("done","failed") else None
-                state=wait_for(form_status)
-                assert state["approvals"],state["messages"][0]["output"][:180]
-                ask=state["approvals"][0]
-                assert ask["question"] and ask["task"]==form_id and "BLUE" in ask["details"]
-                api("sessions/"+form_id+"/decision",dict(key=ask["key"],allow=True,answer="BLUE"))
-                wait_for(lambda:api("fleet?thread="+form_id)["messages"][0]["state"] in ("done","failed"))
-                result=api("fleet?thread="+form_id)["messages"][0]
-                assert result["state"]=="done" and result["output"]=="blue observed",result
-                print("Antigravity ACP form choice returned to Gemini",flush=True)
+                verify_form(acp_agent,"native-agy-form")
             for path in (".agents/skills/shared/SKILL.md",".grok/skills/grok/SKILL.md",
                          ".grok/commands/test.md",".github/skills/github/SKILL.md",
                          ".copilot/skills/copilot/SKILL.md",".github/prompts/issue.prompt.md",
@@ -489,6 +508,7 @@ context_window = 200000
             raise SystemExit(0)
         if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
             verify_permissions(repo)
+            verify_form("opencode","native-opencode-form")
             raise SystemExit(0)
         for view, expected in [
             (dict(action="status"), "M example.txt"),
