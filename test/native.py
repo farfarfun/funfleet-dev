@@ -856,7 +856,8 @@ context_window = 200000
         assert [row["id"] for row in preview["keptTail"]]==[source,"reply:"+source] and not preview["excluded"]
         boundary=preview["boundary"]
         assert boundary["tailSeq"]==preview["keptTail"][-1]["seq"]
-        for changed in [dict(epoch=boundary["epoch"]+1),dict(tailSeq=1),dict(sourceActive=True)]:
+        assert boundary["nativeTurnId"]
+        for changed in [dict(nativeTurnId=str(uuid.uuid4())),dict(epoch=boundary["epoch"]+1),dict(tailSeq=1),dict(sourceActive=True)]:
             try:
                 api(route,dict(latestCompleted=True,boundary=dict(boundary,**changed)))
                 raise AssertionError("moved boundary accepted")
