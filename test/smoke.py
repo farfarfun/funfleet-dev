@@ -1638,6 +1638,18 @@ print('visible text')
         messages_url=f"/api/sessions/{leader}/messages"
         assert api(settings,peers)["followUpDefault"]=="queue"
         assert api(settings,admin,dict(followUpDefault="steer"),"PUT")["followUpDefault"]=="steer"
+        def message_event(stream):
+            for _ in range(32):
+                cursor,event=read_sync(stream)
+                assert cursor and event["sessionId"]==leader
+                if event["type"] not in ("session-updated","messages-invalidated"):
+                    return event
+            raise AssertionError("no message event")
+        def watch_messages():
+            stream=subscribe("sessionId="+leader,peers)
+            assert read_sync(stream)[1]["type"]=="connection-changed"
+            return stream
+        feed=watch_messages()
         body=dict(localId="steer-a",text="steer by default",deliveryMode="default")
         assert api(messages_url,peers,body)=={"ok":True}
         incoming=api("poll",worker,running)["steer"]
@@ -1654,6 +1666,9 @@ print('visible text')
         assert api(steer_url+"/retry",peers,method="POST")["status"]=="retry-unavailable"
         assert api("poll",worker,dict(running,steer_ack=dict(id=incoming["id"],accepted=True))) is None
         assert api(steer_url+"/retry",peers,method="POST")["message"]["invokedAt"]>0
+        assert message_event(feed)==dict(type="message-received",sessionId=leader,message=dispatch)
+        assert message_event(feed)==dict(type="messages-consumed",sessionId=leader,localIds=["steer-a"],invokedAt=queued_state()["invokedLocalMessages"][0]["invokedAt"])
+        feed.close()
         from concurrent.futures import ThreadPoolExecutor
         api(messages_url,peers,dict(text="redirect"))
         redirect=next(m for m in api(messages_url,peers)["messages"] if m["content"]["content"].get("text")=="redirect")
@@ -1683,6 +1698,7 @@ print('visible text')
         queued = peer_cli("ping-peer",leader,ping["message"],"--receipt","hub","--delivery-mode","queue",credential=writer)
         assert queued["receipt"]["parentSessionId"] == sibling
         assert queued["deliveryMode"] == "queue" and api("poll",worker,running) is None
+        feed=watch_messages()
         api(messages_url,peers,dict(localId="lost",text="unconfirmed",deliveryMode="steer"))
         lost=api("poll",worker,running)["steer"]
         lost_url=messages_url+"/"+lost["id"]
@@ -1706,6 +1722,11 @@ print('visible text')
         assert retried["receivedAt"]==next(m["receivedAt"] for m in unresolved if m["id"]==lost["id"])
         assert api("poll",worker,poll)["id"]==lost["id"]
         api("poll",worker,dict(poll,report=dict(first_report,id=lost["id"])))
+        assert message_event(feed)["message"]["id"]==lost["id"]
+        for kind in ("messages-indeterminate","messages-requeued","messages-consumed"):
+            event=message_event(feed)
+            assert event["type"]==kind and event["localIds"]==["lost"],event
+        feed.close()
         assert api(lost_url+"/retry",peers,method="POST")["status"]=="invoked"
         assert api(messages_url+"/missing/retry",peers,method="POST")=={"status":"not-found"}
         assert api(messages_url,peers,body)["ok"]
@@ -1940,6 +1961,7 @@ print('visible text')
         assert job["id"]==direct["id"] and job["files"]==direct["files"]
         api("poll",worker,dict(poll,report=dict(first_report,id=job["id"])))
         scheduled_ms=int(time.time()*1000)+60000
+        feed=watch_messages()
         queued_body=dict(localId="pending",text="later",scheduledAt=scheduled_ms,deliveryMode="default")
         for _ in range(2):
             assert api(messages_url,peers,queued_body)["ok"]
@@ -1972,6 +1994,9 @@ print('visible text')
         assert invoked["localId"]=="steer-a" and invoked["invokedAt"]>0
         for _ in range(2):
             assert api(messages_url+"/"+matching[0]["id"],peers,method="DELETE")==dict(status="cancelled",localId="pending")
+        assert message_event(feed)==dict(type="message-received",sessionId=leader,message=next(row for row in latest["messages"] if row["localId"]=="pending"))
+        assert message_event(feed)==dict(type="message-cancelled",sessionId=leader,messageId=matching[0]["id"],localId="pending")
+        feed.close()
         assert not queued_state()["queuedLocalIds"]
         reset=api(messages_url+catch_up,peers)
         assert reset["page"]["reset"] and reset["page"]["direction"]=="latest"
