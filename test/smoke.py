@@ -1087,8 +1087,8 @@ else:
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN": admin}, input=text, text=True, timeout=10))
 
-        peer = cli("spawn-peer", "--machine", "alpha", "--agent", "codex", "--name",
-                   "peer-fixture", "--message-file", "-", text="peer message")["thread"]
+        peer = cli("spawn-peer", "--name=peer-fixture", "--agent=codex", "--machine=alpha",
+                   "--message-file=-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
         for command in ["ping-peer","inspect-peer","search-peers","spawn-peer"]:
             assert command in subprocess.check_output([binary,command,"--help"],env={},text=True,timeout=5)
@@ -1894,6 +1894,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         peer_cli("inspect-peer","--limit=1",leader,"--limit","2",code=2)
         api("poll",worker,dict(poll,busy=True,agents=["claude"]))
         peer_cli("ping-peer",leader,"--wake","cannot resume",code=3)
+        peer_cli("spawn-peer","--name=offline","--","-literal",code=3)
         refused=subprocess.run([binary,"ping-peer",leader,"--wake","cannot resume"],
             env={"FUNFLEET_TOKEN":peers},capture_output=True,text=True,timeout=10)
         assert refused.returncode==3 and "no message queued" in refused.stderr,refused.stderr
@@ -1924,7 +1925,11 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         info=api("fleet?exact="+child_id,peers)["sessions"][0]
         assert info["metadata"]["groupLeaderId"]==leader
         assert info["prompt"].startswith("## Parent\n[Parent](/sessions/"+sibling+")")
-        cli_member=peer_cli("spawn-peer","--name","Member","hello")["sessionId"]
+        peer_cli("spawn-peer","--name=Member","--name","Other","hello",code=2)
+        peer_cli("spawn-peer","--name=Member","--dir=docs","hello",code=2)
+        peer_cli("spawn-peer","--name=Member","--receipt=unknown","hello",code=2)
+        peer_cli("spawn-peer","--name=Member","--message-file=-","hello",code=2)
+        cli_member=peer_cli("spawn-peer","hello","--name=Member")["sessionId"]
         assert api("fleet?exact="+cli_member,peers)["sessions"][0]["metadata"]["groupLeaderId"]==leader
         assert peer_cli("ping-peer",leader,"--wake","update")["sessionId"]==leader
         frames=[dict(jsonrpc="2.0",id=1,method="tools/list"),
