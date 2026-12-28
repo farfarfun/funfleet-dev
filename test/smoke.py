@@ -77,7 +77,19 @@ else:
         except urllib.error.HTTPError as exc:
             assert exc.code == 401
         poll = {"agents": ["codex"], "busy": False}
-        assert api("poll", node, poll) is None
+        def read_event(stream):
+            lines = []
+            while line := stream.readline().strip():
+                lines.append(line)
+            assert b"data: refresh" in lines and lines[0].startswith(b"id:")
+            return lines[0]
+
+        events = urllib.request.Request("http://127.0.0.1:7310/api/v1/events",
+                                        headers={"Authorization": "Bearer " + admin})
+        with urllib.request.urlopen(events, timeout=5) as stream:
+            first = read_event(stream)
+            assert api("poll", node, poll) is None
+            assert first != read_event(stream)
         task = dict(id=str(uuid.uuid4()), machine="alpha", agent="codex", prompt="hello 智舰")
         for _ in range(2):
             assert api("sessions", admin, task)["id"] == task["id"]
