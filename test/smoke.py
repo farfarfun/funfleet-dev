@@ -836,6 +836,10 @@ else:
         assert latest["messages"][0]["output"]=="cancelled"
         set_mode("default")
         assert api(f"/api/sessions/{acp_root}")["session"]["permissionMode"]=="default"
+        back=dict(denied,id=str(uuid.uuid4()),prompt="back to build")
+        api("sessions",admin,back)
+        until(lambda:api("fleet?thread="+acp_root)["messages"][0]["state"]=="done")
+        assert api("fleet?thread="+acp_root)["messages"][0]["output"]=="cancelled"
         rejected=str(uuid.uuid4())
         api("sessions",admin,dict(task,id=rejected,agent="opencode",model="fixture/test-v2",effort="high"))
         until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")
@@ -1609,6 +1613,12 @@ print('visible text')
         api(settings,admin,dict(githubPrAwareness=False),method="PUT")
         peer_cli("ping-peer",leader[:8],"hello",code=5)
         peer_cli("inspect-peer",f"/sessions/{leader} /sessions/{sibling}",code=1)
+        hint=". HAPI hub peer - call inspect_peer with that session id; do not Grep/Glob/Read /sessions/ as a local file."
+        copied=f'See session "/sessions/{outsider}" (/sessions/{leader}) for context'
+        assert peer_cli("inspect-peer",copied+hint)["id"]==leader
+        assert peer_cli("inspect-peer",f"/sessions/{leader.replace('-', '%2D')}. /sessions/{leader}")["id"]==leader
+        peer_cli("inspect-peer",copied+f" and /sessions/{sibling}",code=1)
+        peer_cli("inspect-peer",f"/sessions/{leader}%2Fbad",code=1)
         peer_cli("inspect-peer",outsider[:8],code=1)
         assert peer_cli("inspect-peer",f'See session "x" (/sessions/{leader[:8]}) for context')["id"]==leader
         peer_cli("inspect-peer",outsider,code=1)

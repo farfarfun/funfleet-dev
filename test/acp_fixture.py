@@ -34,7 +34,7 @@ for line in sys.stdin:
         resumed = True
         selected_mode = None
     elif method=="session/set_mode":
-        assert resumed and params==dict(sessionId=session,modeId="plan")
+        assert resumed and params["sessionId"]==session and params["modeId"] in ("build","plan")
         selected_mode=params["modeId"]
         result={}
     elif method == "session/set_config_option":
@@ -53,9 +53,10 @@ for line in sys.stdin:
         result={}
     elif method == "session/prompt":
         assert configured
-        if resumed: assert selected_mode=="plan"
+        text=params["prompt"][0]["text"]
+        if resumed: assert selected_mode==("build" if text=="back to build" else "plan")
         assert params["sessionId"] == session
-        assert resumed == (params["prompt"][0]["text"] == "follow")
+        assert resumed == (text in ("follow","back to build"))
         send(method="session/update",params=dict(sessionId=session,update=dict(
             sessionUpdate="tool_call",toolCallId="7",title="read fixture",status="pending",rawInput={"private":"omit"})))
         for kind,key in [("allow_always","once"),("allow_once","other")]:

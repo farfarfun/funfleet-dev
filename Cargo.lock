@@ -744,6 +744,7 @@ dependencies = [
  "futures-util",
  "jiff 0.2.46",
  "libc",
+ "percent-encoding",
  "reqwest",
  "ring",
  "rusqlite",
