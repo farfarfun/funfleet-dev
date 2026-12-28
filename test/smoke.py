@@ -45,6 +45,7 @@ import json, os, sys, time
 if sys.argv[1] == "--version":
     sys.exit()
 assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
+assert "FUNFLEET_GITHUB_KEY" not in os.environ
 if sys.argv[1:] == ["app-server"]:
     def read():
         return json.loads(sys.stdin.readline())
@@ -239,7 +240,7 @@ else:
         assert api("poll", runner, poll)["prompt"] == "isolated"
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
         processes.append(subprocess.Popen([binary, "runner", "start-sync", directory],
-            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory, "FUNFLEET_PARALLEL":"2",
+            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
         sessions = api("fleet")["sessions"]
@@ -403,6 +404,24 @@ else:
         api("sessions",admin,dict(task,id=rejected,agent="opencode",model="test-v2",effort="high"))
         until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")
         assert "unsupported ACP configuration choice" in api("fleet?thread="+rejected)["messages"][0]["output"]
+        github = "/api/settings/github-credential"
+        assert api(github)["revision"] == 0 and not api(github)["configured"]
+        for who, method, path, data, code in [
+            (team,"GET",github,None,403),
+            (team,"PUT",github,{},403),
+            (team,"DELETE",github+"?expectedRevision=0",None,403),
+            (team,"POST",github+"/recheck",{},403),
+            (admin,"DELETE",github+"?expectedRevision=",None,400),
+            (admin,"PUT",github,dict(token="fixture"),400),
+            (admin,"PUT",github,dict(token="fixture-secret-no-key",expectedRevision=0),503),
+            (admin,"DELETE",github+"?expectedRevision=2",None,409),
+        ]:
+            try:
+                api(path,who,data,method)
+                raise AssertionError("unexpected GitHub settings access")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code and b"fixture-secret" not in exc.read()
+        assert api(github+"?expectedRevision=0",method="DELETE")["revision"]==1
         def cli(*args, text=None):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN": admin}, input=text, text=True, timeout=10))
