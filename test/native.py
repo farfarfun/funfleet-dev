@@ -64,7 +64,7 @@ class Model(BaseHTTPRequestHandler):
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
             event("response.output_item.done", output_index=0, item=item)
-            event("response.completed", response=dict(response, status="completed", output=[item]))
+            event("response.completed", response=dict(response, status="completed", output=[item], usage=dict(input_tokens=10,output_tokens=1,total_tokens=11,input_tokens_details=dict(cached_tokens=2),output_tokens_details=dict(reasoning_tokens=0))))
         else:
             usage = dict(input_tokens=10, output_tokens=1)
             event("message_start", message=dict(id="msg_1", type="message", role="assistant",
@@ -187,6 +187,11 @@ max_context_size = 200000
                 if result["state"] != "done" or result["output"] != expected or not result["resumable"]:
                     failures.append(result)
                     break
+                if agent in ("codex","claude","pi"):
+                    usage = api("fleet?thread="+root)["messages"][0]["usage"]
+                    print(agent, "usage", usage, flush=True)
+                    if not usage or not usage["outputTokens"]:
+                        failures.append((agent, "missing usage", usage))
         assert not failures, failures
     finally:
         for process in [runner, hub]:

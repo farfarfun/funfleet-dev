@@ -63,11 +63,12 @@ if prompt == "second":
     assert sys.argv[-3:] == ["resume", key, "-"]
 if sys.argv[0].endswith("claude"):
     assert "--tools" in sys.argv
-    print(json.dumps(dict(type="result", session_id=key, result=prompt, is_error=False)))
+    print(json.dumps(dict(type="result", session_id=key, result=prompt, is_error=False, usage=dict(input_tokens=7, cache_read_input_tokens=3, output_tokens=2))))
 else:
     assert "read-only" in sys.argv
     print(json.dumps(dict(type="thread.started", thread_id=key)))
     print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=prompt))), flush=True)
+    print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=10,cached_input_tokens=3,output_tokens=2))))
     if prompt == "slow":
         time.sleep(60)
 """)
@@ -242,7 +243,16 @@ else:
 
         assert stats("storage/sqlite", admin)["databaseBytes"] > 0
         assert len(stats("activity",team)["sessions"]) == 1
-        for url, who, expected in [("storage/sqlite", team, 403),("activity?since=1",admin,400)]:
+        for period in ("7d","30d","all"):
+            summary=stats("usage/summary?timeZone=UTC&range="+period,admin)
+            totals=summary["totals"]
+            assert totals["requests"] >= 2 and totals["totalTokens"] == totals["requests"]*12, totals
+            assert totals["uncachedTokens"] == totals["requests"]*9
+            for group in ("byModel","byAgent","daily"):
+                assert sum(row["totalTokens"] for row in summary[group]) == totals["totalTokens"]
+            assert {row["key"] for row in summary["byAgent"]} == {"codex","claude"}
+        for url, who, expected in [("usage/summary",team,403),("usage/summary?range=2d",admin,400),
+                                    ("usage/summary?timeZone=bad",admin,400),("storage/sqlite", team, 403),("activity?since=1",admin,400)]:
             try:
                 stats(url,who)
                 raise AssertionError("invalid stats request accepted")
