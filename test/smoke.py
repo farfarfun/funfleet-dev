@@ -2266,6 +2266,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             assert api(route,peers,dict(mode=mode))==dict(ok=True)
         assert api("poll",worker,capable) is None
         set_plan(sibling,"plan")
+        api(f"/api/sessions/{sibling}/model",peers,dict(model="gpt-5.4"))
+        api(f"/api/sessions/{sibling}/model-reasoning-effort",peers,dict(modelReasoningEffort="high"))
         def register_reply(local):
             return api(f"/api/sessions/{leader}/receipts",peers,
                 dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
@@ -2325,7 +2327,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert [register_reply(local) for local in receipt_keys]==answered
         assert api("poll",worker,poll) is None
         merged=api("poll",worker,capable)
-        assert merged["plan"]
+        assert merged["plan"] and merged["model"]=="gpt-5.4" and merged["effort"]=="high"
         assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
         assert merged["prompt"].count("Peer reply from /sessions/"+leader)==2
         assert all(register_reply(local)["state"]=="delivered" for local in receipt_keys)
@@ -2342,6 +2344,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         answer_system_turn(sibling,merged)
         api("poll",worker,dict(capable,report=dict(first_report,id=merged["id"])))
         set_plan(sibling,"default")
+        api(f"/api/sessions/{sibling}/model",peers,dict(model=None))
+        api(f"/api/sessions/{sibling}/model-reasoning-effort",peers,dict(modelReasoningEffort=None))
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
@@ -2544,6 +2548,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         # Finish the workload while the Hub is down, then restart again before Runner pickup.
         assert api("poll",worker,capable) is None
         set_plan(leader,"plan")
+        api(f"/api/sessions/{leader}/model",peers,dict(model="gpt-5.4"))
         gate=Path(directory)/"offline-release"
         offline=subprocess.Popen([binary,"job","run",leader,"offline","--label","offline",
             "--progress","unknown","--wake-on-terminal","--wake-prompt","verify stage","--detail","stage 2",
@@ -2568,7 +2573,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         hub=start_hub()
         assert api("poll",worker,poll) is None
         wake=api("poll",worker,capable)
-        assert wake["plan"]
+        assert wake["plan"] and wake["model"]=="gpt-5.4"
         assert wake["resume"]==first_report["resume"] and wake["id"].startswith("job-wake:")
         assert wake["prompt"]=='Background job "offline" failed.\nJob detail (data): "stage 2"\nverify stage'
         assert api("fleet?thread="+leader,peers)["messages"][0]["sentFrom"]=="hapi-system"
@@ -2595,6 +2600,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         finished=[dict(t,status="completed") for t in nested]
         api("poll",worker,dict(capable,report=report,tools=finished))
         set_plan(leader,"default")
+        api(f"/api/sessions/{leader}/model",peers,dict(model=None))
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()

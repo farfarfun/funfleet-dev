@@ -21,7 +21,7 @@ jobs:
       matrix:
         platform: ${{ fromJSON(inputs.platform == 'ios' && '["ios"]' || inputs.platform == 'android' && '["android"]' || '["android","ios"]') }}
     runs-on: ${{ matrix.platform == 'android' && 'ubuntu-latest' || inputs.ios_runner }}
-    timeout-minutes: 35
+    timeout-minutes: ${{ matrix.platform == 'ios' && 55 || 35 }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -103,12 +103,16 @@ jobs:
           api-level: 35
           arch: x86_64
           script: bash test/android-pairing.sh
+      - name: Build loopback Hub for iOS
+        if: matrix.platform == 'ios'
+        run: cargo build --locked --bin funfleet
+      - name: Build iOS simulator application
+        if: matrix.platform == 'ios'
+        working-directory: mobile
+        run: flutter build ios --simulator --debug
       - name: Resolve pairing links on iOS
         if: matrix.platform == 'ios'
-        run: |
-          cargo build --locked --bin funfleet
-          (cd mobile && flutter build ios --simulator --debug)
-          bash test/ios-pairing.sh
+        run: bash test/ios-pairing.sh
       - uses: actions/upload-artifact@v6
         if: failure() && matrix.platform == 'ios'
         with:
