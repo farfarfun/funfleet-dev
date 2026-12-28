@@ -130,13 +130,15 @@ class Model(BaseHTTPRequestHandler):
                 if "toolu_question" not in text:
                     question=dict(question="Choose a color",header="Color",multiSelect=False,
                         options=[dict(label="Blue",description="Cool"),dict(label="Red",description="Warm")])
+                    multi=dict(question="Select materials",header="Materials",multiSelect=True,
+                        options=[dict(label="Oak",description="Wood"),dict(label="Slate",description="Stone")])
                     event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_question",name="AskUserQuestion",input={}))
-                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(questions=[question]))))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(questions=[question,multi]))))
                     event("content_block_stop",index=0)
                     event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
                     event("message_stop")
                     return
-                answer="reply observed" if "Turquoise" in text else "missing answer"
+                answer="reply observed" if "Turquoise" in text and "Oak, Slate" in text else "missing answer"
             event("content_block_start", index=0, content_block=dict(type="text", text=""))
             event("content_block_delta", index=0, delta=dict(type="text_delta", text=answer))
             if "claude-stream-start" in text:
@@ -375,6 +377,10 @@ max_context_size = 200000
         assert len(pending)==1 and pending[0]["question"]==1,current()
         assert json.loads(pending[0]["details"])["question"]=="Choose a color"
         api("sessions/"+active+"/decision",dict(key=pending[0]["key"],allow=True,answer="Turquoise"))
+        wait_for(lambda:any(item["key"]!=pending[0]["key"] for item in api("fleet")["approvals"]) or current()["state"] in ("done","failed"))
+        choice=api("fleet")["approvals"]
+        assert len(choice)==1 and json.loads(choice[0]["details"])["multiSelect"] is True,current()
+        api("sessions/"+active+"/decision",dict(key=choice[0]["key"],allow=True,answer="Oak, Slate"))
         wait_for(lambda:current()["state"] in ("done","failed"))
         assert current()["output"]=="reply observed",current()
         print("Claude forwarded the operator answer",flush=True)
