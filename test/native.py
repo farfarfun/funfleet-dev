@@ -114,7 +114,7 @@ def wait_for(check):
 
 binary = Path("target/debug/funfleet").resolve()
 token, node = uuid.uuid4().hex, uuid.uuid4().hex
-with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Model) as model:
+with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as pool, ThreadingHTTPServer(("127.0.0.1", 0), Model) as model:
     threading.Thread(target=model.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{model.server_port}"
     subprocess.run(["git", "init", "-q", tmp], check=True)
@@ -158,7 +158,7 @@ max_context_size = 200000
 ''')
     config = dict(model="anthropic/claude-sonnet-4-6", small_model="anthropic/claude-sonnet-4-6",
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
-    env = dict(HOME=tmp, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
+    env = dict(HOME=tmp,FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
                 FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
@@ -189,6 +189,12 @@ max_context_size = 200000
             raise AssertionError("unknown workspace")
         except urllib.error.HTTPError as exc:
             assert exc.code==400
+        for invalid in ("../../outside",".git","-bad/path","work tree"):
+            try:
+                api("sessions",dict(id=str(uuid.uuid4()),agent="codex",machine="test",worktreeName=invalid,prompt="invalid"))
+                raise AssertionError("unsafe worktree name")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
@@ -206,6 +212,8 @@ max_context_size = 200000
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
+                if mode=="codex" and expected=="ack-turn-one":
+                    task.update(worktreeName="isolated")
                 if mode=="app-server" and expected=="ack-turn-one":
                     task.update(fast=True)
                 if expected == "ack-turn-one" and agent in ("codex", "claude", "pi"):
@@ -229,6 +237,13 @@ max_context_size = 200000
                 if result["state"] != "done" or result["output"] != expected or not result["resumable"]:
                     failures.append(result)
                     break
+                if mode=="codex":
+                    worktree=Path(pool)/result["worktree"]
+                    assert worktree.name=="isolated-"+root.replace("-","")
+                    assert (worktree/"example.txt").read_text()=="first version\n"
+                    assert tracked.read_text()=="changed text\n"
+                    branch=subprocess.check_output(["git","branch","--show-current"],cwd=worktree,text=True).strip()
+                    assert branch=="funfleet-"+worktree.name
                 if agent in ("codex","claude","pi"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
                     print(mode, "usage", usage, flush=True)
