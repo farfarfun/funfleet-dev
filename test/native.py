@@ -34,6 +34,8 @@ def has_image(request):
 
 
 peer_observed = threading.Event()
+ping_observed = threading.Event()
+peer_target = str(uuid.uuid4())
 allow_completion = threading.Event()
 claude_complete = threading.Event()
 
@@ -72,11 +74,17 @@ class Model(BaseHTTPRequestHandler):
             item = dict(id="msg_1", type="message", role="assistant", content=[
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
-            if "native-peer-check" in text:
+            if "native-peer-check" in text or "native-peer-write" in text:
+                writing = "native-peer-write" in text
+                tool = "ping_peer" if writing else "list_peers"
+                arguments = (dict(sessionId=peer_target, wake=True, message="fixture delivery")
+                             if writing else dict(includeInactive=True))
                 request = json.loads(text)
                 outputs = [i for i in request["input"] if i.get("call_id")=="call_peer" and i.get("type")=="function_call_output"]
                 if outputs:
-                    if "sessions" in str(outputs) and "caller" in str(outputs):
+                    if writing and "sessionId" in str(outputs) and peer_target in str(outputs):
+                        ping_observed.set()
+                    elif not writing and "sessions" in str(outputs) and "caller" in str(outputs):
                         peer_observed.set()
                     else:
                         print("peer error categories", [word for word in ("approval","denied","blocked","permission","rejected","unavailable","invalid","timeout","cancel","failed","not found","policy","disabled") if word in str(outputs).lower()],flush=True)
@@ -85,16 +93,16 @@ class Model(BaseHTTPRequestHandler):
                     catalog = request["tools"] + [t for i in found for t in i["tools"]]
                     names = [(t.get("name") if t.get("type")=="namespace" else None, f.get("name",""))
                              for t in catalog for f in t.get("tools",[t])]
-                    peer = next((entry for entry in names if entry[1].endswith("list_peers")),None)
+                    peer = next((entry for entry in names if entry[1].endswith(tool)),None)
                     if peer:
                         namespace,name = peer
                         item = dict(type="function_call",id="fc_peer",call_id="call_peer",
-                                    name=name,arguments='{"includeInactive":true}',status="completed")
+                                    name=name,arguments=json.dumps(arguments),status="completed")
                         if namespace:
                             item["namespace"] = namespace
                     elif not found and any(t["type"]=="tool_search" for t in catalog):
                         item = dict(type="tool_search_call",id="ts_peer",call_id="find_peer",
-                                    execution="client",arguments=dict(query="list_peers"),status="completed")
+                                    execution="client",arguments=dict(query=tool),status="completed")
                     else:
                         print("available tools",names,flush=True)
             if answer=="first segment":
@@ -298,11 +306,25 @@ max_context_size = 200000
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
-        active=str(uuid.uuid4())
+        active=peer_target
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
         wait_for(lambda: api("fleet?thread="+active)["messages"][0]["state"] in ("done","failed"))
         peer_result=api("fleet?thread="+active)["messages"][0]
         assert peer_observed.is_set() and peer_result["state"]=="done" and any("list_peers" in t["title"] for t in peer_result["tools"]),peer_result
+        writer = str(uuid.uuid4())
+        api("sessions", dict(id=writer, agent="codex", machine="test", prompt="native-peer-write",
+                             parentSessionId=peer_target, allowPeerWrites=True))
+        wait_for(lambda: api("fleet?thread="+writer)["messages"][0]["state"] in ("done","failed"))
+        result = api("fleet?thread="+writer)["messages"][0]
+        assert ping_observed.is_set() and result["state"] == "done", result
+        assert any("ping_peer" in t["title"] for t in result["tools"]), result
+        def delivered():
+            messages = api("fleet?thread="+peer_target)["messages"]
+            if len(messages) == 2 and messages[0]["state"] in ("done", "failed"):
+                return messages[0]
+        delivery = wait_for(delivered)
+        assert delivery["state"] == "done" and delivery["prompt"] == f"From: /sessions/{writer}\n\nfixture delivery", delivery
+        print("Codex MCP authorized delivery resumed its parent", flush=True)
         active=str(uuid.uuid4())
 
         def current():
