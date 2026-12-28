@@ -4,7 +4,6 @@ import struct
 import zlib
 import json
 import os
-import select
 import signal
 import subprocess
 import tempfile
@@ -176,7 +175,6 @@ def wait_for(check):
 
 
 def verify_desktop(tmp, env):
-    from websockets.sync.client import unix_connect
     socket = Path(tmp) / "external.sock"
     uri = "unix://" + str(socket)
     external = {key: value for key, value in env.items() if not key.startswith("FUNFLEET_")}
@@ -184,53 +182,10 @@ def verify_desktop(tmp, env):
     try:
         wait_for(socket.exists)
         socket.chmod(0o600)
-        with unix_connect(str(socket), proxy=None) as owner:
-            def request(method, **params):
-                key = str(uuid.uuid4())
-                owner.send(json.dumps(dict(id=key, method=method, params=params)))
-                while True:
-                    reply = json.loads(owner.recv(timeout=15))
-                    if reply.get("id") == key:
-                        assert "error" not in reply, reply
-                        return reply["result"]
-
-            request("initialize", clientInfo=dict(name="fixture_owner", version="1"), capabilities=dict(experimentalApi=True))
-            owner.send(json.dumps(dict(method="initialized")))
-            native = request("thread/start", cwd=tmp, developerInstructions="owner-only-fixture", sandbox="read-only", approvalPolicy="never")["thread"]["id"]
-            request("thread/metadata/update", threadId=native, gitInfo={"sha":None})
-            listing = subprocess.check_output([binary, "attach", "--socket", uri, "--list"], cwd=tmp, env=external, timeout=20)
-            assert b"owner-only-fixture" not in listing
-            assert any(t["id"] == native and t["cwd"] == tmp for t in json.loads(listing))
-            assert request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"] == []
-            command = [binary, "attach", native, "--socket", uri]
-            observer = subprocess.Popen(command, cwd=tmp, env=env, stdout=subprocess.PIPE)
-            try:
-                for index, expected in enumerate(["ack-turn-one", "history-ok"]):
-                    prompt = ["prompt-turn-one", "prompt-turn-two"][index]
-                    request("turn/start", threadId=native, input=[dict(type="text", text=prompt)])
-                    assert select.select([observer.stdout], [], [], 45)[0], "desktop synchronization timed out"
-                    receipt = json.loads(observer.stdout.readline())
-                    if not index:
-                        view = receipt["sessionId"]
-                    assert receipt == dict(sessionId=view, added=1, status="updated" if index else "created")
-                    page = api(f"fleet?thread={view}&exact={view}")
-                    assert page["desktopView"] and page["sessions"][0]["unread"] == index
-                    assert page["messages"][0]["output"].strip() == expected
-                observer.send_signal(signal.SIGINT)
-                assert observer.wait(timeout=10) == 0
-                assert len(request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"]) == 2
-                observer = subprocess.Popen(command + ["--new-view"], cwd=tmp, env=env, stdout=subprocess.PIPE)
-                assert select.select([observer.stdout], [], [], 20)[0]
-                fresh = json.loads(observer.stdout.readline())
-                assert fresh["sessionId"] != view and fresh["added"] == 2
-                assert subprocess.run([binary,"detach",view], env=env,timeout=5).returncode != 0
-                subprocess.run([binary,"detach",fresh["sessionId"]],env=env,check=True,timeout=5)
-                assert observer.wait(timeout=10) == 0
-                assert len(request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"]) == 2
-                print("External Codex synchronized twice, isolated new view, owner survived both detach paths", flush=True)
-            finally:
-                observer.kill()
-                observer.wait(timeout=10)
+        subprocess.run(["cargo", "test", "--locked", "-p", "funfleet-api", "--lib", "desktop::tests::external_owner",
+                        "--", "--ignored", "--exact", "--nocapture"], timeout=140, check=True,
+                       env=dict(os.environ, FIXTURE_SOCKET=str(socket), FIXTURE_CLI=str(binary),
+                                FIXTURE_TOKEN=token, FUNFLEET_RUNNER_TOKEN=node))
     finally:
         if server.poll() is None:
             os.killpg(server.pid, signal.SIGTERM)
@@ -349,7 +304,7 @@ max_context_size = 200000
         skill = Path(pool)/isolated["worktree"]/".agents/skills/isolated/SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text("not sent")
-        assert api(f"/api/sessions/{peer}/skills") == dict(success=True, skills=[dict(name="isolated"),dict(name="private-skill")])
+        assert api(f"/api/sessions/{peer}/skills") == dict(success=True, skills=[dict(name="format"),dict(name="isolated"),dict(name="private-skill")])
         query = dict(action="references", workspace="default", worktree=isolated["worktree"])
         files = api("machines/test/project",query)
         assert files["success"] and set(files["output"].split("\0")) >= {"example.txt",".agents/skills/isolated/SKILL.md"} and ".agents/skills/format/SKILL.md" not in files["output"],files
@@ -359,6 +314,7 @@ max_context_size = 200000
                 raise AssertionError("unregistered worktree accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
+        verify_desktop(tmp, env)
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
@@ -545,7 +501,6 @@ max_context_size = 200000
             wait_for(lambda:current()["state"] in ("done","failed"))
             assert current()["output"]=="history-ok",agent
             print(agent,"imported and resumed local transcript",flush=True)
-        verify_desktop(tmp, env)
     finally:
         for process in [runner, hub]:
             process.terminate()
