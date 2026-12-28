@@ -4,6 +4,7 @@ import json
 import os
 import platform
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -55,9 +56,12 @@ def install() -> None:
         activate(stage, run, target)
     if not web.is_symlink():
         web.symlink_to("current/web", target_is_directory=True)
-    print(f"已安装 GitHub Actions {run}，请使用 {home / 'current' / 'funfleet'}")
+    binary = "funfleet.exe" if os.name == "nt" else "funfleet"
+    print(f"已安装 GitHub Actions {run}，请使用 {home / 'current' / binary}")
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        sys.stdout.reconfigure(encoding="utf-8")
     os.umask(0o077)
     install()
