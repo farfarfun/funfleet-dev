@@ -1621,8 +1621,9 @@ print('visible text')
         api(messages_url,peers,dict(localId="lost",text="unconfirmed",deliveryMode="steer"))
         lost=api("poll",worker,running)["steer"]
         lost_url=messages_url+"/"+lost["id"]
+        late_tool=dict(id="late",title="After redirect",status="completed")
         for finished in (target_id, writer_id):
-            api("poll",worker,dict(parallel,report=dict(first_report,id=finished)))
+            api("poll",worker,dict(parallel,report=dict(first_report,id=finished),tools=[late_tool]))
         assert api("poll", worker, poll)["id"] == queued["id"]
         api("poll", worker, dict(poll,report=dict(first_report,id=queued["id"])))
         followup = api("poll",worker,poll)
@@ -1675,9 +1676,11 @@ print('visible text')
         def last_reference(prompt):
             return json.loads(prompt.split("\n\nCurrent instruction:")[0].splitlines()[-1])
         assert last_reference(through_steer)["assistant"]==""
+        assert "After redirect" not in through_steer and "After redirect" not in before_steer
         through_redirect=check_branch(leader,messageId=redirect["id"],boundary="after")
         assert '"steering":["steer by default","redirect"]' in through_redirect and "unconfirmed" not in through_redirect
         assert last_reference(through_redirect)["assistant"]==first_report["output"]
+        assert last_reference(through_redirect)["tools"]==[dict(title="After redirect",status="completed")]
         assert "unconfirmed" in check_branch(leader,messageLocalId="lost")
         trees=dict(poll,parallel=2,worktrees=True)
         assert api("poll",worker,trees) is None
