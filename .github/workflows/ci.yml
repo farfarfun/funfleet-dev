@@ -38,6 +38,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Check real OpenCode read approvals in a fresh Hub
+        run: |
+          npm install --prefix "$RUNNER_TEMP/approval" --no-audit --no-fund @opencode/cli@2.6.7
+          FUNFLEET_TEST_PERMISSIONS=1 PATH="$RUNNER_TEMP/approval/node_modules/.bin:$PATH" python3 test/native.py
       - run: python3 test/smoke.py
       - name: Verify Kimi Code ACP with a local Anthropic provider
         run: |
@@ -66,10 +70,6 @@ jobs:
           python-version: '3.13'
       - run: python3 -m pip install -q kimi-cli==1.51.0
       - run: PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/native.py
-      - name: Check real OpenCode read approvals in a fresh Hub
-        run: |
-          npm install --prefix "$RUNNER_TEMP/approval" --no-audit --no-fund opencode-ai@1.17.20
-          FUNFLEET_TEST_PERMISSIONS=1 PATH="$RUNNER_TEMP/approval/node_modules/.bin:$PATH" python3 test/native.py
       - uses: actions/upload-artifact@v6
         with:
           name: funfleet-linux-x64
