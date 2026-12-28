@@ -876,7 +876,7 @@ context_window = 200000
         api(f"/api/sessions/{source}/messages",dict(localId=local,text="omit-on-fork"))
         wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
         latest=api("fleet?thread="+source)["messages"][0]
-        assert latest["canForkBefore"]
+        assert latest["canForkBefore"] and latest["canRewind"]
         direct=api(route+"-preview",dict(intent="message",messageId=latest["id"]))
         assert direct["boundary"]["messageId"]==latest["id"]
         prior=api(route+"-preview",dict(intent="message",messageLocalId=local))
