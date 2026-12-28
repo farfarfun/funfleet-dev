@@ -507,8 +507,9 @@ context_window = 200000
         shared = Path(pool)/source
         shared.mkdir()
         env[f"FUNFLEET_{source.upper()}_HISTORY"] = str(shared)
+    target_node=uuid.uuid4().hex
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
-        FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node})))
+        FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node,"transfer":target_node})))
     runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
     try:
         machine = wait_for(lambda: api("fleet")["machines"])[0]
@@ -912,7 +913,9 @@ context_window = 200000
         api("sessions",dict(id=str(uuid.uuid4()),thread=source,machine="test",agent="codex",prompt="prompt-turn-two"))
         wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
         assert api("fleet?thread="+source)["messages"][0]["output"]=="history-ok"
-        print("Codex native fork continued separately",flush=True)
+        handoff_source=source
+        fork_usage=[api("fleet?thread="+thread)["messages"][0]["usage"] for thread in (child,earlier,source)]
+        print("Codex native fork continued separately",fork_usage,flush=True)
         active=peer_target
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
         wait_for(lambda: api("fleet?thread="+active)["messages"][0]["state"] in ("done","failed"))
@@ -1131,6 +1134,38 @@ context_window = 200000
                 forks=[p for p in set(folder.rglob("*.jsonl"))-before if "prompt-turn-two" in p.read_text()]
                 assert len(forks)==1,len(forks)
             print(agent,"imported and resumed local transcript",flush=True)
+
+        runner.terminate()
+        runner.wait(timeout=10)
+        with tempfile.TemporaryDirectory() as target:
+            target_home=Path(target)/".codex"
+            target_home.mkdir()
+            (target_home/"config.toml").write_bytes((home/"config.toml").read_bytes())
+            subprocess.run(["git","init","-q",target],check=True)
+            runner=subprocess.Popen([binary,"runner","start-sync",target],cwd=target,
+                env=dict(PATH=os.environ["PATH"],HOME=target,CODEX_HOME=str(target_home),
+                         FUNFLEET_RUNNER_TOKEN=target_node,FUNFLEET_CODEX_APP_SERVER="1"))
+            try:
+                wait_for(lambda: {m["name"] for m in api("fleet")["machines"] if m["online"]}=={"transfer"})
+                handoff=dict(requestId=str(uuid.uuid4()),agent="codex",workspace="current",
+                    targetMachine="transfer",targetWorkspace="default",instruction="prompt-turn-two")
+                route=f"/api/sessions/{handoff_source}/branch"
+                moved=api(route,handoff)["sessionId"]
+                assert moved==api(route,handoff)["sessionId"]
+                def moved_reply():
+                    msg=api("fleet?thread="+moved)["messages"][0]
+                    return msg if msg["state"] in ("done","failed") else None
+                first=wait_for(moved_reply)
+                assert first["output"]=="history-ok" and first["machine"]=="transfer",first
+                api("sessions",dict(id=str(uuid.uuid4()),thread=moved,machine="transfer",agent="codex",prompt="continue"))
+                second=wait_for(moved_reply)
+                assert second["output"]=="history-ok" and second["id"]!=first["id"],second
+                assert not (Path(target)/"example.txt").exists()
+                print("Disconnected source handed off to isolated Codex runner",flush=True)
+            finally:
+                runner.terminate()
+                runner.wait(timeout=10)
+        assert all(u["inputTokens"]==10 and u["outputTokens"]==1 for u in fork_usage),fork_usage
     finally:
         for process in [runner, hub]:
             process.terminate()
