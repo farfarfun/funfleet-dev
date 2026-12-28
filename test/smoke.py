@@ -37,6 +37,7 @@ def until(condition):
 
 
 with tempfile.TemporaryDirectory() as directory:
+    (Path(directory) / "docs").mkdir()
     mock = Path(directory) / "codex"
     mock.write_text("""#!/usr/bin/python3
 import json, os, sys, time
@@ -45,6 +46,19 @@ if sys.argv[1] == "--version":
 assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
 prompt = sys.stdin.read()
 key = "12345678-1234-1234-1234-123456789abc"
+if prompt in ("parallel-root","parallel-docs"):
+    from pathlib import Path
+    expected = Path(sys.argv[0]).parent
+    if prompt == "parallel-docs":
+        expected /= "docs"
+    assert Path.cwd() == expected
+    (expected / "active").touch()
+    for _ in range(50):
+        if (Path(sys.argv[0]).parent / "complete").exists():
+            break
+        time.sleep(0.2)
+    else:
+        sys.exit(1)
 if prompt == "second":
     assert sys.argv[-3:] == ["resume", key, "-"]
 if sys.argv[0].endswith("claude"):
@@ -120,7 +134,8 @@ else:
         assert api("poll", runner, poll)["prompt"] == "isolated"
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
         processes.append(subprocess.Popen([binary, "runner", "start", directory],
-            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory, "FUNFLEET_ACP": '["opencode"]'}))
+            cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory, "FUNFLEET_PARALLEL":"2",
+                "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
         sessions = api("fleet")["sessions"]
         assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
@@ -235,6 +250,13 @@ else:
                 assert exc.code == expected
         assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
+
+        for alias, text in [("default","parallel-root"),("docs","parallel-docs")]:
+            api("sessions",admin,dict(task,id=str(uuid.uuid4()),workspace=alias,prompt=text))
+        until(lambda: all((Path(directory) / sub / "active").exists() for sub in [".","docs"]))
+        assert len(api("fleet?active=true")["sessions"])==2
+        (Path(directory) / "complete").touch()
+        until(lambda: not api("fleet?active=true")["sessions"])
 
         # The auxiliary runner has not polled during the primary runner's tests.
         assert not api("fleet", team)["machines"][0]["online"]

@@ -78,3 +78,12 @@ Codex 使用只读沙箱，Claude Code 不启用内置工具，Pi 禁用工具�
 ## 附件
 
 输入区可选择 UTF-8 文本、PNG 或 JPEG，最多 8 个，合计 1 MiB。附件与提示一起存入当前空间数据库，图片由支持的 Agent 发送给模型，文本追加到提示。Codex 在执行机使用临时文件，正常结束后清理。不要上传凭据或其他不应交给模型的文件。含附件的消息不支持定时。
+
+## 项目目录与并行
+
+Runner 启动参数指定默认项目，控制台使用 default 标识。可设置 FUNFLEET_WORKSPACES 增加其他目录，例如：
+
+    export FUNFLEET_WORKSPACES='{"docs":"/srv/projects/docs","api":"/srv/projects/api"}'
+    export FUNFLEET_PARALLEL=2
+
+目录必须是当前执行机已存在的绝对路径。Hub 只能选取 Runner 登记的名称。续聊固定原目录，不要将原名称改指其他项目。机器菜单里的 Git 查看仅针对默认项目。默认同时运行一个任务，可配置 1 至 4 个。不同会话可能同时访问同一目录，有写入能力时请使用隔离目录。同一会话的多条消息始终串行处理。
