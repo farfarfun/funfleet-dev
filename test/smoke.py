@@ -1768,6 +1768,28 @@ print('visible text')
                 assert block==bytes([65+index])*len(block)
             api("poll",worker,dict(poll,report=dict(first_report,id=job["id"])))
             print("50 MiB chunked transfer verified",flush=True)
+        desktop="runner/import-desktop"
+        mirror=dict(native=str(uuid.uuid4()),agent="codex",turns=[dict(prompt="from desktop",output="first")])
+        view=api(desktop,worker,mirror)["sessionId"]
+        view_url="fleet?thread="+view+"&exact="+view
+        page=api(view_url,peers)
+        assert page["desktopView"] and page["sessions"][0]["metadata"]["desktopView"]
+        assert page["sessions"][0]["unread"]==0 and not page["sessions"][0]["resumable"]
+        assert api(desktop,worker,mirror)["status"]=="unchanged"
+        mirror["turns"].append(dict(prompt="another",output="second"))
+        assert api(desktop,worker,mirror)==dict(sessionId=view,status="updated",added=1)
+        page=api(view_url,peers)
+        assert page["sessions"][0]["unread"]==1 and page["messages"][0]["output"]=="second"
+        for endpoint,who,data,status in [(desktop,peers,mirror,401),(desktop,worker,dict(mirror,agent="pi"),400),
+                (desktop,worker,dict(mirror,turns=mirror["turns"][:1]),409),
+                ("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=view),409),
+                (f"/api/sessions/{view}/messages",peers,dict(text="cannot resume"),409)]:
+            try:
+                api(endpoint,who,data)
+                raise AssertionError("invalid desktop mirror operation")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status,(endpoint,exc.code)
+        assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False,tools=False):
             data="".join(json.dumps(row)+"\n" for row in rows)
