@@ -631,6 +631,21 @@ else:
         local_env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNER_TOKEN=node)
         available=subprocess.check_output([binary,"resume"],env=local_env,text=True,timeout=10)
         assert peer in [json.loads(line)["id"] for line in available.splitlines()]
+        import pty
+        master,slave=pty.openpty()
+        picker=subprocess.Popen([binary,"resume"],env=local_env,stdin=slave,stdout=slave)
+        os.close(slave)
+        try:
+            os.write(master,b"/peer-fixture\n1\n")
+            until(lambda:api("fleet?thread="+peer)["terminalControlled"])
+            os.write(master,b"/exit\n")
+            assert picker.wait(timeout=10)==0
+            assert not api("fleet?thread="+peer)["terminalControlled"]
+        finally:
+            os.close(master)
+            if picker.poll() is None:
+                picker.kill()
+                picker.wait()
         wrong=subprocess.run([binary,"resume",peer],input="/exit\n",text=True,env=dict(local_env,FUNFLEET_RUNNER_TOKEN=other),timeout=10)
         assert wrong.returncode!=0
         terminal=subprocess.Popen([binary,"resume",peer],env=local_env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
