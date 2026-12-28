@@ -321,6 +321,7 @@ else:
             "FUNFLEET_TOOL_DETAILS":"1",
             "TELEGRAM_BOT_TOKEN":bot_token,
             "FUNFLEET_TELEGRAM_WEBHOOK_SECRET":uuid.uuid4().hex,
+            "FUNFLEET_TELEGRAM_APPROVALS":"1",
             "FUNFLEET_TELEGRAM_WEBAPP_URL":"https://hub.example/",
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
@@ -619,6 +620,33 @@ else:
         assert not api("fleet?thread=" + task["id"], team)["messages"]
         api("sessions", team, dict(task, prompt="isolated"))
         assert api("poll", runner, poll)["prompt"] == "isolated"
+        def review(number):
+            return api(hook,"unused",dict(update_id=number,message=dict(telegram_message,text="/review")),headers=hook_headers)
+        def callback(number,data,identity=12345):
+            query={"id":str(number),"from":dict(id=identity,is_bot=False),"data":data,
+                   "message":{"chat":dict(chat,id=identity),"from":dict(id=99,is_bot=True)}}
+            return api(hook,"unused",dict(update_id=number,callback_query=query),headers=hook_headers)
+        for number,allow in [(100,True),(110,False)]:
+            ask=dict(key=str(uuid.uuid4()),details='{"title":"read local fixture"}')
+            progress=dict(poll,busy=True,progress=dict(id=task["id"],output="",ask=ask))
+            assert api("poll",runner,progress)["allow"] is None
+            first=review(number)
+            assert first["protect_content"] and "read local fixture" in first["text"]
+            assert ask["key"] not in str(first) and first["chat_id"]==12345
+            old=first["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+            buttons=review(number+1)["reply_markup"]["inline_keyboard"][0]
+            data=buttons[0 if allow else 1]["callback_data"]
+            assert len(data)<=64 and data!=old
+            assert "失效" in callback(number+2,old)["text"]
+            assert "失效" in callback(number+3,data,12346)["text"]
+            assert "失效" in callback(number+4,"bad:"+data)["text"]
+            assert api("poll",runner,progress)["allow"] is None
+            result=callback(number+5,data)
+            assert result["method"]=="answerCallbackQuery" and result["text"]==("已允许一次" if allow else "已拒绝")
+            assert callback(number+5,data)=={}
+            assert "失效" in callback(number+6,buttons[1 if allow else 0]["callback_data"])["text"]
+            assert api("poll",runner,progress)["allow"]==allow
+        assert api("poll",runner,dict(poll,busy=True,progress=dict(id=task["id"],output=""))) is None
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
         service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY"))}
         processes.append(subprocess.Popen([binary, "runner", "start-sync", directory],
