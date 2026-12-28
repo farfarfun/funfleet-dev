@@ -480,8 +480,12 @@ else:
             assert response["reply_markup"]["inline_keyboard"][0][0]["web_app"]==dict(url="https://hub.example/")
             assert bot_token not in str(response) and "fixture" not in str(response)
             assert api(hook,"unused",update,headers=hook_headers)=={}
-        def telegram_data(age=0):
-            fields=dict(auth_date=str(int(time.time())-age),query_id="test+space",user=json.dumps(dict(id=12345,first_name="Fixture")))
+        def telegram_pending(number,identity=12345):
+            message={"chat":dict(chat,id=identity),"from":dict(id=identity,is_bot=False),"text":"/pending"}
+            return api(hook,"unused",dict(update_id=number,message=message),headers=hook_headers)["text"]
+        assert "绑定" in telegram_pending(3)
+        def telegram_data(age=0,identity=12345):
+            fields=dict(auth_date=str(int(time.time())-age),query_id="test+space",user=json.dumps(dict(id=identity,first_name="Fixture")))
             message="\n".join(f"{k}={v}" for k,v in sorted(fields.items()))
             secret=hmac.digest(b"WebAppData",bot_token.encode(),"sha256")
             fields["hash"]=hmac.digest(secret,message.encode(),"sha256").hex()
@@ -503,6 +507,7 @@ else:
                 assert code==200 and not api("fleet",bound["token"])["owner"]
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
+        assert api("/api/bind",data=dict(initData=telegram_data(identity=12346),accessToken=admin))["token"]
         signed=api("/api/auth",data=dict(initData=launch))
         assert signed["user"]["firstName"]=="Fixture"
         assert api("fleet",signed["token"])["readScope"]==api("fleet",team_jwt)["readScope"]
@@ -1199,6 +1204,11 @@ else:
             assert summary["pendingRequests"][0]["id"]==request["key"]
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="pending")]
             assert request["task"] == msg["id"] and "read fixture" in request["details"]
+            if allow:
+                assert telegram_pending(4).startswith("待审批 0 · 待回答 0")
+                pending_text=telegram_pending(5,12346)
+                assert pending_text.startswith("待审批 1 · 待回答 0")
+                assert "fixture" not in pending_text and request["task"] not in pending_text
             set_mode("default",4)
             for token,mode,status in [(admin,"default",409),(admin,"yolo",400),(team,"plan",404),(node,"plan",401)]:
                 try:
@@ -2500,9 +2510,18 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         transfer_runner=uuid.uuid4().hex
         tenants=json.loads(hub_env["FUNFLEET_NAMESPACES"])
         tenants["peers"]["runners"]["target"]=transfer_runner
+        tenants["team"]["token"]=uuid.uuid4().hex
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
         assert api(hook,"unused",dict(update_id=1,message=telegram_message),headers=hook_headers)=={}
+        assert "绑定" in telegram_pending(6)
+        try:
+            api("/api/auth",data=dict(initData=launch))
+            raise AssertionError("Telegram binding survived token rotation")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==401 and json.load(exc)["error"]=="not_bound"
+        assert api("/api/bind",data=dict(initData=launch,accessToken=tenants["team"]["token"]))["token"]
+        assert "待审批" in telegram_pending(7)
         assert api("poll",transfer_runner,poll) is None
         handoff=f"/api/sessions/{tree_id}/branch"
         transfer=dict(requestId=str(uuid.uuid4()),workspace="current",agent="codex",instruction="continue elsewhere")
@@ -2549,6 +2568,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             api("sessions/"+temp_id,peers,dict(archived=True))
             api("sessions/"+temp_id,peers,method="DELETE")
         del tenants["peers"]["runners"]["target"]
+        tenants["team"]["token"]=team
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==legacy_summary
         assert api(rename,peers)["session"]["metadata"]["summary"]==saved_summary
