@@ -17,14 +17,14 @@ binary = Path("target/debug/funfleet").resolve()
 admin, node, other, team, runner, peers, worker = (uuid.uuid4().hex for _ in range(7))
 
 
-def api(path, token=admin, data=None, method=None):
+def api(path, token=admin, data=None, method=None, timeout=3):
     req = urllib.request.Request(
         method=method,
         url="http://127.0.0.1:7310" + (path if path.startswith("/") else "/api/v1/" + path),
         data=json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=3) as response:
+    with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.load(response)
 
 
@@ -1722,6 +1722,32 @@ print('visible text')
         api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"],resolved_questions=[answered["id"]])))
         assert not api("fleet",peers)["approvals"]
         assert api("poll",worker,poll) is None
+        if os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch":
+            hub.terminate()
+            hub.wait(timeout=5)
+            hub_env["FUNFLEET_MAX_UPLOAD_BYTES"]=str(100*1024*1024)
+            hub=start_hub()
+            assert api("poll",worker,poll) is None
+            maximum=50*1024*1024
+            assert api("fleet",peers)["maxInlineBytes"]==8388608
+            upload_error("upload_too_large",413,api,chunks,peers,dict(start,size=maximum+1))
+            large=dict(start,size=maximum)
+            handle=chunks+"/"+api(chunks,peers,large)["uploadId"]
+            upload_error("upload_conflict",409,api,chunks,peers,start)
+            for index in range(7):
+                size=min(8388608,maximum-index*8388608)
+                sent=chunk(handle,index,bytes([65+index])*size)
+                assert sent["receivedBytes"]==index*8388608+size
+            path=api(handle+"/finalize",peers,{},timeout=45)["path"]
+            assert api(messages_url,peers,dict(localId="limit",attachments=[dict(large,id="max",path=path)]),timeout=45)["ok"]
+            job=api("poll",worker,poll,timeout=45)
+            received=base64.b64decode(job["files"][0]["data"],validate=True)
+            assert len(received)==maximum
+            for index in range(7):
+                block=received[index*8388608:(index+1)*8388608]
+                assert block==bytes([65+index])*len(block)
+            api("poll",worker,dict(poll,report=dict(first_report,id=job["id"])))
+            print("50 MiB chunked transfer verified",flush=True)
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False,tools=False):
             data="".join(json.dumps(row)+"\n" for row in rows)
