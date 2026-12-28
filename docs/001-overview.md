@@ -88,7 +88,7 @@ Actions 52224882658 和 52225088544 已通过分支、项目命令及技能提�
 
 096 任务关系图在 Actions 52227163900 的 Linux smoke 与 Web 作业验证了事件、幂等写入、双向关联查询、空间隔离、摘要入库、未收尾筛选、客户端展示和跳转。只接收最终输出末行 AGENT_NOTIFY_SUMMARY 单行 JSON，复杂摘要格式尚未验证。该轮真实 CLI 测试另计于 098。
 
-085 在 Actions 52227866937 通过 Enter 发送偏好和 Ctrl+Enter 回归。Esc 停止当前轮及 Codex 模型循环快捷键未逐项测试。输入法组合、跨浏览器冲突、听写和权限切换尚未验证。Actions 52231927696 已验证方向键和 Tab，Enter 导航未单独验证。
+085 在 Actions 52227866937 通过 Enter 发送偏好和 Ctrl+Enter 回归。新增 Esc 停止、Codex 模型循环、Alt+S 发送、输入法组词保护用例，待 CI。跨浏览器冲突、听写和权限切换尚未验证。Actions 52231927696 已验证方向键和 Tab，Enter 导航未单独验证。
 
 086 Claude 读取 API 毫秒数和轮数，Codex app-server 用单调时钟扣除工具调用和问答等待，仍包含网络耗时。Actions 52228098349 验证计时及上下文详情，阈值颜色未逐项验证。其他协议和旧记录仍显示全轮平均，厂商实际生成耗时未验证。
 
@@ -138,7 +138,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
 
-095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，待 CI。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，待 CI。其他系统进程监视、取消竞态、跨重启恢复和终止后离线唤醒尚未验证。
+095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，待 CI。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64 待验证。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，待 CI。其他系统进程监视、取消竞态、跨重启恢复和终止后离线唤醒尚未验证。
 
 ## 差距与验收条件
 
