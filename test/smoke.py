@@ -787,7 +787,15 @@ print('visible text')
         api("sessions/"+peer,method="DELETE")
         assert cli("inspect-peer",child)["session"]["metadata"]["groupLeaderId"] is None
         for alias, text in [("default","parallel-root"),("docs","parallel-docs")]:
-            api("sessions",admin,dict(task,id=str(uuid.uuid4()),workspace=alias,prompt=text))
+            spawned=cli("spawn-peer","--machine","alpha","--dir",alias,"--session-type","simple",
+                        "--name",text,"--model","gpt-5.3","--effort","medium",text)
+            detail=cli("inspect-peer",spawned["thread"])
+            assert detail["session"]["workspace"]==alias and detail["session"]["worktree"] is None
+            assert detail["messages"][0]["model"]=="gpt-5.3" and detail["messages"][0]["effort"]=="medium"
+        for flag,value in [("--dir","/tmp"),("--session-type","worktree"),("--permission-mode","yolo")]:
+            denied=subprocess.run([binary,"spawn-peer","--machine","alpha","--name","blocked",flag,value,"blocked"],
+                                  cwd=directory,env={"FUNFLEET_TOKEN":admin},capture_output=True,timeout=10)
+            assert denied.returncode and not denied.stdout
         until(lambda: all((Path(directory) / sub / "active").exists() for sub in [".","docs"]))
         assert len(api("fleet?active=true")["sessions"])==2
         (Path(directory) / "complete").touch()
