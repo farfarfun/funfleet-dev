@@ -70,6 +70,10 @@ class Model(BaseHTTPRequestHandler):
             answer="missing attachment"
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
+        if "native-summary-request" in text:
+            answer="no request"
+            if "AGENT_NOTIFY_SUMMARY" in str(json.loads(text).get("system")):
+                answer='answer\nAGENT_NOTIFY_SUMMARY {"version":1,"status":"done","summary":"fixture summary"}'
         if "native-command-arg" in text or "native-skill-arg" in text:
             print("Selection markers",agent,[m for m in ("/build", "Build project", "command-body-marker", "$ARGUMENTS", "$format", "Format sources", "skill-body-marker") if m in text],flush=True)
         if "native-command-arg" in text:
@@ -245,9 +249,9 @@ class Model(BaseHTTPRequestHandler):
             event("message_stop")
 
 
-def api(path, data=None):
+def api(path, data=None, method=None):
     base="http://127.0.0.1:7310"
-    request = urllib.request.Request(base + (path if path.startswith("/api/") else "/api/v1/" + path),
+    request = urllib.request.Request(base + (path if path.startswith("/api/") else "/api/v1/" + path),method=method,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
         data=json.dumps(data).encode() if data is not None else None)
     with urllib.request.urlopen(request, timeout=15) as response:
@@ -624,6 +628,20 @@ context_window = 200000
         (Path(tmp)/".claude.json").write_text(json.dumps(dict(projects={str(repo):dict(hasTrustDialogAccepted=True)})))
         with (home/"config.toml").open("a") as config_file:
             config_file.write(f'\n[projects."{repo}"]\ntrust_level = "trusted"\n')
+        for enabled in (True,False):
+            settings=api("/api/hub-settings",dict(sessionSummaryContract=enabled,sessionSummaryInChat=enabled),"PUT")
+            assert settings["sessionSummaryContract"]==enabled
+            summary_id=str(uuid.uuid4())
+            api("sessions",dict(id=summary_id,agent="claude",machine="test",workspace="docs",prompt="native-summary-request"))
+            def summary_reply():
+                row=api("fleet?thread="+summary_id)["messages"][0]
+                return row if row["state"] in ("done","failed") else None
+            msg=wait_for(summary_reply)
+            assert msg["state"]=="done" and msg["prompt"]=="native-summary-request",msg
+            if enabled:
+                assert msg.get("chatSummary")=="fixture summary" and msg["chatOutput"]=="answer",msg
+            else:
+                assert msg["output"]=="no request" and "chatSummary" not in msg,msg
         for flavor,prompt,expected in [("claude","/build native-command-arg","command expanded"),
                                        ("codex","$format native-skill-arg","skill expanded")]:
             selection=str(uuid.uuid4())
