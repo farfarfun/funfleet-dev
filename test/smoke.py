@@ -626,6 +626,13 @@ else:
             query={"id":str(number),"from":dict(id=identity,is_bot=False),"data":data,
                    "message":{"chat":dict(chat,id=identity),"from":dict(id=99,is_bot=True)}}
             return api(hook,"unused",dict(update_id=number,callback_query=query),headers=hook_headers)
+        for number,question in [(120,True),(121,False)]:
+            ask=dict(key=str(uuid.uuid4()),details='{"targetUnspecified":true,"title":"hidden fixture"}',question=question)
+            progress=dict(poll,busy=True,progress=dict(id=task["id"],output="",ask=ask))
+            assert api("poll",runner,progress)["allow"] is None
+            reply=review(number)
+            assert "reply_markup" not in reply and "hidden fixture" not in reply["text"]
+            assert ("暂无" if question else "未提供读取路径") in reply["text"]
         for number,allow in [(100,True),(110,False)]:
             ask=dict(key=str(uuid.uuid4()),details='{"title":"read local fixture"}')
             progress=dict(poll,busy=True,progress=dict(id=task["id"],output="",ask=ask))
@@ -634,6 +641,11 @@ else:
             assert first["protect_content"] and "read local fixture" in first["text"]
             assert ask["key"] not in str(first) and first["chat_id"]==12345
             old=first["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+            if allow:
+                api("sessions/"+task["id"]+"/terminal",team,{},headers={"x-funfleet-runner":runner})
+                assert "reply_markup" not in review(122)
+                assert api("/api/sessions/"+task["id"]+"/switch",team,{})["ok"]
+                assert "失效" in callback(123,old)["text"]
             buttons=review(number+1)["reply_markup"]["inline_keyboard"][0]
             data=buttons[0 if allow else 1]["callback_data"]
             assert len(data)<=64 and data!=old
@@ -2687,6 +2699,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         tenants=json.loads(hub_env["FUNFLEET_NAMESPACES"])
         tenants["peers"]["runners"]["target"]=transfer_runner
         tenants["team"]["token"]=uuid.uuid4().hex
+        hub_env.pop("FUNFLEET_TELEGRAM_APPROVALS")
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
         assert api(hook,"unused",dict(update_id=1,message=telegram_message),headers=hook_headers)=={}
@@ -2698,6 +2711,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             assert exc.code==401 and json.load(exc)["error"]=="not_bound"
         assert api("/api/bind",data=dict(initData=launch,accessToken=tenants["team"]["token"]))["token"]
         assert "待审批" in telegram_pending(7)
+        assert review(124)=={} and callback(125,"ap:disabled")=={}
         assert api("poll",transfer_runner,poll) is None
         handoff=f"/api/sessions/{tree_id}/branch"
         transfer=dict(requestId=str(uuid.uuid4()),workspace="current",agent="codex",instruction="continue elsewhere")
