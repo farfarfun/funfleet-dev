@@ -68,6 +68,8 @@ if sys.argv[1:] == ["app-server"]:
     emit(id=3,result=dict(turn=dict(id="turn")))
     info=dict(threadId=thread,turnId="turn")
     emit(method="item/agentMessage/delta",params=dict(info,delta="partial"))
+    emit(method="item/started",params=dict(info,item=dict(type="commandExecution",id="cmd",command="pwd")))
+    emit(method="item/completed",params=dict(info,item=dict(type="commandExecution",id="cmd",aggregatedOutput="/fixture",durationMs=153,exitCode=0)))
     emit(id=10,method="item/commandExecution/requestApproval",params=info)
     assert read()["result"]["decision"]=="decline"
     emit(id=11,method="item/tool/requestUserInput",params=dict(info,questions=[
@@ -158,6 +160,7 @@ else:
             return data.decode()+"."+b64(sig)
         bot_token="123:"+uuid.uuid4().hex
         hub_env={
+            "FUNFLEET_TOOL_DETAILS":"1",
             "TELEGRAM_BOT_TOKEN":bot_token,
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
@@ -780,7 +783,7 @@ print('visible text')
         until(lambda: not api("fleet?active=true")["sessions"])
 
         processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
-            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_CODEX_APP_SERVER":"1"}))
+            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
         question_id=str(uuid.uuid4())
         api("sessions",admin,dict(task,machine="beta",id=question_id,fast=True))
@@ -809,6 +812,7 @@ print('visible text')
             assert api(steer_url,admin,steering)["id"]==steering["id"]
         until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
         final=api("fleet?thread="+question_id)["messages"][0]
+        assert final["tools"]==[dict(id="cmd",title="commandExecution",status="completed",durationMs=153,exitCode=0,command="pwd",output="/fixture")]
         late_question=optional_question("Ask later?")
         assert late_question["afterTurn"]==1
         api(route,admin,dict(key=late_question["key"],allow=False))
