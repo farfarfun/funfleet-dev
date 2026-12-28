@@ -350,7 +350,7 @@ max_context_size = 200000
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
     env = dict(HOME=tmp,FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
-                FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_SUGGESTION_DESCRIPTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+                FUNFLEET_CLAUDE_COMMANDS="1", FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_SUGGESTION_DESCRIPTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
