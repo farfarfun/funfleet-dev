@@ -164,7 +164,13 @@ if sys.argv[1:] == ["app-server"]:
 if sys.argv[0].endswith("claude") and "--strict-mcp-config" in sys.argv:
     assert json.loads(sys.argv[sys.argv.index("--settings")+1])=={"disableAllHooks":True}
     assert sys.argv[sys.argv.index("--setting-sources")+1]=="user"
-    assert json.loads(sys.stdin.readline())["request"]["subtype"]=="initialize"
+    init=json.loads(sys.stdin.readline())
+    assert init["request"]["subtype"]=="initialize"
+    if init["request_id"]=="models":
+        models=[dict(value="opus[1m]",supportsEffort=True,supportedEffortLevels=["max","unknown"],secret="private"),
+                dict(value="haiku"),dict(value="--bad")]
+        print(json.dumps(dict(type="control_response",response=dict(request_id="models",subtype="success",response=dict(models=models)))),flush=True)
+        sys.exit()
     req=json.loads(sys.stdin.readline())
     assert req["request"]==dict(subtype="get_status")
     status_id=req["request_id"]
@@ -1833,8 +1839,24 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
 """)
         agy.chmod(0o700)
         processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
-            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_ACP":json.dumps(["antigravity"]),"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
+            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_PROJECT":"1","FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_ACP":json.dumps(["antigravity"]),"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
+        models=api("/api/machines/beta/claude-models")
+        assert models==dict(success=True,availableModels=[dict(value="opus[1m]",effortLevels=["max"]),dict(value="haiku",effortLevels=[])])
+        probe=dict(task,id=str(uuid.uuid4()),agent="claude",machine="beta",model="opus[1m]",effort="max",prompt="catalog")
+        api("sessions",admin,probe)
+        until(lambda:api("fleet?thread="+probe["id"])["messages"][0]["state"]=="done")
+        endpoint="/api/sessions/"+probe["id"]+"/model"
+        assert api(endpoint,admin,dict(model="opus[1m]",effort="max"))["ok"]
+        for patch in [dict(model="haiku"),dict(model="opus[1m]",effort="high")]:
+            try:
+                api(endpoint,admin,patch)
+                raise AssertionError("unsupported Claude default effort")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        assert api(endpoint,admin,dict(model="haiku",effort=None))["ok"]
+        api("sessions/"+probe["id"],admin,dict(archived=True))
+        api("sessions/"+probe["id"],method="DELETE")
         catalog=api("/api/machines/beta/codex-models")
         assert catalog==dict(success=True,models=[dict(id="gpt-5.4",displayName="GPT 5.4",isDefault=True,
             defaultReasoningEffort="medium",defaultServiceTier=None,supportedReasoningEfforts=["minimal","medium","xhigh"],serviceTiers=["fast","priority"])])
