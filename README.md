@@ -116,6 +116,8 @@ FUNFLEET_WORKSPACES 中的目录必须是当前执行机已存在的绝对路径
 
 Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小时 JWT。重启 Hub 会使旧 JWT 失效，控制台刷新时会重新交换。命令行仍可直接用控制台令牌。Web 支持在同源地址的 URL 片段中指定 hub 和 token，打开后会清除片段，手工确认才登录。访问令牌具有对应空间的完整控制权限，请勿转发链接或把令牌写入查询参数。
 
+在 Hub 设置 `FUNFLEET_PASSKEY_ORIGIN=https://你的域名`（不带路径和末尾斜杠），让浏览器从该 HTTPS 来源访问 Web 客户端、`/api/` 和 `/passkey/`。首次登录后可在设置中注册通行密钥。登录和注册均可在当前页面完成，也可允许本站弹窗后使用独立窗口。弹窗须与发起页同源，保持发起页打开，PKCE 验证码只留在该页内存。一次性授权码 60 秒过期。刷新凭据不写入本地存储，重新打开页面需再次登录。
+
 ## Runner 管理
 
 使用机器令牌运行 funfleet runner status 查看心跳和能力，funfleet runner list 仅列出本机排队或执行中的轮次。funfleet runner stop-session 后接 thread 标识会取消该会话全部排队和运行中的任务，无法撤销执行机已完成的操作。funfleet doctor 检查 Hub 健康、机器认证和可发现的 Agent，不输出令牌。runner start 在后台启动，重启会先等待旧进程结束。runner stop 停止领取新任务并等待当前任务上报，runner logs 显示日志文件。默认状态目录为用户主目录下的 .funfleet，可用 FUNFLEET_STATE_DIR 指定隔离的绝对路径。原有前台脚本请使用 runner start-sync。

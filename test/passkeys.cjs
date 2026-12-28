@@ -33,10 +33,11 @@ const {join,resolve} = require('node:path');
     assert.equal(await page.evaluate(()=>window.funfleetPasskeys),true);
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('WebAuthn.enable');
-    await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{
+    const options={
       protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,
       isUserVerified:true,automaticPresenceSimulation:true
-    }});
+    };
+    await cdp.send('WebAuthn.addVirtualAuthenticator',{options});
     async function api(path,method,auth,body,code=200,source=origin){
       const res=await fetch('http://127.0.0.1:7310/api/'+path,{method,headers:{
         'content-type':'application/json',origin:source,...(auth?{authorization:'Bearer '+auth}:{})
@@ -149,6 +150,41 @@ const {join,resolve} = require('node:path');
     const latest=(await api('passkeys','GET',user)).passkeys[0];
     await api('passkeys/'+latest.id,'DELETE',user);
     await api(bridge+'exchange','POST',null,revoked,401);
+    const context=page.context();
+    const opener=await context.newPage();
+    let credential;
+    await context.route(origin+'/**',async route=>{
+      const request=route.request();
+      const path=new URL(request.url()).pathname;
+      if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><script src="/passkey.js"></script>'});
+      if(path==='/passkey-popup.js' || path==='/passkey.js'){
+        if(path==='/passkey-popup.js' && new URL(request.frame().url()).pathname==='/passkey/prompt'){
+          const session=await context.newCDPSession(request.frame().page());
+          await session.send('WebAuthn.enable');
+          const {authenticatorId}=await session.send('WebAuthn.addVirtualAuthenticator',{options});
+          if(credential)await session.send('WebAuthn.addCredential',{authenticatorId,credential});
+          session.on('WebAuthn.credentialAdded',event=>{credential=event.credential;});
+        }
+        return route.fulfill({path:'apps/funfleet-client/web'+path,contentType:'application/javascript'});
+      }
+      if(!path.startsWith('/api/passkey/browser/') && !path.startsWith('/passkey/'))return route.abort();
+      const response=await route.fetch({url:'http://127.0.0.1:7310'+path,maxRedirects:0});
+      if(!response.ok() && response.status()!==303)console.error(path,response.status());
+      return route.fulfill({response});
+    });
+    await opener.goto(origin);
+    async function popup(auth){
+      return JSON.parse(await opener.evaluate(auth=>Promise.race([
+        window.funfleetBrowserPasskey(auth,'Popup'),
+        new Promise((_,reject)=>setTimeout(()=>reject(Error('Popup timed out')),20000))
+      ]),auth));
+    }
+    assert.deepEqual(await popup('Bearer '+user),{operation:'register'});
+    assert.ok(credential);
+    assert.equal((await api('passkeys','GET',user)).passkeys[0].name,'Popup');
+    const signedIn=await popup(null);
+    assert.equal(signedIn.operation,'login');
+    assert.equal((await api('v1/fleet','GET',signedIn.token)).owner,false);
   }finally{
     if(browser)await browser.close();
     hub.kill();
