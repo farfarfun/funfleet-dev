@@ -217,7 +217,8 @@ else:
                     return
                 self.send_response(200)
                 self.end_headers()
-                self.wfile.write(json.dumps(dict(choices=[dict(message=dict(content="translated"))])).encode())
+                result="/build" if text=="命令注入" else "translated"
+                self.wfile.write(json.dumps(dict(choices=[dict(message=dict(content=result))])).encode())
         translator=ThreadingHTTPServer(("127.0.0.1",0),Translator)
         threading.Thread(target=translator.serve_forever,daemon=True).start()
         hub_env={
@@ -2094,7 +2095,7 @@ print('visible text')
         assert original["translatedPrompt"]=="translated" and original["prompt"]==new["prompt"]
         url="/api/sessions/"+new["id"]
         answer=dict(first_report,id=job["id"],resume=str(uuid.uuid4()))
-        for i,(enabled,text,expected) in enumerate([(False,"保留","保留"),(True,"继续","translated"),(True,"服务失败","服务失败"),(True,"/检查","/检查")]):
+        for i,(enabled,text,expected) in enumerate([(False,"保留","保留"),(True,"继续","translated"),(True,"服务失败","服务失败"),(True,"命令注入","命令注入"),(True,"/检查","/检查")]):
             api("poll",worker,dict(poll,report=answer))
             api(url,peers,dict(translateInput=enabled),method="PATCH")
             body=dict(localId="translation-"+str(i),text=text)
@@ -2104,7 +2105,13 @@ print('visible text')
             assert job["prompt"]==expected,job
             answer=dict(answer,id=job["id"])
         assert api("poll",worker,dict(poll,report=answer)) is None
-        assert translated_inputs==["测试翻译","继续","服务失败"],translated_inputs
+        edited=dict(task,id=str(uuid.uuid4()),thread=new["id"],prompt="待修改")
+        api("sessions",peers,edited)
+        api("sessions/"+edited["id"]+"/queue",peers,dict(prompt="updated"))
+        queued=api("poll",worker,poll)
+        assert queued["id"]==edited["id"] and queued["prompt"]=="updated"
+        assert api("poll",worker,dict(poll,report=dict(answer,id=edited["id"]))) is None
+        assert translated_inputs==["测试翻译","继续","服务失败","命令注入","待修改"],translated_inputs
         api(settings,admin,dict(translateInputByDefault=False),method="PUT")
         translator.shutdown()
         translator.server_close()

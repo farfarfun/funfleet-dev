@@ -628,6 +628,12 @@ context_window = 200000
         (Path(tmp)/".claude.json").write_text(json.dumps(dict(projects={str(repo):dict(hasTrustDialogAccepted=True)})))
         with (home/"config.toml").open("a") as config_file:
             config_file.write(f'\n[projects."{repo}"]\ntrust_level = "trusted"\n')
+        assert not api("/api/hub-settings")["translationAvailable"]
+        try:
+            api("/api/hub-settings",dict(translateInputByDefault=True),"PUT")
+            raise AssertionError("translation enabled without a provider")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==400
         for enabled in (True,False):
             settings=api("/api/hub-settings",dict(sessionSummaryContract=enabled,sessionSummaryInChat=enabled),"PUT")
             assert settings["sessionSummaryContract"]==enabled
