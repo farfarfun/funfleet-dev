@@ -330,7 +330,7 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
-    for source in ("pi","claude"):
+    for source in ("codex","pi","claude"):
         shared = Path(pool)/source
         shared.mkdir()
         env[f"FUNFLEET_{source.upper()}_HISTORY"] = str(shared)
@@ -567,6 +567,25 @@ max_context_size = 200000
         wait_for(lambda:current()["state"] in ("done","failed"))
         assert current()["output"]=="reply observed",current()
         print("Claude forwarded the operator answer",flush=True)
+        before=set((home/"sessions").rglob("*.jsonl"))
+        subprocess.run(["codex","exec","--sandbox","read-only","-"],cwd=tmp,
+            env={k:v for k,v in env.items() if not k.startswith("FUNFLEET_")},
+            input=b"native-codex-shared",capture_output=True,check=True,timeout=50)
+        source,=[p for p in set((home/"sessions").rglob("*.jsonl"))-before if "native-codex-shared" in p.read_text()]
+        (Path(pool)/"codex"/"text.jsonl").write_bytes(source.read_bytes())
+        listing="/api/codex/sessions?machineId=test"
+        row,=api(listing)["sessions"]
+        assert row["file"]=="text.jsonl" and "hapiSessionId" not in row,row
+        request=dict(machineId="test",sessionIds=[row["id"]]*2)
+        route="/api/codex/sync-session"
+        assert not api(route,dict(request,cwd="docs"))["success"]
+        result=api(route,request)
+        assert result["success"] and result["syncedCount"]==1 and result["sessionIds"]==[row["id"]],result
+        active,=result["hapiSessionIds"]
+        assert current()["output"].strip()=="ack-turn-one"
+        assert api(listing)["sessions"][0]["hapiSessionId"]==active
+        assert api(route,request)["results"][0]["action"]=="unchanged"
+        print("Codex sync-session deduplicated remote selection",flush=True)
         picture=Path(tmp)/"history-image.png"
         picture.write_bytes(base64.b64decode(sample_png()))
         for agent,folder,command in [
