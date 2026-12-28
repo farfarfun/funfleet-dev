@@ -1,6 +1,6 @@
 # FunFleet
 
-FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。当前为单用户开发预览。查看[验收证据与未对齐项](docs/001-overview.md)。
+FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。当前为开发预览。查看[验收证据与未对齐项](docs/001-overview.md)。
 
 ## 快速开始
 
@@ -27,7 +27,7 @@ Codex 使用只读沙箱，Claude Code 不启用内置工具，Pi 禁用工具�
 
     export FUNFLEET_ACP='["opencode","kimi"]'
 
-允许的名称为 cursor、grok、copilot、kimi、opencode、dsh、antigravity。请先在可信机器上安装、登录并核对各自的权限配置。ACP Agent 自行决定哪些工具需要审批，可能自行执行其他操作。只有发出单次授权请求的工具才会在 Web 显示审批，拒绝或超时不会批准该请求。真实厂商适配状态见验收表。
+当前 Kimi ACP 需要真实账号登录，已停用的 kimi-cli 1.52.0 不可用。允许的名称为 cursor、grok、copilot、kimi、opencode、dsh、antigravity。请先在可信机器上安装、登录并核对各自的权限配置。ACP Agent 自行决定哪些工具需要审批，可能自行执行其他操作。只有发出单次授权请求的工具才会在 Web 显示审批，拒绝或超时不会批准该请求。真实厂商适配状态见验收表。
 
 ## 仓库
 

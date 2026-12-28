@@ -150,6 +150,11 @@ max_context_size = 200000
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))
                 print(agent, prompt, result["state"], flush=True)
+                if agent == "kimi":
+                    # Kimi ACP requires an interactive account even for custom providers.
+                    assert result["state"] == "failed" and result["output"] == "Authentication required", result
+                    assert not result["resumable"]
+                    break
                 if result["state"] != "done" or result["output"] != expected or not result["resumable"]:
                     failures.append(result)
                     break

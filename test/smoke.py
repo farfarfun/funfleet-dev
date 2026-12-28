@@ -259,6 +259,21 @@ else:
             raise AssertionError("edited running task")
         except urllib.error.HTTPError as exc:
             assert exc.code == 409
+        # Advance only the fixture rows to exercise timeouts without a five-minute sleep.
+        with sqlite3.connect(Path(directory) / "funfleet-team.sqlite") as db:
+            db.execute("UPDATE sessions SET started=unixepoch()-331 WHERE id=?", (priority,))
+            db.execute("UPDATE sessions SET created=unixepoch()-601 WHERE state='queued'")
+        assert not api("fleet?active=true", team)["sessions"]
+        late = dict(id=priority, output="stale", success=True)
+        api("poll",runner,dict(poll,report=late))
+        last = api(history,team)["messages"][0]
+        assert last["state"]=="interrupted" and last["output"]!="stale"
+        assert api("poll",runner,poll) is None
+        after = dict(second,id=str(uuid.uuid4()),prompt="after offline")
+        api("sessions",team,after)
+        claimed = api("poll",runner,poll)
+        assert claimed["id"] == after["id"] and claimed["resume"] == first_report["resume"]
+        assert api("poll",runner,poll) is None
     finally:
         for process in reversed(processes):
             process.terminate()

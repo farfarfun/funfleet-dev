@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
           persist-credentials: false
@@ -26,7 +26,7 @@ jobs:
           python-version: '3.13'
       - run: python3 -m pip install -q kimi-cli==1.51.0
       - run: PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/native.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: funfleet-linux-x64
           path: target/debug/funfleet
@@ -37,7 +37,7 @@ jobs:
       run:
         working-directory: apps/funfleet-client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
           persist-credentials: false
@@ -49,7 +49,7 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --no-web-resources-cdn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: funfleet-web
           path: apps/funfleet-client/build/web
