@@ -627,6 +627,18 @@ else:
         assert len(api(history)["messages"])==2
         api(path, admin, dict(title="Rename", pinned=True))
         assert api("fleet?q=rename")["sessions"][0]["pinned"] == 1
+        pin=f"/api/sessions/{root}/pin"
+        for mode in ("global","project","none","global"):
+            assert api(pin,admin,dict(mode=mode),method="PUT")==dict(ok=True)
+            entry=api(detail_url)["session"]
+            assert entry["globalPinned"]==(mode=="global") and entry["pinned"]==(mode=="project")
+            assert not api(detail_url,team)["session"]["globalPinned"]
+        assert api("fleet")["sessions"][0]["globalPinned"]==1
+        try:
+            api(pin,admin,dict(mode="all"),method="PUT")
+            raise AssertionError("unknown pin mode")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==400
         api(path, admin, dict(archived=True))
         assert api("fleet?archived=true")["sessions"][0]["thread"] == root
         api(path, admin, dict(archived=False, pinned=False))
