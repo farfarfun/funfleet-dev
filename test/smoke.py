@@ -391,9 +391,45 @@ else:
                 raise AssertionError("invalid upload accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
-        for _ in range(2):
-            assert api("sessions", admin, task)["id"] == task["id"]
-        assert api("poll", other, poll) is None
+        def subscribe(query,who=owner_jwt,cursor=None):
+            headers={"Authorization":"Bearer "+who}
+            if cursor:
+                headers["Last-Event-ID"]=cursor
+            return urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:7310/api/events?"+query,headers=headers),timeout=5)
+        def read_sync(stream):
+            fields={}
+            while line:=stream.readline().strip():
+                key,value=line.decode().split(": ",1)
+                fields[key]=value
+            return fields.get("id"),json.loads(fields["data"])
+        with subscribe("all=true") as stream:
+            event_id,hello=read_sync(stream)
+            assert event_id is None and hello["type"]=="connection-changed" and hello["data"]["resume"]=="gap"
+            visibility=dict(subscriptionId=hello["data"]["subscriptionId"],visibility="visible")
+            assert api("/api/visibility",owner_jwt,visibility)["ok"]
+            for _ in range(2):
+                assert api("sessions", admin, task)["id"] == task["id"]
+            checkpoint,created=read_sync(stream)
+            assert created==dict(type="session-added",sessionId=task["id"])
+            assert api("poll", other, poll) is None
+            next_cursor,changed=read_sync(stream)
+            assert changed==dict(type="machine-updated",machineId="beta")
+        with subscribe("all=1&lastEventId=invalid",cursor=checkpoint) as stream:
+            assert read_sync(stream)[1]["data"]["resume"]=="ok"
+            assert read_sync(stream)==(next_cursor,changed)
+        with subscribe("all=true",team_jwt,checkpoint) as stream:
+            assert read_sync(stream)[1]["data"]["resume"]=="gap"
+        for who in (team_jwt,owner_jwt):
+            try:
+                api("/api/visibility",who,visibility)
+                raise AssertionError("stale or foreign subscription")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==404
+        try:
+            subscribe("sessionId="+task["id"],team_jwt)
+            raise AssertionError("foreign session stream")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
         with urllib.request.urlopen(events,timeout=5) as stream:
             assert read_event(stream) == second_event
             assert read_event(stream) != second_event
