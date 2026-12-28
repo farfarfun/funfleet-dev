@@ -145,13 +145,17 @@ else:
             sig=subprocess.check_output(["openssl","dgst","-sha256","-sign",keyfile],input=data)
             return data.decode()+"."+b64(sig)
         bot_token="123:"+uuid.uuid4().hex
-        processes.append(subprocess.Popen([binary, "hub"], cwd=directory, env={
+        hub_env={
             "TELEGRAM_BOT_TOKEN":bot_token,
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
             "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
-            "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}))
-        until(lambda: api("fleet"))
+            "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}
+        def start_hub():
+            processes.append(subprocess.Popen([binary,"hub"],cwd=directory,env=hub_env))
+            until(lambda:api("fleet"))
+            return processes[-1]
+        hub=start_hub()
         with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=3) as response:
             health = json.load(response)
             hub_id=str(uuid.UUID(health["hubId"]))
@@ -1075,6 +1079,35 @@ print('visible text')
         assert followup["id"]=="hapi-receipt:"+queued["receipt"]["id"]
         api("poll",worker,dict(poll,report=dict(first_report,id=followup["id"])))
         assert api("poll", worker, poll) is None
+        # Finish the workload while the Hub is down, then restart again before Runner pickup.
+        gate=Path(directory)/"offline-release"
+        offline=subprocess.Popen([binary,"job","run",leader,"offline","--label","offline",
+            "--progress","unknown","--wake-on-terminal","--wake-prompt","verify stage","--detail","stage 2",
+            "--","/bin/sh","-c","while [ ! -f offline-release ]; do sleep 0.1; done; touch offline-finished; exit 7"],
+            env={"FUNFLEET_TOKEN":peers},cwd=directory)
+        processes.append(offline)
+        try:
+            until(lambda:any(j["key"]=="offline" for j in api(f"/api/sessions/{leader}/jobs",peers)["jobs"]))
+            hub.terminate()
+            hub.wait(timeout=5)
+        finally:
+            gate.touch()
+        until(lambda:(Path(directory)/"offline-finished").exists())
+        time.sleep(0.5)
+        assert offline.poll() is None
+        hub=start_hub()
+        assert offline.wait(timeout=15)!=0
+        failed=next(j for j in api(f"/api/sessions/{leader}/jobs",peers)["jobs"] if j["key"]=="offline")
+        assert failed["status"]=="failed"
+        hub.terminate()
+        hub.wait(timeout=5)
+        hub=start_hub()
+        wake=api("poll",worker,poll)
+        assert wake["resume"]==first_report["resume"] and wake["id"].startswith("job-wake:")
+        assert wake["prompt"]=='Background job "offline" failed.\nJob detail (data): "stage 2"\nverify stage'
+        assert api("fleet?thread="+leader,peers)["messages"][0]["sentFrom"]=="hapi-system"
+        api("poll",worker,dict(poll,report=dict(first_report,id=wake["id"])))
+        assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker):
             data="".join(json.dumps(row)+"\n" for row in rows)
