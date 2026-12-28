@@ -387,6 +387,18 @@ def verify_opencode(tmp, env):
     page = "fleet?thread="+root
     assert api(page)["messages"][0]["output"].strip() == "ack-turn-one"
     api("sessions/"+root,dict(archived=False))
+    models="/api/machines/test/opencode-models"
+    for suffix in ("","?cwd=../private"):
+        try:
+            api(models+suffix)
+            raise AssertionError("missing or unknown workspace accepted")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==400
+    catalog=api(models+"?cwd=default")
+    assert catalog["success"] and {"modelId":"anthropic/claude-sonnet-4-6"} in catalog["availableModels"]
+    assert all(set(m)=={"modelId"} for m in catalog["availableModels"])
+    assert api(f"/api/sessions/{root}/opencode-models")==catalog
+    print("OpenCode model count",len(catalog["availableModels"]),flush=True)
     assert api(f"/api/sessions/{root}/permission-mode",dict(mode="plan"))["ok"]
     api("sessions",dict(id=str(uuid.uuid4()),thread=root,machine="test",agent="opencode",prompt="prompt-turn-two"))
     result = wait_for(lambda: next((m for m in api(page)["messages"] if m["id"] != root and m["state"] in ("done","failed")),None))
@@ -465,7 +477,7 @@ max_context_size = 200000
 ''')
     config = dict(snapshot=False,lsp=False,permission=dict(read={"*":"allow","*example.txt":"ask"}),model="anthropic/claude-sonnet-4-6", small_model="anthropic/claude-sonnet-4-6",
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
-    env = dict(HOME=tmp,FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
+    env = dict(HOME=tmp,FUNFLEET_OPENCODE_MODELS="1",FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
                 FUNFLEET_PROJECT_FILES="1", FUNFLEET_CLAUDE_COMMANDS="1", FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_SUGGESTION_DESCRIPTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
