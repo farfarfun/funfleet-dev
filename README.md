@@ -29,6 +29,8 @@ Codex 使用只读沙箱，Claude Code 默认不启用内置工具，Pi 禁用�
 
 旧版 Python Kimi ACP 需要真实账号登录，已停用的 kimi-cli 1.52.0 不可用。允许的名称为 cursor、grok、copilot、kimi、opencode、dsh、antigravity。请先在可信机器上安装、登录并核对各自的权限配置。ACP Agent 自行决定哪些工具需要审批，可能自行执行其他操作。只有发出单次授权请求的工具才会在 Web 显示审批，拒绝或超时不会批准该请求。真实厂商适配状态见验收表。
 
+Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 1.0.116 使用 `~/.grok/config.toml`。Copilot 1.0.129 可在 `~/.copilot/providers.json` 配置自定义模型，再在客户端填写 `供应商/模型`。这三个版本均已使用回环模型验证续聊。
+
 DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLEET_ACP='["dsh"]'`，按官方说明配置模型，建议先设置 `DSH_PERMISSION_MODE=read-only`。Runner 根据 Agent 声明选择加载或恢复会话，并在支持时显式关闭以保存历史。
 
 ## 仓库

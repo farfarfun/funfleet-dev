@@ -20,6 +20,14 @@ jobs:
       - run: python3 test/relay.py
       - name: Ensure tmux is available for isolated terminal tests
         run: command -v tmux || (sudo apt-get update && sudo apt-get install -y tmux)
+      - name: Verify Cursor ACP requires an authenticated session
+        run: |
+          curl -fsSL --retry 3 https://downloads.cursor.com/lab/2026.12.23-045d656/linux/x64/agent-cli-package.tar.gz -o "$RUNNER_TEMP/cursor.tar.gz"
+          echo "a3e30342107d18925ec8f0caaddfdaea187ea05b7d8498259c34e3bbb5635094  $RUNNER_TEMP/cursor.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/cursor"
+          tar --strip-components=1 -xzf "$RUNNER_TEMP/cursor.tar.gz" -C "$RUNNER_TEMP/cursor"
+          ln -s cursor-agent "$RUNNER_TEMP/cursor/agent"
+          FUNFLEET_TEST_ACP=cursor PATH="$RUNNER_TEMP/cursor:$PATH" python3 test/native.py
       - name: Verify Antigravity ACP with a local Gemini provider
         run: |
           curl -fsSL --retry 3 https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz -o "$RUNNER_TEMP/agy.tar.gz"

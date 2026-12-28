@@ -342,6 +342,8 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+    if acp_agent=="cursor":
+        env.update(FUNFLEET_ACP='["cursor"]')
     if acp_agent=="antigravity":
         env.update(FUNFLEET_ACP='["antigravity"]',GEMINI_API_KEY="fixture",GOOGLE_GEMINI_BASE_URL=url)
         settings=Path(tmp)/".gemini/antigravity-cli"
@@ -387,6 +389,8 @@ context_window = 200000
             root=str(uuid.uuid4())
             for prompt,expected in [("prompt-turn-one","ack-turn-one"),("prompt-turn-two","history-ok")]:
                 task=dict(id=root,machine="test",agent=acp_agent,prompt=prompt)
+                if acp_agent=="cursor":
+                    task["model"]="auto"
                 if acp_agent=="copilot":
                     task["model"]="loopback/claude-sonnet-4-6"
                 if prompt=="prompt-turn-two":
@@ -394,6 +398,11 @@ context_window = 200000
                 api("sessions",task)
                 result=wait_for(lambda:next((s for s in api("fleet")["sessions"]
                     if s["id"]==task["id"] and s["state"] not in ("queued","running")),None))
+                if acp_agent=="cursor":
+                    assert result["state"]=="failed" and not result["resumable"],result
+                    assert any(word in result["output"].lower() for word in ("auth","log in","login","sign in","api key")),result
+                    print("Cursor refused unauthenticated session",flush=True)
+                    break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
             raise SystemExit(0)
