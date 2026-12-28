@@ -1203,9 +1203,14 @@ context_window = 200000
             target_home=Path(target)/".codex"
             target_home.mkdir()
             (target_home/"config.toml").write_bytes((home/"config.toml").read_bytes())
+            target_pi=Path(target)/".pi"/"agent"
+            target_pi.mkdir(parents=True)
+            for config_name in ("models.json","settings.json"):
+                (target_pi/config_name).write_bytes((pi/config_name).read_bytes())
             subprocess.run(["git","init","-q",target],check=True)
             runner=subprocess.Popen([binary,"runner","start-sync",target],cwd=target,
                 env=dict(PATH=os.environ["PATH"],HOME=target,CODEX_HOME=str(target_home),
+                         ANTHROPIC_API_KEY="fixture",ANTHROPIC_BASE_URL=url,
                          FUNFLEET_RUNNER_TOKEN=target_node,FUNFLEET_CODEX_APP_SERVER="1"))
             try:
                 wait_for(lambda: {m["name"] for m in api("fleet")["machines"] if m["online"]}=={"transfer"})
@@ -1230,7 +1235,14 @@ context_window = 200000
                 attached=wait_for(moved_reply)
                 assert attached["files"]==["note.txt","dot.png"] and "prompt-turn-two" not in attached["prompt"],attached
                 assert attached["output"]=="ack-turn-one",attached
-                print("Disconnected source handed off text, image and note to isolated Codex runner",flush=True)
+                moved=api(files_route,dict(pinned,agent="pi",requestId=str(uuid.uuid4())))["sessionId"]
+                first=wait_for(moved_reply)
+                assert first["files"]==["note.txt","dot.png"] and first["output"]=="ack-turn-one",first
+                api("sessions",dict(id=str(uuid.uuid4()),thread=moved,machine="transfer",agent="pi",prompt="prompt-turn-two"))
+                second=wait_for(moved_reply)
+                assert second["id"]!=first["id"] and second["output"]=="history-ok",second
+                assert not (Path(target)/"example.txt").exists()
+                print("Disconnected source handed off text, image and note to isolated Codex and Pi",flush=True)
             finally:
                 runner.terminate()
                 runner.wait(timeout=10)
