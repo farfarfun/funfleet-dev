@@ -899,36 +899,38 @@ else:
                 assert exc.code==code
         capable=dict(poll,codex_models=["gpt-5.4"],codex_plan=True,codex_tiers=True)
         api("poll",other,capable)
-        spawn="/api/machines/beta/spawn"
-        options=dict(directory="default",agent="codex",model="gpt-5.4",modelReasoningEffort="high",
-                     serviceTier="standard",collaborationMode="plan",startingMode="remote")
-        for who,patch,code in [(node,{},401),(admin,dict(directory="/tmp"),409),
-                (admin,dict(yolo=True),400),(admin,dict(startingMode="pty"),400)]:
-            try:
-                api(spawn,who,dict(options,**patch))
-                raise AssertionError("unsafe spawn")
-            except urllib.error.HTTPError as exc:
-                assert exc.code==code,exc
-        created=api(spawn,admin,options)
-        assert created["type"]=="success"
-        blank=created["sessionId"]
-        messages=f"/api/sessions/{blank}/messages"
-        assert not api(messages)["messages"] and not api("fleet?thread="+blank)["messages"]
-        assert api("poll",other,capable) is None
-        for local in ("first","first","second"):
-            api(messages,admin,dict(localId=local,text=local))
-        first=api("poll",other,capable)
-        assert first["prompt"]=="first" and first["resume"] is None and first["plan"]
-        assert first["model"]=="gpt-5.4" and first["effort"]=="high" and first["standard_tier"]
-        assert api("poll",other,dict(capable,parallel=2)) is None
-        resume=str(uuid.uuid4())
-        api("poll",other,dict(capable,report=dict(id=first["id"],success=True,output="one",resume=resume)))
-        second=api("poll",other,capable)
-        assert second["prompt"]=="second" and second["resume"]==resume
-        api("poll",other,dict(capable,report=dict(id=second["id"],success=True,output="two",resume=resume)))
-        assert len(api(messages)["messages"])==4 and len(api("fleet?thread="+blank)["messages"])==2
-        api("sessions/"+blank,admin,dict(archived=True))
-        api("sessions/"+blank,method="DELETE")
+        def verify_empty_spawn():
+            spawn="/api/machines/beta/spawn"
+            options=dict(directory="default",agent="codex",model="gpt-5.4",modelReasoningEffort="high",
+                         serviceTier="standard",collaborationMode="plan",startingMode="remote")
+            for who,patch,code in [(node,{},401),(admin,dict(directory="/tmp"),409),
+                    (admin,dict(yolo=True),400),(admin,dict(startingMode="pty"),400)]:
+                try:
+                    api(spawn,who,dict(options,**patch))
+                    raise AssertionError("unsafe spawn")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==code,exc
+            created=api(spawn,admin,options)
+            assert created["type"]=="success"
+            blank=created["sessionId"]
+            messages=f"/api/sessions/{blank}/messages"
+            assert not api(messages)["messages"] and not api("fleet?thread="+blank)["messages"]
+            assert api("poll",other,capable) is None
+            for local in ("first","first","second"):
+                api(messages,admin,dict(localId=local,text=local))
+            first=api("poll",other,capable)
+            assert first["prompt"]=="first" and first["resume"] is None and first["plan"]
+            assert first["model"]=="gpt-5.4" and first["effort"]=="high" and first["standard_tier"]
+            assert api("poll",other,dict(capable,parallel=2)) is None
+            resume=str(uuid.uuid4())
+            api("poll",other,dict(capable,report=dict(id=first["id"],success=True,output="one",resume=resume)))
+            second=api("poll",other,capable)
+            assert second["prompt"]=="second" and second["resume"]==resume
+            api("poll",other,dict(capable,report=dict(id=second["id"],success=True,output="two",resume=resume)))
+            assert len(api(messages)["messages"])==4 and len(api("fleet?thread="+blank)["messages"])==2
+            api("sessions/"+blank,admin,dict(archived=True))
+            api("sessions/"+blank,method="DELETE")
+        verify_empty_spawn()
         assert api(collab,admin,dict(mode="plan"))==dict(ok=True)
         assert api(base)["session"]["collaborationMode"]=="plan"
         try:
@@ -1183,7 +1185,29 @@ else:
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN": admin}, input=text, text=True, timeout=10))
 
-        peer = cli("spawn-peer", "--name=peer-fixture", "--agent=codex", "--machine=alpha",
+        class EmptyPeer(BaseHTTPRequestHandler):
+            created=[]
+            def reply(self,body):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+            def do_POST(self):
+                task=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                self.created.append(task["id"])
+                self.reply(dict(thread=task["id"]))
+            def do_GET(self):
+                if self.path=="/api/hub-settings":
+                    self.reply(dict(peerSpawnDefaults=dict(agent="codex")))
+                else:
+                    self.reply(dict(sessions=[dict(thread=self.created[0])],messages=[]))
+        with ThreadingHTTPServer(("127.0.0.1",0),EmptyPeer) as fake:
+            threading.Thread(target=fake.serve_forever,daemon=True).start()
+            timeout=subprocess.run([binary,"spawn-peer","--machine","alpha","--name","missing","message"],
+                env={"FUNFLEET_TOKEN":admin,"FUNFLEET_URL":f"http://127.0.0.1:{fake.server_port}",
+                     "HAPI_WAIT_ACTIVE_SECS":"0.4"},capture_output=True,text=True,timeout=5)
+            fake.shutdown()
+            assert timeout.returncode==4 and len(EmptyPeer.created)==1 and EmptyPeer.created[0] in timeout.stderr
+        peer = cli("spawn-peer", "--name=peer-fixture", "--agent=codex", "--machine=alpha", "--wait=3.5",
                    "--message-file=-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
         for command in ["ping-peer","inspect-peer","search-peers","spawn-peer"]:
@@ -1537,6 +1561,10 @@ print('visible text')
             detail=cli("inspect-peer",spawned["thread"])
             assert detail["session"]["workspace"]==alias and detail["session"]["worktree"] is None
             assert detail["messages"][0]["model"]=="gpt-5.3" and detail["messages"][0]["effort"]=="medium"
+        for invalid in ("0","-1","inf","NaN","bad"):
+            denied=subprocess.run([binary,"spawn-peer","--machine","alpha","--name","blocked","--wait",invalid,"blocked"],
+                                  cwd=directory,env={"FUNFLEET_TOKEN":admin},capture_output=True,timeout=5)
+            assert denied.returncode==2 and not denied.stdout
         for flag,value in [("--dir","/tmp"),("--session-type","worktree"),("--permission-mode","yolo")]:
             denied=subprocess.run([binary,"spawn-peer","--machine","alpha","--name","blocked",flag,value,"blocked"],
                                   cwd=directory,env={"FUNFLEET_TOKEN":admin},capture_output=True,timeout=10)
