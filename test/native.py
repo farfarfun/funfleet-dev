@@ -1,5 +1,6 @@
 """Exercise installed CLIs against loopback model APIs on GitHub Actions."""
 import base64
+import shutil
 import struct
 import zlib
 import json
@@ -297,6 +298,16 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+    trace = Path(pool)/"trace"
+    trace.mkdir()
+    cli = trace/"opencode"
+    cli.write_text("""#!/bin/bash
+set -o pipefail
+if [[ $1 != acp ]]; then exec "$REAL_OPENCODE" "$@"; fi
+tee "$HOME/acp-in" | "$REAL_OPENCODE" "$@" --print-logs --log-level DEBUG 2>"$HOME/acp-log" | tee "$HOME/acp-out"
+""")
+    cli.chmod(0o700)
+    env.update(PATH=str(trace)+os.pathsep+env["PATH"], REAL_OPENCODE=shutil.which("opencode"))
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
         FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node})))
     runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
@@ -385,7 +396,17 @@ max_context_size = 200000
                 assert approval["task"]==task_id and not approval["question"] and details["kind"]=="read",approval
                 assert details["toolCallId"]=="toolu_read" and ("example.txt" in approval["details"] or details["targetUnspecified"]),details
                 api("sessions/"+task_id+"/decision",dict(key=approval["key"],allow=allow))
-                page=wait_for(observe_read)
+                try:
+                    page=wait_for(observe_read)
+                except AssertionError:
+                    for name in ("acp-in","acp-out"):
+                        for line in (Path(tmp)/name).read_text().splitlines()[-18:]:
+                            row=json.loads(line)
+                            update=row.get("params",{}).get("update",{})
+                            print(name,row.get("id"),row.get("method"),row.get("result",{}).get("outcome"),update.get("sessionUpdate"),update.get("status"),flush=True)
+                    for line in (Path(tmp)/"acp-log").read_text().splitlines()[-16:]:
+                        print(line[:150],flush=True)
+                    raise
             assert not page["approvals"]
             message=page["messages"][0]
             assert message["state"]=="done" and message["output"]==("file observed" if allow else "read blocked"),message
