@@ -243,6 +243,8 @@ else:
         assert legacy["messages"][0]["prompt"]=="old"
         assert legacy["sessions"][0]["title"]=="old" and legacy["sessions"][0]["metadata"]["summary"] is None
         assert api("/api/sessions/legacy/summary",admin,dict(text="Legacy note",titleLocked=True),method="PATCH")["ok"]
+        legacy_summary=api("/api/sessions/legacy")["session"]["metadata"]["summary"]
+        assert legacy_summary["text"]=="Legacy note" and legacy_summary["updatedAt"]>0
         legacy=api("fleet?thread=legacy")
         assert legacy["sessions"][0]["title"]=="Legacy note" and legacy["sessions"][0]["metadata"]["titleLocked"]
         assert legacy["messages"][0]["prompt"]=="old"
@@ -572,6 +574,8 @@ else:
         assert not api("/api/sessions/scratchlist-status",team)["sessionIds"]
         detail_url=f"/api/sessions/{root}"
         session=api(detail_url)["session"]
+        for row in (session,next(s for s in api("/api/sessions")["sessions"] if s["id"]==root)):
+            assert "permissionMode" not in row and "summary" not in row["metadata"]
         assert session["id"]==root and session["metadata"]["machineId"]=="alpha" and not session["thinking"]
         for suffix in ("","?force=true"):
             archive=api(detail_url+"/export"+suffix)
@@ -1543,7 +1547,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
         assert api(summary_route,peers,dict(text="  Summary-marker  "),method="PATCH")==dict(ok=True)
-        assert api(rename,peers)["session"]["metadata"]["summary"]==dict(text="Summary-marker")
+        saved_summary=api(rename,peers)["session"]["metadata"]["summary"]
+        assert saved_summary["text"]=="Summary-marker" and saved_summary["updatedAt"]>0
         assert api("fleet?q=summary-marker",peers)["sessions"][0]["title"]=="Child"
         assert api("/api/sessions/search",peers,dict(q="summary-marker"))["sessions"][0]["id"]==sibling
         assert not api("/api/sessions/search",team,dict(q="summary-marker"))["sessions"]
@@ -1945,8 +1950,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
-        assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==dict(text="Legacy note")
-        assert api(rename,peers)["session"]["metadata"]["summary"]==dict(text="Summary-marker")
+        assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==legacy_summary
+        assert api(rename,peers)["session"]["metadata"]["summary"]==saved_summary
         assert [register_reply(local) for local in receipt_keys]==answered
         merged=api("poll",worker,poll)
         assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
