@@ -795,6 +795,7 @@ context_window = 200000
                     xhigh_observed.clear()
                 if mode=="app-server" and expected=="history-ok":
                     plan_observed.clear()
+                    attachment_source=root
                     config_route=f"/api/sessions/{root}/collaboration-mode"
                     assert api(config_route,dict(mode="plan"))["ok"]
                     assert api("/api/sessions/"+root)["session"]["collaborationMode"]=="plan"
@@ -1179,7 +1180,14 @@ context_window = 200000
                 second=wait_for(moved_reply)
                 assert second["output"]=="history-ok" and second["id"]!=first["id"],second
                 assert not (Path(target)/"example.txt").exists()
-                print("Disconnected source handed off to isolated Codex runner",flush=True)
+                files_route=f"/api/sessions/{attachment_source}/branch"
+                pinned=dict(handoff,requestId=str(uuid.uuid4()),messageId=attachment_source,
+                            boundary="after",instruction="native-image-required",sendAttachments=True)
+                moved=api(files_route,pinned)["sessionId"]
+                attached=wait_for(moved_reply)
+                assert attached["files"]==["note.txt","dot.png"] and "prompt-turn-two" not in attached["prompt"],attached
+                assert attached["output"]=="ack-turn-one",attached
+                print("Disconnected source handed off text, image and note to isolated Codex runner",flush=True)
             finally:
                 runner.terminate()
                 runner.wait(timeout=10)
