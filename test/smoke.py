@@ -289,6 +289,21 @@ else:
         api("sessions/"+child,admin,dict(archived=True))
         api("sessions/"+child,method="DELETE")
         assert len(api(history)["messages"])==2
+        assert api("poll",other,poll) is None
+        move=dict(branch,requestId=str(uuid.uuid4()),targetMachine="beta",targetWorkspace="default",agent="codex")
+        for wrong,status in [(dict(move,targetWorkspace="missing"),409),(dict(move,targetWorkspace=None),400)]:
+            try:
+                api(branch_url,admin,wrong)
+                raise AssertionError("invalid migration destination")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        copy=api(branch_url,admin,move)["sessionId"]
+        remote=api("poll",other,poll)
+        assert remote["id"]==copy and remote["resume"] is None and task["prompt"] in remote["prompt"]
+        api("poll",other,dict(poll,report=dict(id=copy,success=True,output="remote",resume=str(uuid.uuid4()))))
+        api("sessions/"+copy,admin,dict(archived=True))
+        api("sessions/"+copy,method="DELETE")
+        assert len(api(history)["messages"])==2
         api(path, admin, dict(title="Rename", pinned=True))
         assert api("fleet?q=rename")["sessions"][0]["pinned"] == 1
         api(path, admin, dict(archived=True))
