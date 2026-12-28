@@ -577,6 +577,16 @@ else:
         api(path, method="DELETE")
         assert not api(history)["messages"]
         assert not api(notes)["entries"]
+        def terminal_decide(thread,runner,request,action):
+            key=request["key"]
+            outcome=subprocess.run([binary,"resume",thread],
+                input=f"/allow wrong-key\n{action.format(key=key)}\n/exit\n",
+                env={"FUNFLEET_TOKEN":admin,"FUNFLEET_RUNNER_TOKEN":runner},
+                capture_output=True,text=True,timeout=12)
+            assert outcome.returncode==0 and "does not match" in outcome.stderr and "Decision rejected" not in outcome.stderr,outcome
+            pending=[json.loads(line)["approval"] for line in outcome.stdout.splitlines() if '"approval"' in line]
+            assert pending and pending[0]["key"]==key
+            assert not api("fleet?thread="+thread)["terminalControlled"]
         acp_root = str(uuid.uuid4())
         for allow in [True, False]:
             msg = dict(task,id=acp_root,agent="opencode",model="test-v2",effort="medium")
@@ -595,17 +605,7 @@ else:
                     raise AssertionError("accepted unauthorized or stale approval")
                 except urllib.error.HTTPError as exc:
                     assert exc.code == status
-            if allow:
-                api(route,admin,decision)
-            else:
-                command=[binary,"resume",acp_root]
-                env={"FUNFLEET_TOKEN":admin,"FUNFLEET_RUNNER_TOKEN":node}
-                outcome=subprocess.run(command,input="/allow wrong-key\n/deny "+request["key"]+"\n/exit\n",
-                                       env=env,capture_output=True,text=True,timeout=12)
-                assert outcome.returncode==0 and "does not match" in outcome.stderr,outcome
-                pending=[json.loads(line)["approval"] for line in outcome.stdout.splitlines() if '"approval"' in line]
-                assert len(pending)==1 and pending[0]["key"]==request["key"]
-                assert not api("fleet?thread="+acp_root)["terminalControlled"]
+            terminal_decide(acp_root,node,request,"/allow {key}" if allow else "/deny {key}")
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="completed" if allow else "failed")]
@@ -993,7 +993,7 @@ print('visible text')
             raise AssertionError("tool grant accepted as an answer")
         except urllib.error.HTTPError as exc:
             assert exc.code==409
-        api(route,admin,dict(key=q["key"],allow=True,answer="Blue"))
+        terminal_decide(question_id,other,q,"/answer {key} Blue")
         def optional_question(title):
             return next((item for item in api("fleet")["approvals"] if title in item["details"]),None)
         until(lambda:optional_question("Material?") and api("fleet?thread="+question_id)["messages"][0]["output"]=="partial still running")
