@@ -23,6 +23,7 @@ for line in sys.stdin:
     req = json.loads(line)
     method, params = req["method"], req["params"]
     if method == "initialize":
+        assert params["clientCapabilities"]["session"]["tokenUsage"] == {}
         result = dict(protocolVersion=1, agentCapabilities=dict(loadSession=True))
     elif method == "session/new":
         result = dict(sessionId=session,configOptions=[model])
@@ -62,6 +63,11 @@ for line in sys.stdin:
              update=dict(sessionUpdate="agent_message_chunk", content=dict(type="text", text=choice["outcome"]))))
         send(method="session/update",params=dict(sessionId=session,update=dict(
             sessionUpdate="tool_call_update",toolCallId="7",status="failed" if resumed else "completed")))
+        for cached in (1,2):
+            send(method="session/update",params=dict(sessionId=session,update=dict(sessionUpdate="token_usage",
+                 usage=dict(inputTokens=5,outputTokens=1,totalTokens=6,cachedReadTokens=cached))))
+        send(method="session/update",params=dict(sessionId=session,update=dict(
+            sessionUpdate="usage_update",used=800,size=1000,cumulativeUsage=dict(totalTokens=9999))))
         result = dict(stopReason="end_turn")
     else:
         raise AssertionError(method)

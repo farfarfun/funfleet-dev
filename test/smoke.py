@@ -498,6 +498,10 @@ else:
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="completed" if allow else "failed")]
+            usage=api("fleet?thread="+acp_root)["messages"][0]["usage"]
+            assert usage["turns"]==2 and usage["generationMs"] is not None
+            assert (usage["inputTokens"],usage["outputTokens"],usage["cacheReadTokens"])==(10,2,3)
+            assert (usage["contextUsed"],usage["contextWindow"])==(800,1000)
         rejected=str(uuid.uuid4())
         api("sessions",admin,dict(task,id=rejected,agent="opencode",model="test-v2",effort="high"))
         until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")
@@ -572,7 +576,7 @@ else:
             assert totals["uncachedTokens"] == totals["requests"]*9
             for group in ("byModel","byAgent","daily"):
                 assert sum(row["totalTokens"] for row in summary[group]) == totals["totalTokens"]
-            assert {row["key"] for row in summary["byAgent"]} == {"codex","claude"}
+            assert {row["key"] for row in summary["byAgent"]} == {"codex","claude","opencode"}
         for url, who, expected in [("usage/summary",team,403),("usage/summary?range=2d",admin,400),
                                     ("usage/summary?timeZone=bad",admin,400),("storage/sqlite", team, 403),("activity?since=1",admin,400)]:
             try:
