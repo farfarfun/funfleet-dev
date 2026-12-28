@@ -181,6 +181,7 @@ else:
             return data.decode()+"."+b64(sig)
         bot_token="123:"+uuid.uuid4().hex
         hub_env={
+            "FUNFLEET_MAX_UPLOAD_BYTES":"5242880",
             "FUNFLEET_TOOL_DETAILS":"1",
             "TELEGRAM_BOT_TOKEN":bot_token,
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
@@ -1519,12 +1520,12 @@ print('visible text')
                 headers={"Authorization":"Bearer "+peers,"Content-Type":"application/octet-stream"})
             with urllib.request.urlopen(req, timeout=3) as response:
                 return json.load(response)
-        upload_error("upload_too_large",413,api,chunks,peers,dict(start,size=1048577))
+        upload_error("upload_too_large",413,api,chunks,peers,dict(start,size=5242881))
         started=api(chunks,peers,start)
-        assert started["maxUploadBytes"]==1048576 and started["chunkSize"]==262144
+        assert started["maxUploadBytes"]==5242880 and started["chunkSize"]==4194304
         stream_url=chunks+"/"+started["uploadId"]
         upload_error("upload_invalid_chunk",400,chunk,stream_url,1,b"x")
-        upload_error("upload_chunk_too_large",413,chunk,stream_url,0,b"x"*262145)
+        upload_error("upload_chunk_too_large",413,chunk,stream_url,0,b"x"*8388609)
         upload_error("upload_not_found",404,chunk,stream_url.replace(leader,sibling),0,b"x")
         assert chunk(stream_url,0,b"he")["receivedBytes"]==2
         upload_error("upload_invalid_chunk",400,chunk,stream_url,0,b"he")
@@ -1575,6 +1576,16 @@ print('visible text')
             dict(name="chunk.txt",mime="text/plain",data=payload["content"])]
         api("poll",worker,dict(poll,report=dict(first_report,id=with_file["id"])))
         assert api("poll",worker,poll) is None
+        large=dict(start,size=5242880)
+        handle=chunks+"/"+api(chunks,peers,large)["uploadId"]
+        parts=[b"a"*4194304,b"b"*1048576]
+        assert chunk(handle,0,parts[0])["receivedBytes"]==4194304
+        assert chunk(handle,1,parts[1])["receivedBytes"]==large["size"]
+        uploaded_large=api(handle+"/finalize",peers,{})["path"]
+        assert api(messages_url,peers,dict(localId="large",attachments=[dict(large,id="large",path=uploaded_large)]))["ok"]
+        job=api("poll",worker,poll)
+        assert base64.b64decode(job["files"][0]["data"])==b"".join(parts)
+        api("poll",worker,dict(poll,report=dict(first_report,id=job["id"])))
         scheduled_ms=int(time.time()*1000)+60000
         queued_body=dict(localId="pending",text="later",scheduledAt=scheduled_ms,deliveryMode="default")
         for _ in range(2):
