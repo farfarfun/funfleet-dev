@@ -67,6 +67,9 @@ class Model(BaseHTTPRequestHandler):
             answer="steer observed"
         elif "native-steer-start" in text:
             answer="first segment"
+        if "native-opencode-permission" in text and json.loads(text).get("tools"):
+            # Separate tool events from the preceding session and permission updates.
+            time.sleep(0.75)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
