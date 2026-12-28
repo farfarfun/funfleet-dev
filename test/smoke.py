@@ -829,6 +829,11 @@ else:
                 for role,text in [("user","Q"),("assistant","A")]]
         imported=import_history(claude,"claude")["sessionId"]
         assert api("fleet?exact="+imported,peers)["sessions"][0]["archived"]==1
+        pi_rows=[dict(type="session",id=str(uuid.uuid4()),cwd=directory),
+                 dict(type="message",id="a",parentId=None,message=dict(role="user",content="Q")),
+                 dict(type="message",id="b",parentId="a",message=dict(role="assistant",content="A"))]
+        assert import_history(pi_rows,"pi")["status"]=="created"
+        import_history(pi_rows+[dict(pi_rows[-1],id="c")],"pi",ok=False)
         state=Path(directory)/"service-state"
         def service(*args):
             return subprocess.check_output([binary,"runner",*args],cwd=directory,text=True,timeout=25,

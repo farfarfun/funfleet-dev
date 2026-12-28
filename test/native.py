@@ -341,6 +341,7 @@ max_context_size = 200000
         print("Claude forwarded the operator answer",flush=True)
         for agent,folder,command in [
             ("codex",home/"sessions",["codex","exec","--sandbox","read-only","native-import-marker"]),
+            ("pi",pi/"sessions",["pi","--no-tools","--no-extensions","--no-mcp","-p","native-import-marker"]),
             ("claude",Path(tmp)/".claude"/"projects",["claude","-p","native-import-marker","--tools",""]),
         ]:
             before=set(folder.rglob("*.jsonl"))
@@ -353,7 +354,7 @@ max_context_size = 200000
             assert json.loads(subprocess.check_output(command,env=env,timeout=12))["status"]=="unchanged"
             active=record["sessionId"]
             assert current()["output"].strip()=="ack-turn-one"
-            if agent=="claude":
+            if agent!="codex":
                 api("sessions/"+active,dict(archived=False))
             api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
             wait_for(lambda:current()["state"] in ("done","failed"))
