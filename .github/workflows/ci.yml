@@ -28,6 +28,12 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/kimi" --no-audit --no-fund @moonshot-ai/kimi-code@2.11.1
           FUNFLEET_TEST_ACP=kimi PATH="$RUNNER_TEMP/kimi/node_modules/.bin:$PATH" python3 test/native.py
+      - name: Verify Grok Build ACP with a local Messages provider
+        run: |
+          curl -fsSL --retry 3 https://x.ai/cli/grok-1.0.116-linux-x86_64 -o "$RUNNER_TEMP/grok"
+          echo "96b7d436d7405eb8b4da5ad5fd9f97c900b8d63175682aa41db119a5ec1c29c0  $RUNNER_TEMP/grok" | sha256sum -c -
+          chmod 700 "$RUNNER_TEMP/grok"
+          FUNFLEET_TEST_ACP=grok PATH="$RUNNER_TEMP:$PATH" python3 test/native.py
       - name: Verify Copilot ACP with a local Anthropic provider
         run: |
           npm install --prefix "$RUNNER_TEMP/copilot" --no-audit --no-fund @github/copilot@1.0.129

@@ -313,7 +313,8 @@ stream_max_retries = 0
     pi.mkdir(parents=True)
     (pi / "models.json").write_text(json.dumps({"providers": {"anthropic": {"baseUrl": url}}}))
     (pi / "settings.json").write_text(json.dumps({"defaultProvider": "anthropic", "defaultModel": "claude-sonnet-4-6"}))
-    kimi = Path(tmp) / ".kimi"
+    acp_agent=os.environ.get("FUNFLEET_TEST_ACP")
+    kimi = Path(tmp) / (".kimi-code" if acp_agent=="kimi" else ".kimi")
     kimi.mkdir()
     (kimi / "config.toml").write_text(f'''default_model = "fixture"
 telemetry = false
@@ -333,7 +334,20 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
-    acp_agent=os.environ.get("FUNFLEET_TEST_ACP")
+    if acp_agent=="grok":
+        env.update(FUNFLEET_ACP='["grok"]')
+        grok=Path(tmp)/".grok"
+        grok.mkdir()
+        (grok/"config.toml").write_text(f"""[models]
+default = "fixture"
+[model.fixture]
+model = "claude-sonnet-4-6"
+base_url = "{url}/v1"
+name = "Loopback"
+api_backend = "messages"
+api_key = "fixture"
+context_window = 200000
+""")
     if acp_agent=="kimi":
         env.update(FUNFLEET_ACP='["kimi"]')
     if acp_agent=="copilot":
