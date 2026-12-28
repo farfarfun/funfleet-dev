@@ -350,6 +350,18 @@ else:
         page=api("fleet?thread="+root)["page"]
         rev=page["readThroughRevision"]
         assert rev>=1 and page["version"]==0
+        transcript=f"/api/sessions/{root}/messages"
+        window=api(transcript)
+        assert window["page"]["readThroughRevision"]==rev
+        user,reply=window["messages"]
+        assert user["contentRevision"]==0 and reply["contentRevision"]==rev
+        assert reply["content"]["content"]["data"]["message"]==task["prompt"]
+        start=f'?afterAt={user["invokedAt"]}&afterSeq={user["seq"]}'
+        assert api(transcript+start)["page"]["readThroughRevision"]==rev
+        cap=f'&untilAt={user["invokedAt"]}&untilSeq={user["seq"]}'
+        assert "readThroughRevision" not in api(transcript+start+cap)["page"]
+        assert "readThroughRevision" not in api(transcript+"?afterAt=0&afterSeq=0&limit=1")["page"]
+        assert "readThroughRevision" not in api(transcript+f'?beforeAt={reply["createdAt"]}&beforeSeq={reply["seq"]}')["page"]
         assert api("fleet?thread="+root+"&before=999")["page"] is None
         def mark(body):
             return api(receipt,admin,body,method="PUT")
