@@ -58,7 +58,7 @@ for line in sys.stdin:
                 options=[dict(kind="allow_once",optionId="once"),dict(kind=kind,optionId=key)]))
             assert json.loads(sys.stdin.readline())["result"]["outcome"]==dict(outcome="cancelled")
         send(id=7, method="session/request_permission", params=dict(
-            sessionId=session, toolCall=dict(toolCallId="7", title="read fixture"),
+            sessionId=session, toolCall=dict(toolCallId="7", title="read fixture",kind="read",rawInput=dict(offset=1) if resumed else dict(filePath="file.md")),
             options=[dict(kind="allow_once", optionId="once", name="once")]))
         reply = json.loads(sys.stdin.readline())
         assert reply["id"] == 7

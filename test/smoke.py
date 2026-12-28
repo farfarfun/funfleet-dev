@@ -617,6 +617,7 @@ else:
             request = api("fleet")["approvals"][0]
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="pending")]
             assert request["task"] == msg["id"] and "read fixture" in request["details"]
+            assert json.loads(request["details"]).get("targetUnspecified",False) == (not allow)
             route = "sessions/" + msg["id"] + "/decision"
             decision = dict(key=request["key"], allow=allow)
             for who, body, status in [(node, decision, 401), (admin, dict(decision, key="wrong"), 409)]:
