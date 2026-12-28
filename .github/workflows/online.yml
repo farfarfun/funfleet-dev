@@ -1,0 +1,39 @@
+name: FunFleet online model checks
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Online validation
+        type: choice
+        options: [catalog, codex, claude, pi, all]
+        default: catalog
+permissions:
+  contents: read
+concurrency:
+  group: online-model-check
+  cancel-in-progress: false
+jobs:
+  catalog:
+    if: github.ref == 'refs/heads/master' && inputs.check == 'catalog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check available model families without logging provider responses
+        env:
+          MODEL_URL: ${{ vars.FUNFLEET_MODEL_URL }}
+          MODEL_KEY: ${{ secrets.FUNFLEET_MODEL_KEY }}
+        run: |
+          python3 - <<'PY'
+          import http.client, json, os, re
+          if os.environ['MODEL_URL'] != 'https://ai.farfarfun.com/v1' or not os.environ['MODEL_KEY']:
+              raise SystemExit('Missing credentials or unexpected provider')
+          client=http.client.HTTPSConnection('ai.farfarfun.com', timeout=20)
+          client.request('GET','/v1/models',headers={'Authorization':'Bearer '+os.environ['MODEL_KEY']})
+          response=client.getresponse()
+          if response.status!=200:
+              raise SystemExit(f'Catalog HTTP {response.status}')
+          models={m['id'] for m in json.loads(response.read(1048576))['data']}
+          for family in ['gpt-', 'claude-', 'deepseek-', 'kimi-']:
+              choices=sorted(m for m in models if m.lower().startswith(family) and re.fullmatch('[a-zA-Z0-9._-]{1,64}',m))
+              print(family, ', '.join(choices[:40]) or 'not listed')
+          PY
