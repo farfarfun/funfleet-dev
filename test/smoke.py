@@ -1461,6 +1461,19 @@ print('visible text')
             return job["prompt"]
         check_branch(leader,400,messageLocalId=lost["id"])
         assert "unconfirmed" in check_branch(leader,messageLocalId="lost")
+        def register_reply(local):
+            return api(f"/api/sessions/{leader}/receipts",peers,
+                dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
+        answered=[register_reply(local) for local in (target_id,"lost")]
+        assert answered[1]["taskLocalId"]=="lost" and register_reply("lost")==answered[1]
+        merged=api("poll",worker,poll)
+        assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
+        assert merged["prompt"].count("Peer reply from /sessions/"+leader)==2
+        assert all(register_reply(local)["state"]=="delivered" for local in (target_id,"lost"))
+        entry=next(m for m in api(f"/api/sessions/{sibling}/messages",peers)["messages"] if m["id"]==merged["id"])
+        assert entry["localId"]==merged["id"] and entry["content"]["meta"]["sentFrom"]=="hapi-system"
+        api("poll",worker,dict(poll,report=dict(first_report,id=merged["id"])))
+        assert api("poll",worker,poll) is None
         upload_url=f"/api/sessions/{leader}/upload"
         payload=dict(filename="note.txt",mimeType="text/plain",content=base64.b64encode(b"hello").decode())
         temporary=api(upload_url,peers,payload)
