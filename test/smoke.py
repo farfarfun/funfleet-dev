@@ -2176,7 +2176,15 @@ print('visible text')
                  dict(type="message",id="a",parentId=None,message=dict(role="user",content="Q")),
                  dict(type="message",id="b",parentId="a",message=dict(role="assistant",content="A"))]
         assert import_history(pi_rows,"pi")["status"]=="created"
-        import_history(pi_rows+[dict(pi_rows[-1],id="c")],"pi",ok=False)
+        sibling_reply=dict(pi_rows[-1],id="c",message=dict(role="assistant",content="alternate"))
+        import_history(pi_rows+[sibling_reply],"pi",ok=False)
+        fork=[dict(pi_rows[0],id=str(uuid.uuid4())),*pi_rows[1:],sibling_reply]
+        forked=import_history(fork,"pi")
+        assert import_history(fork,"pi")["status"]=="unchanged"
+        branch_turns=api("fleet?thread="+forked["sessionId"],peers)["messages"]
+        assert [(m["prompt"],m["output"]) for m in branch_turns]==[("Q","alternate")]
+        for invalid in (dict(sibling_reply,parentId="missing"),dict(sibling_reply,id="a"),dict(sibling_reply,parentId="c")):
+            import_history(fork[:-1]+[invalid],"pi",ok=False)
         # Seed a long inactive transcript without executing thousands of CLI turns.
         export_url="/api/sessions/export-0/export"
         with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:

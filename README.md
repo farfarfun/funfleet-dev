@@ -148,7 +148,7 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 
 ### 导入本地历史
 
-关闭仍在写入该会话的 Agent，在对应执行机使用 Runner 环境和令牌执行 `funfleet import codex <默认工作目录> <会话.jsonl>` 或 `funfleet import claude <默认工作目录> <会话.jsonl>`。命令会把所选记录的用户和助手文本上传到 Hub，请先确认内容可共享。源文件不修改。最多 16 MiB 源文件和 500 轮，上传受 Hub 请求体上限约束。同样支持 funfleet import pi 导入无分叉的历史。Claude 和 Pi 默认进入已归档，恢复后可续聊。再次导入只追加已有文本记录完全匹配之后的新轮次，冲突时保留原记录。
+关闭仍在写入该会话的 Agent，在对应执行机使用 Runner 环境和令牌执行 `funfleet import codex <默认工作目录> <会话.jsonl>` 或 `funfleet import claude <默认工作目录> <会话.jsonl>`。命令会把所选记录的用户和助手文本上传到 Hub，请先确认内容可共享。源文件不修改。最多 16 MiB 源文件和 500 轮，上传受 Hub 请求体上限约束。同样支持 funfleet import pi 导入当前分支，按文件最后一条记录回溯父节点，不拼接其他分支。跨文件分叉不支持。Claude 和 Pi 默认进入已归档，恢复后可续聊。再次导入只追加已有文本记录完全匹配之后的新轮次，冲突时保留原记录。
 
 导入 OpenCode 时指定本机数据库与原生会话编号。确认所选会话已停止写入，工作目录与数据库中的目录相符。导入的文字会进入 Hub 归档，恢复后可由启用 OpenCode 的 Runner 续聊。
 
