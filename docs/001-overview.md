@@ -122,6 +122,8 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 098、119 同组 MCP 支持按原生会话 ID、工作区和摘要搜索，inspect-peer 新增 --limit 1–100。默认取 30 条，超限拒绝。新参数、Codex 授权投递和跨页历史待验证。
 
+098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。真实 CLI 与并发转向待 CI。
+
 ## 差距与验收条件
 
 | 范围 | 已有实现 | 未验证或缺失的验收项 |

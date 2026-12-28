@@ -804,6 +804,30 @@ else:
         final_receipt=api(receipt_url,peers,register)["receipt"]
         assert final_receipt["state"]=="delivered" and final_receipt["deliveredAt"]>=receipt["createdAt"]
         assert api("poll",worker,poll) is None
+        # Two concurrent scoped tasks, no external agent calls.
+        target_id, writer_id = str(uuid.uuid4()), str(uuid.uuid4())
+        api("sessions", peers, dict(task, id=target_id, thread=leader))
+        api("sessions", peers, dict(task, id=writer_id, thread=sibling, allowPeerWrites=True))
+        assert api("poll", worker, parallel)["id"] == target_id
+        writer = api("poll", worker, dict(parallel, peers=True))["peer_token"]
+        ping = dict(sessionId=leader, message="steer fixture")
+        denied(writer, "ping_peer", 422, **ping, deliveryMode="steer")
+        denied(writer, "ping_peer", 400, **ping, deliveryMode="invalid")
+        running = dict(parallel, progress=dict(id=target_id, output="stream", steerable=True))
+        api("poll", worker, running)
+        for mode in ("auto", "steer"):
+            sent = api("peer", writer, dict(name="ping_peer",arguments=dict(ping,deliveryMode=mode)))
+            assert sent["deliveryMode"] == "steer" and sent["state"] == "pending"
+            incoming = api("poll", worker, running)["steer"]
+            assert incoming == dict(id=sent["id"],text=f"From: /sessions/{sibling}\n\nsteer fixture")
+            assert api("poll", worker, dict(running,steer_ack=dict(id=sent["id"],accepted=True))) is None
+        queued = api("peer", writer, dict(name="ping_peer",arguments=dict(ping,deliveryMode="queue")))
+        assert queued["deliveryMode"] == "queue" and api("poll",worker,running) is None
+        for finished in (target_id, writer_id):
+            api("poll",worker,dict(parallel,report=dict(first_report,id=finished)))
+        assert api("poll", worker, poll)["id"] == queued["id"]
+        api("poll", worker, dict(poll,report=dict(first_report,id=queued["id"])))
+        assert api("poll", worker, poll) is None
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker):
             data="".join(json.dumps(row)+"\n" for row in rows)
