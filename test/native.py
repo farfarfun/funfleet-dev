@@ -252,11 +252,14 @@ max_context_size = 200000
                 raise AssertionError("unsafe worktree name")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
-        for path in (".agents/skills/format/SKILL.md",".claude/commands/build.md",".claude/commands/no space.md"):
+        for path in (".agents/skills/format/SKILL.md",".claude/commands/build.md",".claude/commands/no space.md",
+                     ".claude/commands/.hidden/no.md",".claude/commands/qa/test.md",
+                     ".claude/commands/a:b.md",".claude/commands/review/pr/start.md"):
             file=repo/path
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_text("not sent")
-        for name,choice in [("codex","$format"),("claude","/build")]:
+        (repo/".claude/commands/link.md").symlink_to(tracked)
+        for name,choice in [("codex","$format"),("claude","/build\0/qa:test\0/review:pr:start")]:
             choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
             assert choices["success"] and choices["output"]==choice,choices
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
