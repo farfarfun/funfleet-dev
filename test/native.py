@@ -301,6 +301,7 @@ max_context_size = 200000
         assert isolated["worktree"]=="peer-"+peer.replace("-","")
         assert (Path(pool)/isolated["worktree"]/"example.txt").read_text()=="first version\n"
         assert tracked.read_text()=="changed text\n"
+        assert api(f"fleet?thread={peer}&q=absent")["worktree"] == isolated["worktree"]
         skill = Path(pool)/isolated["worktree"]/".agents/skills/isolated/SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text("not sent")

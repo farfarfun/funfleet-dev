@@ -527,7 +527,7 @@ else:
             api(branch_url,admin,dict(branch,instruction="different"))
             raise AssertionError("accepted inconsistent branch retry")
         except urllib.error.HTTPError as exc:
-            assert exc.code==409
+            assert exc.code==409 and json.load(exc)["error"]
         child_url="fleet?thread="+child+"&exact="+child
         until(lambda:api(child_url)["messages"][0]["state"]=="done")
         fork=api(child_url)
