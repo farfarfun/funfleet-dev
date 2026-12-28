@@ -992,10 +992,11 @@ context_window = 200000
                 row,=api(listing)["sessions"]
                 assert row["hapiSessionId"]==active and "native-import-marker" in row["title"],row
                 assert row["messageCount"]==2,row
+                assert api(f"/api/{agent}/sessions?cwd=default")["machineId"]=="test"
                 request=dict(machineId="test",sessionIds=[row["id"]])
                 route=f"/api/{agent}/import-sessions"
                 assert not api(route,dict(request,cwd="docs"))["success"]
-                synced,=api(route,request)["results"]
+                synced,=api(route,dict(sessionIds=request["sessionIds"]))["results"]
                 assert synced[agent+"SessionId"]==row["id"] and synced["action"]=="unchanged",synced
                 api("sessions/"+active,dict(archived=False))
             api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
