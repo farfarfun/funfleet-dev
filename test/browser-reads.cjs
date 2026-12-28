@@ -48,7 +48,7 @@ async function check(){
       page.setDefaultTimeout(15000);
       pages.push(page);
       await login(page);
-      await page.getByRole('button',{name:/● receipt-fixture/}).or(page.getByText('● receipt-fixture')).first().waitFor();
+      await page.getByRole('button',{name:/● receipt-fixture/}).waitFor();
     }
     const [reader,observer]=pages;
     const url=origin+'/api/sessions/'+id+'/read-state';
@@ -64,13 +64,21 @@ async function check(){
     const replay=reader.waitForResponse(res=>res.url()===url && res.status()===200);
     await login(reader);
     await replay;
-    await observer.getByRole('button',{name:/● receipt-fixture/}).or(observer.getByText('● receipt-fixture')).first().waitFor({state:'hidden'});
+    const unread=observer.getByRole('button',{name:/● receipt-fixture/});
+    await unread.waitFor({state:'hidden'});
     assert.equal((await current()).unread,0);
     assert.equal((await current()).readState.readRevision,row.contentRevision);
     await api('sessions/'+id,{unread:true});
-    await observer.getByRole('button',{name:/● receipt-fixture/}).or(observer.getByText('● receipt-fixture')).first().waitFor();
+    await unread.waitFor();
+    let automatic=0;
+    observer.on('request',req=>{if(req.url()===url && req.method()==='PUT')automatic++});
     await observer.keyboard.press('Control+g');
-    await observer.getByText('first reply').first().waitFor();
+    await observer.getByRole('group',{name:'done',exact:true}).waitFor();
+    const refreshed=observer.waitForResponse(res=>new URL(res.url()).searchParams.get('thread')===id);
+    await observer.getByRole('button',{name:'刷新',exact:true}).click();
+    await refreshed;
+    await unread.waitFor();
+    assert.equal(automatic,0);
     assert.equal((await current()).readState.manualUnread,true);
     console.log('Hub, Chromium and Firefox synchronized receipts; private context replay preserved manual unread');
   }catch(error){
