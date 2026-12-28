@@ -45,6 +45,31 @@ import json, os, sys, time
 if sys.argv[1] == "--version":
     sys.exit()
 assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
+if sys.argv[1:] == ["app-server"]:
+    def read():
+        return json.loads(sys.stdin.readline())
+    def emit(**fields):
+        print(json.dumps(fields),flush=True)
+    assert read()["method"] == "initialize"
+    emit(id=1,result={})
+    assert read()["method"] == "initialized"
+    request=read()
+    assert request["params"]["sandbox"]=="read-only" and request["params"]["approvalPolicy"]=="never"
+    thread="12345678-1234-1234-1234-123456789abc"
+    emit(id=2,result=dict(thread=dict(id=thread)))
+    assert read()["method"]=="turn/start"
+    emit(id=3,result=dict(turn=dict(id="turn")))
+    info=dict(threadId=thread,turnId="turn")
+    emit(method="item/agentMessage/delta",params=dict(info,delta="partial"))
+    emit(id=10,method="item/commandExecution/requestApproval",params=info)
+    assert read()["result"]["decision"]=="decline"
+    emit(id=11,method="item/tool/requestUserInput",params=dict(info,questions=[
+        dict(id="secret",isSecret=True,question="password"),
+        dict(id="color",question="Choose a color",options=[dict(label="Blue")])]))
+    assert read()==dict(id=11,result=dict(answers=dict(color=dict(answers=["Blue"]))))
+    emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",text="done blue")))
+    emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
+    sys.exit()
 prompt = sys.stdin.read()
 key = "12345678-1234-1234-1234-123456789abc"
 if prompt in ("parallel-root","parallel-docs"):
@@ -378,6 +403,23 @@ else:
         (Path(directory) / "complete").touch()
         until(lambda: not api("fleet?active=true")["sessions"])
 
+        processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
+            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_CODEX_APP_SERVER":"1"}))
+        until(lambda:any(m["name"]=="beta" and m["online"] for m in api("fleet")["machines"]))
+        question_id=str(uuid.uuid4())
+        api("sessions",admin,dict(task,machine="beta",id=question_id))
+        until(lambda:api("fleet")["approvals"])
+        q=api("fleet")["approvals"][0]
+        assert q["task"]==question_id and q["question"]==1 and "Choose a color" in q["details"]
+        assert api("fleet?thread="+question_id)["messages"][0]["output"]=="partial"
+        route="sessions/"+question_id+"/decision"
+        try:
+            api(route,admin,dict(key=q["key"],allow=True))
+            raise AssertionError("tool grant accepted as an answer")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        api(route,admin,dict(key=q["key"],allow=True,answer="Blue"))
+        until(lambda:api("fleet?thread="+question_id)["messages"][0]["output"]=="done blue")
         # The auxiliary runner has not polled during the primary runner's tests.
         assert not api("fleet", team)["machines"][0]["online"]
         first_report = dict(id=root, success=True, resume=str(uuid.uuid4()), output="isolated")

@@ -105,3 +105,7 @@ Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小�
 ## Runner 管理
 
 使用机器令牌运行 funfleet runner status 查看心跳和能力，funfleet runner list 仅列出本机排队或执行中的轮次。funfleet runner stop-session 后接 thread 标识会取消该会话全部排队和运行中的任务，无法撤销执行机已完成的操作。funfleet doctor 检查 Hub 健康、机器认证和可发现的 Agent，不输出令牌。runner start 与 start-sync 都以前台方式运行。
+
+## Codex 交互模式
+
+设置 FUNFLEET_CODEX_APP_SERVER=1 后再启动 Runner，可改用 Codex app-server。默认仍走 exec。两种方式均限制为只读。交互模式拒绝提升工具权限，支持回答非敏感问题，等待回答的时间计入任务时限。切勿把密钥填入回答框。
