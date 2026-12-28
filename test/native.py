@@ -37,6 +37,7 @@ def has_image(request):
 
 read_observed = threading.Event()
 plan_observed = threading.Event()
+claude_plan_observed = threading.Event()
 xhigh_observed = threading.Event()
 peer_observed = threading.Event()
 spawn_observed = threading.Event()
@@ -61,6 +62,8 @@ class Model(BaseHTTPRequestHandler):
             return
         assert self.headers.get("Content-Encoding", "identity") == "identity"
         text = body.decode()
+        if agent=="claude" and "prompt-turn-two" in text and "plan mode" in text.lower():
+            claude_plan_observed.set()
         if agent=="codex" and "prompt-turn-one" in text and "Plan Mode" in text:
             plan_observed.set()
         if agent=="codex" and "prompt-turn-two" in text and (json.loads(text).get("reasoning") or {}).get("effort")=="xhigh":
@@ -793,6 +796,10 @@ context_window = 200000
                     if agent not in ("kimi","opencode"):
                         task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="xhigh" if agent=="codex" else "medium")
                     xhigh_observed.clear()
+                if agent=="claude" and expected=="history-ok":
+                    claude_plan_observed.clear()
+                    config_route=f"/api/sessions/{root}/permission-mode"
+                    assert api(config_route,dict(mode="plan"))["ok"]
                 if mode=="app-server" and expected=="history-ok":
                     plan_observed.clear()
                     attachment_source=root
@@ -817,6 +824,10 @@ context_window = 200000
                     assert result["collaborationMode"]=="plan" and plan_observed.is_set()
                     assert api(config_route,dict(mode="default"))["ok"]
                     assert api("fleet?exact="+root)["sessions"][0]["collaborationMode"]=="default"
+                if agent=="claude" and expected=="history-ok":
+                    assert result["permissionMode"]=="plan" and claude_plan_observed.is_set(),mode
+                    assert api(config_route,dict(mode="default"))["ok"]
+                    assert api("/api/sessions/"+root)["session"]["permissionMode"]=="default"
                 if agent=="codex" and expected=="history-ok":
                     assert xhigh_observed.is_set(), "missing xhigh effort on Responses request"
                 if mode=="claude" and expected=="ack-turn-one":

@@ -2811,11 +2811,26 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         imported=import_history(claude,"claude")["sessionId"]
         assert api("fleet?exact="+imported,peers)["sessions"][0]["archived"]==1
         api("sessions/"+imported,peers,dict(archived=False))
+        claude_mode_route=f"/api/sessions/{imported}/permission-mode"
+        def reject_claude_change():
+            try:
+                api(claude_mode_route,peers,dict(mode="default"))
+                raise AssertionError("unsupported Claude mode change")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+        reject_claude_change()
+        claude_runner=dict(agents,claude_modes=True)
+        assert api("poll",worker,claude_runner) is None
+        assert api(claude_mode_route,peers,dict(mode="plan"))["ok"]
         def resume_claude(expected,next_id):
             job=dict(task,id=str(uuid.uuid4()),thread=imported,agent="claude",prompt="Q2")
             api("sessions",peers,job)
-            running=api("poll",worker,agents)
+            reject_claude_change()
+            assert api("poll",worker,dict(agents,opencode_modes=True)) is None
+            running=api("poll",worker,claude_runner)
+            assert running["claude_mode"]=="plan" and "opencode_mode" not in running
             assert running["id"]==job["id"] and running["resume"]==expected
+            reject_claude_change()
             api("poll",worker,dict(agents,report=dict(first_report,id=job["id"],output="A2",resume=next_id)))
         changed=str(uuid.uuid4())
         resume_claude(native,changed)
