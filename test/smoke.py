@@ -278,6 +278,8 @@ else:
             "FUNFLEET_MAX_UPLOAD_BYTES":"5242880",
             "FUNFLEET_TOOL_DETAILS":"1",
             "TELEGRAM_BOT_TOKEN":bot_token,
+            "FUNFLEET_TELEGRAM_WEBHOOK_SECRET":uuid.uuid4().hex,
+            "FUNFLEET_TELEGRAM_WEBAPP_URL":"https://hub.example/",
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
             "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
@@ -406,6 +408,28 @@ else:
         for device in ("new","new","ios","wear"):
             assert api(devices,owner_jwt,dict(token=device),method="DELETE")==dict(ok=True)
         assert not registry_rows()
+        hook="/api/telegram/webhook"
+        header="X-Telegram-Bot-Api-Secret-Token"
+        hook_headers={header:hub_env["FUNFLEET_TELEGRAM_WEBHOOK_SECRET"]}
+        chat=dict(id=12345,type="private")
+        incoming={"chat":chat,"from":dict(id=12345,is_bot=False),"text":"/start fixture"}
+        update=dict(update_id=1,message=incoming)
+        for headers in [{},{header:"x"*32}]:
+            try:
+                api(hook,admin,update,headers=headers)
+                raise AssertionError("Hub credentials substituted for Telegram secret")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==401
+        for edit in [dict(chat=dict(chat,type="group")),dict(chat=dict(chat,id=3)),
+                     {"from":dict(id=12345,is_bot=True)},dict(text="/unknown")]:
+            assert api(hook,"unused",dict(update,message=dict(incoming,**edit)),headers=hook_headers)=={}
+        for number,command in [(1,"/start fixture"),(2,"/app")]:
+            update=dict(update_id=number,message=dict(incoming,text=command))
+            response=api(hook,"unused",update,headers=hook_headers)
+            assert response["method"]=="sendMessage" and response["chat_id"]==12345
+            assert response["reply_markup"]["inline_keyboard"][0][0]["web_app"]==dict(url="https://hub.example/")
+            assert bot_token not in str(response) and "fixture" not in str(response)
+            assert api(hook,"unused",update,headers=hook_headers)=={}
         def telegram_data(age=0):
             fields=dict(auth_date=str(int(time.time())-age),query_id="test+space",user=json.dumps(dict(id=12345,first_name="Fixture")))
             message="\n".join(f"{k}={v}" for k,v in sorted(fields.items()))
@@ -2158,6 +2182,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         tenants["peers"]["runners"]["target"]=transfer_runner
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
+        assert api(hook,"unused",dict(update_id=1,message=incoming),headers=hook_headers)=={}
         assert api("poll",transfer_runner,poll) is None
         handoff=f"/api/sessions/{tree_id}/branch"
         transfer=dict(requestId=str(uuid.uuid4()),workspace="current",agent="codex",instruction="continue elsewhere")
