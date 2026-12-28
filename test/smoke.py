@@ -1602,11 +1602,12 @@ print('visible text')
         api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"])))
         assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
-        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker):
+        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None):
             data="".join(json.dumps(row)+"\n" for row in rows)
             transcript.write_text(data)
-            proc=subprocess.run([binary,"import",agent,root,transcript],capture_output=True,
-                env={"FUNFLEET_RUNNER_TOKEN":secret},text=True,timeout=10)
+            args=[root] if alias is None else ["--workspace",alias]
+            proc=subprocess.run([binary,"import",agent,*args,transcript],capture_output=True,
+                env={"FUNFLEET_RUNNER_TOKEN":secret,"FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")})},text=True,timeout=10)
             assert transcript.read_text()==data and (proc.returncode==0)==ok
             if ok:
                 return json.loads(proc.stdout)
@@ -1615,6 +1616,18 @@ print('visible text')
             return [dict(type="response_item",payload=dict(type="message",role=role,
                 content=[dict(type=kind,text=text)])) for role,kind,text in
                 [("user","input_text",prompt),("assistant","output_text",reply)]]
+        docs=Path(directory)/"docs"
+        docs_history=[dict(type="session_meta",payload=dict(id=str(uuid.uuid4()),cwd=str(docs)))]+pair("project","specific")
+        import_history(docs_history,alias="unknown",ok=False)
+        import_history(docs_history,alias="docs",ok=False)
+        api("poll",worker,dict(parallel,busy=True))
+        imported_docs=import_history(docs_history,alias="docs")
+        assert imported_docs["status"]=="created"
+        assert import_history(docs_history,alias="docs")["status"]=="unchanged"
+        import_history(docs_history,root=docs,ok=False)
+        import_history(identities+pair("wrong","workspace"),alias="docs",ok=False)
+        exact=api("fleet?exact="+imported_docs["sessionId"],peers)["sessions"][0]
+        assert exact["workspace"]=="docs"
         original=identities+pair("import","first")
         result=import_history(original)
         assert result["status"]=="created" and result["added"]==1
