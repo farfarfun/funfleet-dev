@@ -533,6 +533,26 @@ context_window = 200000
         assert (Path(pool)/isolated["worktree"]/"example.txt").read_text()=="first version\n"
         assert tracked.read_text()=="changed text\n"
         assert api(f"fleet?thread={peer}&q=absent")["worktree"] == isolated["worktree"]
+        git=f"/api/sessions/{peer}/git-"
+        checkout=Path(pool)/isolated["worktree"]
+        assert api(git+"diff-numstat")["stdout"]==""
+        (checkout/"example.txt").write_text("index version\n")
+        subprocess.run(["git","add","example.txt"],cwd=checkout,check=True)
+        (checkout/"example.txt").write_text("local version\n")
+        status=api(git+"status")
+        assert status["success"] and "# branch.head " in status["stdout"] and "1 MM " in status["stdout"],status
+        for staged,expected in [("true","+index version"),("false","+local version")]:
+            assert api(git+"diff-numstat?staged="+staged)["stdout"]=="1\t1\texample.txt\n"
+            patch=api(git+"diff-file?path=example.txt&staged="+staged)
+            assert patch["exitCode"]==0 and expected in patch["stdout"] and "changed text" not in patch["stdout"],patch
+        assert api(git+"diff-file?path=*")["stdout"]==""
+        for suffix in ("diff-file","diff-file?path=../example.txt","diff-file?path=%2Fetc%2Fpasswd","diff-numstat?staged=1"):
+            try:
+                api(git+suffix)
+                raise AssertionError(suffix)
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        subprocess.run(["git","restore","--source=HEAD","--staged","--worktree","--","example.txt"],cwd=checkout,check=True)
         skill = Path(pool)/isolated["worktree"]/".agents/skills/isolated/SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text("not sent")
