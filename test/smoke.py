@@ -1659,6 +1659,25 @@ print('visible text')
         api("poll",worker,dict(poll,report=dict(first_report,id=with_file["id"])))
         assert api("poll",worker,poll) is None
         assert api("fleet",peers)["maxInlineBytes"]==5242880
+        assert api("fleet",peers)["maxUploadBytes"]==5242880
+        staged=dict(task,id=str(uuid.uuid4()),thread=leader,model="fixture")
+        for attempt in range(2):
+            stream_url=chunks+"/"+api(chunks,peers,start)["uploadId"]
+            chunk(stream_url,0,b"hello")
+            path=api(stream_url+"/finalize",peers,{})["path"]
+            staged["uploads"]=[dict(start,id="photo",path=path)]
+            for invalid in [dict(staged,thread=sibling),dict(staged,files=[file]),dict(staged,agent="claude")]:
+                try:
+                    api("sessions",peers,invalid)
+                    raise AssertionError("invalid staged attachment accepted")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code in (400,409),exc.code
+            assert api("sessions",peers,staged)["id"]==staged["id"]
+        delivery=api("poll",worker,poll)
+        assert delivery["id"]==staged["id"] and delivery["model"]=="fixture"
+        assert base64.b64decode(delivery["files"][0]["data"])==b"hello"
+        api("poll",worker,dict(poll,report=dict(first_report,id=delivery["id"])))
+        assert api("poll",worker,poll) is None
         large=dict(start,size=5242880)
         handle=chunks+"/"+api(chunks,peers,large)["uploadId"]
         parts=[b"a"*4194304,b"b"*1048576]
