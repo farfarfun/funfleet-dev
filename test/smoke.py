@@ -1888,16 +1888,33 @@ print('visible text')
         assert wake["prompt"]=='Background job "offline" failed.\nJob detail (data): "stage 2"\nverify stage'
         assert api("fleet?thread="+leader,peers)["messages"][0]["sentFrom"]=="hapi-system"
         answer_system_turn(leader,wake)
+        nested=[dict(id="root",title="Agent",status="in_progress"),
+                dict(id="child",title="Task",status="in_progress",parentId="root"),
+                dict(id="read",title="Read",status="completed",parentId="child")]
+        heartbeat=dict(poll,tools=nested,progress=dict(id=wake["id"],output="reading"))
+        api("poll",worker,heartbeat)
+        hub.terminate()
+        hub.wait(timeout=5)
+        hub=start_hub()
+        def restored_tools():
+            message=api("fleet?thread="+leader,peers)["messages"][0]
+            assert message["id"]==wake["id"]
+            return message["tools"]
+        assert restored_tools()==nested
         stale_key=str(uuid.uuid4())
         details=dict(id='["request_user_input_async","fixture",0]',question="Continue?",isBlocking=False)
         question=dict(key=stale_key,question=True,details=json.dumps(details))
         answered=dict(details,id='["request_user_input_async","fixture",1]',question="Native?")
         other_question=dict(question,key=str(uuid.uuid4()),details=json.dumps(answered))
         report=dict(first_report,id=wake["id"],questions=[question,other_question])
-        api("poll",worker,dict(poll,report=report))
+        finished=[dict(t,status="completed") for t in nested]
+        api("poll",worker,dict(poll,report=report,tools=finished))
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
+        assert restored_tools()==finished
+        assert api("poll",worker,heartbeat)==dict(stop=wake["id"])
+        assert restored_tools()==finished
         late=next(q for q in api("fleet",peers)["approvals"] if "Continue?" in q["details"])
         assert late["afterTurn"]==1 and late["key"]!=stale_key
         decision=f'sessions/{wake["id"]}/decision'
