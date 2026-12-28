@@ -1579,6 +1579,23 @@ print('visible text')
         assert api("/api/sessions/"+reserved)["session"]["permissionMode"]=="plan"
         api("sessions/"+reserved,admin,dict(archived=True))
         api("sessions/"+reserved,method="DELETE")
+        for planned in (True,False):
+            initial=dict(task,id=str(uuid.uuid4()),agent="claude",launchPlan=planned,
+                         prompt="spawn-planned" if planned else "spawn-normal")
+            sid=initial["id"]
+            api("sessions",admin,initial)
+            until(lambda:cli("inspect-peer",sid)["session"]["state"]=="done")
+            changed="default" if planned else "plan"
+            assert api(f"/api/sessions/{sid}/permission-mode",admin,dict(mode=changed))["ok"]
+            assert api("sessions",admin,initial)["id"]==sid
+            try:
+                api("sessions",admin,dict(initial,launchPlan=not planned))
+                raise AssertionError("launch mode changed on replay")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+            assert api("/api/sessions/"+sid)["session"]["permissionMode"]==changed
+            api("sessions/"+sid,admin,dict(archived=True))
+            api("sessions/"+sid,method="DELETE")
         for flags,query in [([],"spawn-planned"),(["--permission-mode=default"],"spawn-normal")]:
             spawned_id=cli("spawn-peer","--machine","alpha","--name",query,*flags,query)["thread"]
             until(lambda:cli("inspect-peer",spawned_id)["session"]["state"]=="done")
