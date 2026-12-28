@@ -1,4 +1,5 @@
 """Run on GitHub Actions with an isolated mock agent and temporary database."""
+import base64
 import json
 import os
 import sqlite3
@@ -99,6 +100,25 @@ else:
             raise AssertionError("runner read the console")
         except urllib.error.HTTPError as exc:
             assert exc.code == 401
+        def exchange(access):
+            req=urllib.request.Request("http://127.0.0.1:7310/api/auth",
+                data=json.dumps({"accessToken":access}).encode(),headers={"Content-Type":"application/json"})
+            with urllib.request.urlopen(req,timeout=3) as res:
+                assert res.headers["cache-control"]=="no-store"
+                return json.load(res)["token"]
+        owner_jwt,team_jwt=exchange(admin),exchange(team)
+        for encoded,namespace in [(owner_jwt,"default"),(team_jwt,"team")]:
+            claims=json.loads(base64.urlsafe_b64decode(encoded.split(".")[1]+"=="))
+            assert claims["ns"]==namespace and claims["exp"]-claims["iat"]==14400
+        assert len(api("fleet",owner_jwt)["sessions"])==1
+        assert not api("fleet",team_jwt)["sessions"]
+        for invalid in [lambda:exchange(node),lambda:exchange("invalid"),
+                        lambda:api("fleet",owner_jwt+"x"),lambda:api("poll",owner_jwt,{"agents":[],"busy":False})]:
+            try:
+                invalid()
+                raise AssertionError("invalid credential accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==401
         poll = {"agents": ["codex"], "busy": False}
         def read_event(stream):
             lines = []

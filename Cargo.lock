@@ -195,6 +195,7 @@ dependencies = [
  "funfleet-core",
  "futures-util",
  "reqwest",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",
