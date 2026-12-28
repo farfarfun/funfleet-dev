@@ -564,6 +564,21 @@ context_window = 200000
         skill.parent.mkdir(parents=True)
         skill.write_text("not sent")
         assert api(f"/api/sessions/{peer}/skills") == dict(success=True, skills=[dict(name="format"),dict(name="isolated"),dict(name="private-skill")])
+        search=f"/api/sessions/{peer}/files?"
+        assert api(search+"query=ExPlT&limit=1")==dict(success=True,files=[
+            dict(fileName="example.txt",filePath="",fullPath="example.txt",fileType="file")])
+        directory=".agents/skills/isolated"
+        expected=dict(success=True,pathSearch=True,files=[
+            dict(fileName="SKILL.md",filePath=directory,fullPath=directory+"/SKILL.md",fileType="file")])
+        assert api(search+"query=.agents/")==api(search+"query="+directory+"/SKILL.md")==expected
+        assert api(search+"query=../example.txt")["files"]==[]
+        assert api(f"/api/sessions/{selection}/files?query=private.txt")["files"]==[]
+        for limit in (0,501):
+            try:
+                api(search+"limit="+str(limit))
+                raise AssertionError(limit)
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         query = dict(action="references", workspace="default", worktree=isolated["worktree"])
         files = api("machines/test/project",query)
         assert files["success"] and set(files["output"].split("\0")) >= {"example.txt",".agents/skills/isolated/SKILL.md"} and ".agents/skills/format/SKILL.md" not in files["output"],files
