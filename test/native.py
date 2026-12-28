@@ -97,7 +97,24 @@ stream_max_retries = 0
     pi.mkdir(parents=True)
     (pi / "models.json").write_text(json.dumps({"providers": {"anthropic": {"baseUrl": url}}}))
     (pi / "settings.json").write_text(json.dumps({"defaultProvider": "anthropic", "defaultModel": "claude-sonnet-4-6"}))
-    env = dict(HOME=tmp, FUNFLEET_PROJECT="1", PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+    kimi = Path(tmp) / ".kimi"
+    kimi.mkdir()
+    (kimi / "config.toml").write_text(f'''default_model = "fixture"
+telemetry = false
+[providers.test]
+type = "anthropic"
+base_url = "{url}"
+api_key = "fixture"
+[models.fixture]
+provider = "test"
+model = "claude-sonnet-4-6"
+max_context_size = 200000
+''')
+    config = dict(model="anthropic/claude-sonnet-4-6", small_model="anthropic/claude-sonnet-4-6",
+                  enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
+    env = dict(HOME=tmp, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
+               OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
+                FUNFLEET_PROJECT="1", PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
@@ -119,14 +136,15 @@ stream_max_retries = 0
             raise AssertionError("accepted traversal")
         except urllib.error.HTTPError as exc:
             assert exc.code == 400
-        for agent in ["codex", "claude", "pi"]:
+        for agent in ["codex", "claude", "pi","kimi","opencode"]:
             assert agent in machine["agents"], machine
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
                 if expected == "history-ok":
                     task.update(thread=root, id=str(uuid.uuid4()))
-                    task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="medium")
+                    if agent not in ("kimi","opencode"):
+                        task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="medium")
                 api("sessions", task)
                 result = wait_for(lambda: next((s for s in api("fleet")["sessions"]
                     if s["id"] == task["id"] and s["state"] not in ("queued", "running")), None))
