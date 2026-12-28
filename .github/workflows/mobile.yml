@@ -50,6 +50,7 @@ jobs:
         if: matrix.platform == 'ios'
         working-directory: mobile
         run: |
+          /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string 扫描用户选择的配对二维码，填入可信的 Hub 地址与配对码。' ios/Runner/Info.plist
           flutter build ios --release --no-codesign
           ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
       - uses: actions/upload-artifact@v6
