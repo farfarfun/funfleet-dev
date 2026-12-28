@@ -1464,16 +1464,18 @@ print('visible text')
         def register_reply(local):
             return api(f"/api/sessions/{leader}/receipts",peers,
                 dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
-        answered=[register_reply(local) for local in (target_id,"lost")]
+        receipt_keys=(target_id,"lost","steer-a",redirect["localId"])
+        answered=[register_reply(local) for local in receipt_keys]
+        assert len({r["id"] for r in answered})==4
         assert answered[1]["taskLocalId"]=="lost" and register_reply("lost")==answered[1]
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
-        assert [register_reply(local) for local in (target_id,"lost")]==answered
+        assert [register_reply(local) for local in receipt_keys]==answered
         merged=api("poll",worker,poll)
         assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
         assert merged["prompt"].count("Peer reply from /sessions/"+leader)==2
-        assert all(register_reply(local)["state"]=="delivered" for local in (target_id,"lost"))
+        assert all(register_reply(local)["state"]=="delivered" for local in receipt_keys)
         entry=next(m for m in api(f"/api/sessions/{sibling}/messages",peers)["messages"] if m["id"]==merged["id"])
         assert entry["localId"]==merged["id"] and entry["content"]["meta"]["sentFrom"]=="hapi-system"
         receipt_turn=api("fleet?thread="+sibling,peers)["messages"][0]
