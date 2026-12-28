@@ -189,6 +189,10 @@ if prompt == "second":
     assert sys.argv[-3:] == ["resume", key, "-"]
 if sys.argv[0].endswith("claude"):
     assert "--tools" in sys.argv
+    if prompt.startswith("claude-mode-"):
+        assert sys.argv[sys.argv.index("--permission-mode")+1]==prompt.split("-")[-1]
+        assert sys.argv[sys.argv.index("--resume")+1]==key
+        assert sys.argv[sys.argv.index("--tools")+1]==""
     print(json.dumps(dict(type="assistant",message=dict(content=[dict(type="tool_use",id="agent",name="Agent")]))))
     print(json.dumps(dict(type="assistant",parent_tool_use_id="agent",message=dict(content=[dict(type="tool_use",id="a",name="Read")]))))
     print(json.dumps(dict(type="user",message=dict(content=[dict(type="tool_result",tool_use_id="a",is_error=False)]))))
@@ -977,6 +981,18 @@ else:
         until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
         claude_id=api("fleet")["sessions"][0]["thread"]
         assert api("fleet?thread="+claude_id)["messages"][0]["tools"]==[dict(id="agent",title="Agent",status="completed"),dict(id="a",parentId="agent",title="Read",status="completed")]
+        for mode in ("plan","default"):
+            subprocess.run([binary,"set-mode",claude_id[:8],mode],env={"FUNFLEET_TOKEN":admin},check=True,timeout=8)
+            assert api("fleet?exact="+claude_id)["sessions"][0]["permissionMode"]==mode
+            continuation=dict(task,id=str(uuid.uuid4()),agent="claude",thread=claude_id,prompt="claude-mode-"+mode)
+            if mode=="plan":
+                try:
+                    api("sessions",admin,dict(continuation,allowPeerWrites=True))
+                    raise AssertionError("allowed delegation in Claude plan mode")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==400
+            api("sessions",admin,continuation)
+            until(lambda:api("fleet?thread="+claude_id)["messages"][0]["output"]==continuation["prompt"])
         assert api(history)["messages"][0]["state"] == "queued"
         api("sessions/" + later["id"] + "/cancel", admin, {})
         api(path, admin, dict(archived=True))
