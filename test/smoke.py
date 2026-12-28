@@ -160,6 +160,17 @@ else:
             api(route, admin, decision)
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
+        def cli(*args, text=None):
+            return json.loads(subprocess.check_output([binary, *args], cwd=directory,
+                env={"FUNFLEET_TOKEN": admin}, input=text, text=True, timeout=10))
+
+        peer = cli("spawn-peer", "--machine", "alpha", "--agent", "codex", "--name",
+                   "peer-fixture", "--message-file", "-", text="peer message")["thread"]
+        assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
+        until(lambda: cli("inspect-peer", peer)["session"]["state"] == "done")
+        cli("ping-peer", peer, "--wake", "second")
+        until(lambda: cli("inspect-peer", peer)["messages"][0]["output"] == "second")
+        assert len(cli("inspect-peer", peer)["messages"]) == 2
     finally:
         for process in reversed(processes):
             process.terminate()

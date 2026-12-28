@@ -1,6 +1,6 @@
 # FunFleet
 
-FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。当前为单用户开发预览。
+FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。当前为单用户开发预览。查看[验收证据与未对齐项](docs/001-overview.md)。
 
 ## 快速开始
 
@@ -13,11 +13,21 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
     export FUNFLEET_RUNNERS="{\"alpha\":\"$FUNFLEET_RUNNER_TOKEN\"}"
     ./funfleet hub
 
-先在安全位置保存这两个随机令牌。浏览器访问 http://127.0.0.1:7310 并使用 FUNFLEET_TOKEN 登录。另开终端，只设置对应机器的 FUNFLEET_RUNNER_TOKEN，确保已登录的 codex 或 claude 在 PATH 中。
+先在安全位置保存这两个随机令牌。浏览器访问 http://127.0.0.1:7310 并使用 FUNFLEET_TOKEN 登录。另开终端，只设置对应机器的 FUNFLEET_RUNNER_TOKEN，确保已登录的 codex、claude 或 pi 在 PATH 中。
 
     ./funfleet runner start /path/to/trusted/git/repository
 
 每台机器使用不同的随机令牌，在 Hub 的 FUNFLEET_RUNNERS JSON 对象中添加机器名与令牌。远端 Runner 需设置 FUNFLEET_URL 为指向 Hub 的可信 HTTPS 反向代理地址。不要把工作目录当作安全沙箱。提示和结果保存在 Hub 当前目录的 funfleet.sqlite，需保护文件及备份。
+
+## 会话与执行权限
+
+选择在线机器和 Agent 后发送消息。点选历史会话可以续聊，点「新会话」开启独立上下文。侧栏支持搜索、筛选、置顶、改名、归档与恢复。归档后可以删除 Hub 上的记录，执行机保留的原生记录需单独管理。首次升级前请备份数据库。
+
+Codex 使用只读沙箱，Claude Code 不启用内置工具，Pi 禁用工具、扩展和 MCP。可选的 ACP 接入在 Runner 启动前配置，例如：
+
+    export FUNFLEET_ACP='["opencode","kimi"]'
+
+允许的名称为 cursor、grok、copilot、kimi、opencode、dsh、antigravity。请先在可信机器上安装、登录并核对各自的权限配置。ACP Agent 自行决定哪些工具需要审批，可能自行执行其他操作。只有发出单次授权请求的工具才会在 Web 显示审批，拒绝或超时不会批准该请求。真实厂商适配状态见验收表。
 
 ## 仓库
 
@@ -34,3 +44,15 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 ## 关于组织
 
 由 FarFarFun 维护，更多项目见 https://github.com/farfarfun 。
+
+## 终端会话操作
+
+在持有控制台令牌 FUNFLEET_TOKEN 的可信终端执行。远端连接使用 FUNFLEET_URL 指定 Hub 的 HTTPS 地址。命令以 JSON 输出，使用 thread 字段续聊。每次列表查询及会话检查最多返回最近 40 条。新建与发送返回 Hub 入队确认，执行结果通过 inspect-peer 获取。
+
+    funfleet ping-peer --list --all
+    funfleet search-peers 关键词
+    funfleet inspect-peer <thread>
+    funfleet spawn-peer --machine alpha --agent codex --name 审阅 --message-file -
+    funfleet ping-peer <thread> --wake --message-file -
+
+读取标准输入时以 EOF 结束。未设置 --wake 时只接受向排队中或运行中的会话追加消息。不要向 Runner 或 Agent 提供控制台令牌。
