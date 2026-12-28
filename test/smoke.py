@@ -125,6 +125,16 @@ if sys.argv[1:] == ["app-server"]:
     emit(method="item/completed",params=dict(info,item=dict(type="imageGeneration",result="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")))
     emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
     sys.exit()
+if sys.argv[0].endswith("claude") and "--strict-mcp-config" in sys.argv:
+    assert json.loads(sys.argv[sys.argv.index("--settings")+1])=={"disableAllHooks":True}
+    assert sys.argv[sys.argv.index("--setting-sources")+1]=="user"
+    assert json.loads(sys.stdin.readline())["request"]["subtype"]=="initialize"
+    req=json.loads(sys.stdin.readline())
+    assert req["request"]==dict(subtype="get_usage",skip_behaviors=True)
+    limits=dict(five_hour=dict(utilization=1.5),seven_day=dict(utilization=77,resets_at="2030-01-01T00:00:00Z"))
+    response=dict(request_id=req["request_id"],subtype="success",response=dict(rate_limits=limits,account="private"))
+    print(json.dumps(dict(type="control_response",response=response)),flush=True)
+    sys.exit()
 prompt = sys.stdin.read()
 key = "12345678-1234-1234-1234-123456789abc"
 if prompt in ("parallel-root","parallel-docs"):
@@ -986,10 +996,16 @@ print('visible text')
                 raise AssertionError("invalid quota request")
             except urllib.error.HTTPError as error:
                 assert error.code==status
-        quotas=api("/api/usage/quotas?refresh=1")
+        quotas=api("/api/usage/quotas?refresh=1",timeout=15)
         beta=next(m for m in quotas["machines"] if m["machineId"]=="beta")
         assert beta["supported"] and "private" not in str(quotas)
         assert beta["accounts"][0]["buckets"]==[dict(id="codex-primary",label="5h",usedPercent=25,remainingPercent=75,resetsAt=1900000000000)]
+        claude_quota=beta["accounts"][1]
+        assert claude_quota["agent"]=="claude" and claude_quota["status"]=="ok"
+        assert [(b["label"],b["remainingPercent"],b["resetsAt"]) for b in claude_quota["buckets"]]==[
+            ("5h",98.5,None),("7d",23,1893456000000)]
+        single=api("/api/machines/beta/agent-quotas",timeout=15)
+        assert [a["buckets"] for a in single["accounts"]]==[a["buckets"] for a in beta["accounts"]]
         question_id=str(uuid.uuid4())
         for extra,status in [(dict(machine="alpha"),409),(dict(machine="beta",allowPeerWrites=True),400),(dict(agent="claude"),400)]:
             try:
