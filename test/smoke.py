@@ -59,12 +59,22 @@ if sys.argv[1:] == ["app-server"]:
     assert read()["method"] == "initialized"
     request=read()
     if request["method"]=="account/rateLimits/read":
-        emit(id=2,result=dict(rateLimits=dict(primary=dict(usedPercent=25,windowDurationMins=300,resetsAt=1900000000),
+        flag=os.path.join(os.path.dirname(__file__),"quota-mode")
+        if os.path.exists(flag):
+            emit(id=2,result={})
+            assert read()["method"]=="account/read"
+            account=dict(type="apiKey",email="private",planType="private") if open(flag).read()=="key" else None
+            emit(id=3,result=dict(account=account,requiresOpenaiAuth=True))
+            sys.exit()
+        emit(id=2,result=dict(rateLimits=dict(spendControlReached=True,primary=dict(usedPercent=25,windowDurationMins=300,resetsAt=1900000000),
             secondary=dict(usedPercent=110),credits=dict(hasCredits=True,balance="1234.50",token="private")),
             rateLimitResetCredits=dict(availableCount=2),
             rateLimitsByLimitId={"codex":dict(primary=dict(used_percent=25,window_duration_mins=300,resets_at=1900000000000)),
                 "extra":dict(limitName="Review",primary=dict(used_percent=12,window_duration_mins=1440,resets_at=0),email="private"),
                 "private/token":dict(primary=dict(usedPercent=17))}))
+        req=read()
+        assert req["method"]=="account/read" and req["params"]=={"refreshToken":False}
+        emit(id=3,result=dict(account=dict(type="chatgpt",planType="plus",email="private")))
         sys.exit()
     if request["method"]=="model/list":
         assert "capabilities" not in init["params"]
@@ -1322,6 +1332,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         quotas=api("/api/usage/quotas?refresh=1",timeout=15)
         beta=next(m for m in quotas["machines"] if m["machineId"]=="beta")
         assert beta["supported"] and "private" not in str(quotas)
+        assert beta["accounts"][0]["planLabel"]=="Plus" and beta["accounts"][0]["note"]=="Spend control limit reached"
         assert beta["accounts"][0]["creditsLabel"]=="1,234.5 credits · 2 free resets"
         assert beta["accounts"][0]["buckets"]==[dict(id="codex-primary",label="5h",usedPercent=25,remainingPercent=75,resetsAt=1900000000000),
             dict(id="extra-primary",label="Review · 24h",group="Review",usedPercent=12,remainingPercent=88,resetsAt=None)]
@@ -1339,6 +1350,12 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert refreshed["fetchedAt"]>single["fetchedAt"]
         assert [a["buckets"] for a in refreshed["accounts"]]==[a["buckets"] for a in beta["accounts"]]
         assert api("/api/machines/beta/agent-quotas")==refreshed
+        flag=Path(directory)/"quota-mode"
+        for auth,status in [("key","custom_provider"),("none","unauthenticated")]:
+            flag.write_text(auth)
+            account=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)["accounts"][0]
+            assert account["status"]==status and not account["buckets"] and "private" not in str(account),account
+        flag.unlink()
         question_id=str(uuid.uuid4())
         for extra,status in [(dict(machine="alpha"),409),(dict(machine="beta",allowPeerWrites=True),400),(dict(agent="claude"),400)]:
             try:
