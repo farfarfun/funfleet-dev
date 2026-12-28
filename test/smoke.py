@@ -247,6 +247,16 @@ else:
         turns = first["messages"] + more["messages"]
         assert len(threads) == len({x["thread"] for x in threads}) == 42
         assert len(turns) == len({x["id"] for x in turns}) == 43
+        priority = turns[0]["id"]
+        api("sessions/" + priority + "/queue",team,dict(prompt="new prompt",first=True))
+        api("poll",runner,dict(poll,report=dict(id=scheduled["id"],success=True,output="complete")))
+        promoted=api("poll",runner,poll)
+        assert promoted["id"]==priority and promoted["prompt"]=="new prompt"
+        try:
+            api("sessions/" + priority + "/queue",team,dict(prompt="late edit"))
+            raise AssertionError("edited running task")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 409
     finally:
         for process in reversed(processes):
             process.terminate()
