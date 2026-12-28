@@ -658,6 +658,7 @@ else:
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
         child=api(branch_url,admin,branch)["sessionId"]
+        assert not api(f"/api/sessions/{child}/scratchlist")["entries"]
         assert api(branch_url,admin,branch)["sessionId"]==child
         try:
             api(branch_url,admin,dict(branch,instruction="different"))
@@ -683,16 +684,35 @@ else:
         api("sessions/"+child,method="DELETE")
         assert len(api(history)["messages"])==2
         assert api("poll",other,poll) is None
-        move=dict(branch,requestId=str(uuid.uuid4()),targetMachine="beta",targetWorkspace="default",agent="codex")
+        move=dict(branch,requestId=str(uuid.uuid4()),targetMachine="beta",targetWorkspace="default",agent="codex",copyScratch=True)
         for wrong,status in [(dict(move,targetWorkspace="missing"),409),(dict(move,targetWorkspace=None),400)]:
             try:
                 api(branch_url,admin,wrong)
                 raise AssertionError("invalid migration destination")
             except urllib.error.HTTPError as exc:
                 assert exc.code==status
+        attached=api(notes+"/upload",admin,draft_file)["attachment"]
+        unused=api(notes+"/upload",admin,draft_file)["attachment"]
+        api(notes,admin,dict(entryId="portable",text="private scratch",attachments=[attached]))
         copy=api(branch_url,admin,move)["sessionId"]
+        moved_notes=f"/api/sessions/{copy}/scratchlist"
+        assert api(moved_notes)==api(notes)
+        api(notes+"/portable",method="DELETE")
+        api(notes+"/attachments/"+attached["id"],method="DELETE")
+        assert api(branch_url,admin,move)["sessionId"]==copy
+        assert api(moved_notes)["entries"][0]["text"]=="private scratch"
+        req=urllib.request.Request("http://127.0.0.1:7310"+moved_notes+"/attachments/"+attached["id"],headers={"Authorization":"Bearer "+admin})
+        with urllib.request.urlopen(req,timeout=3) as response:
+            assert response.read()==b"private"
+        try:
+            api(moved_notes+"/attachments/"+unused["id"])
+            raise AssertionError("unreferenced draft copied")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
+        api(notes+"/attachments/"+unused["id"],method="DELETE")
         assert api("/api/sessions/"+copy)["session"]["metadata"]["conversationBranch"]["state"]=="launching"
         remote=api("poll",other,poll)
+        assert "private scratch" not in str(remote) and attached["id"] not in str(remote)
         assert remote["id"]==copy and remote["resume"] is None and task["prompt"] in remote["prompt"]
         snapshot_poll=dict(poll,project=True,pinned_fork=True)
         native_id=str(uuid.uuid4())
