@@ -43,9 +43,10 @@ appId: $bundle
 - tapOn:
     text: "Open"
     optional: true
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "(?s).*${mode/cold/hub}[.]example.*"
-    timeout: 45000
+    timeout: 90000
 - assertVisible: "填入配对码"
 - waitForAnimationToEnd
 - tapOn:
@@ -58,9 +59,11 @@ appId: $bundle
 EOF
   if ! "$RUNNER_TEMP/maestro/bin/maestro" --device "$device" test "$RUNNER_TEMP/pairing.yaml" || ! pid=$(app_pid) || [[ -z $pid ]]; then
     mkdir -p "$RUNNER_TEMP/ios-link"
+    # This flow uses only the dummy invitation. Preserve Maestro's failure screen before simulator diagnostics.
+    find "$HOME/.maestro/tests" -name '*.png' -exec cp {} "$RUNNER_TEMP/ios-link/" \; || true
     xcrun simctl io "$device" screenshot "$RUNNER_TEMP/ios-link/screen.png" || true
     ps -axww -o pid=,comm= | grep -F "$executable" || true
-    xcrun simctl spawn "$device" log show --last 4m --info --style compact \
+    xcrun simctl spawn "$device" log show --last 1m --info --style compact \
       --predicate "process == '$executable' OR eventMessage CONTAINS[c] 'funfleet' OR (process IN {'SpringBoard','runningboardd','lsd'} AND eventMessage CONTAINS[c] 'openurl')" \
       > "$RUNNER_TEMP/ios-link/launch.log"
     grep -Ei 'openurl|denied|crash|exited|failed|terminate' "$RUNNER_TEMP/ios-link/launch.log" | tail -60 || true

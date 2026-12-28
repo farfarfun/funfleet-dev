@@ -159,9 +159,15 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其余高权限模式未开放。新增运行器在线及能力检查和 Flutter 切换菜单，52361258063 的 Flutter 测试通过菜单与切换结果，52360828919 的 smoke 通过 CLI 前缀、ACP 模式设置与拒绝运行中切换，同次真实 OpenCode 恢复会话通过 plan 切换。52363275957 的 smoke 通过恢复 default 后 ACP build 派发及工具拒绝。
 
-036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。真实 Claude CLI 计划指令待验。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
+036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
 
-118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。其他 Agent、模型对象、运行中修改未实现，普通续聊与后台唤醒待验。
+118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。其他 Agent、模型对象、运行中修改未实现。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。
+
+118 新增 Codex 空闲会话 /service-tier，要求在线 Runner 声明 codex_tiers。主动选择 fast 后续聊和自动唤醒可能产生额外费用，standard 清除快速模式。52389004919 的冒烟和 Flutter 已通过，真实 app-server 续聊、在线服务层级和计费未验。
+
+118 新增机器 list-directory，路径从登记的 Git 工作区别名开始，要求启用 FUNFLEET_PROJECT。默认隐藏点文件，仅列 Git 索引和未忽略的未跟踪路径，不含空目录，索引可能保留已删除路径。真实 Runner 待验。
+
+014、107 iOS 已通过无签名构建，52380986829 模拟器打开链接后未看到配对页面，新增重试及超时诊断，配对仍待验。
 
 119 inspect-peer、ping-peer 和 set-mode 支持唯一会话前缀、单条 /sessions/ 引用及 Markdown 引用，任务凭据限同组，52362335842 的 smoke 已验证前缀、歧义和组隔离。52363275957 的 smoke 已验证复制引用中的标题干扰、编码路径、重复编号与歧义拒绝。新增参数、歧义及权限错误退出码 2、模式应用失败退出码 4，保留非活动退出码 5，52363664368 的 smoke 已通过。新增 ping-peer --wake 唤醒非活动会话时，Hub 拒绝入队返回退出码 3，52372794916 的 smoke 已通过控制台与任务凭据两种入口，确认未入队。后续 npm 安装失败。52380906295 的 smoke 已验证帮助、选项前置、等号参数、搜索字面量及未知选项拒绝。
 

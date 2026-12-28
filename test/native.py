@@ -584,6 +584,16 @@ context_window = 200000
             assert exc.code == 400
         answer=api("machines/test/project",dict(action="references",workspace="docs"))
         assert answer["success"] and set(answer["output"].split("\0"))=={"file with spaces.md",".gitignore",""},answer
+        browse="/api/machines/test/list-directory"
+        visible=dict(name="file with spaces.md",type="file")
+        assert api(browse,dict(path="docs"))==dict(success=True,entries=[visible])
+        assert api(browse,dict(path="docs/",includeHidden=True))["entries"]==[dict(name=".gitignore",type="file"),visible]
+        for invalid in ("docs/../default","/tmp","unregistered","docs//child"):
+            try:
+                api(browse,dict(path=invalid))
+                raise AssertionError("machine directory escaped registered workspace")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         try:
             api("machines/test/project",dict(action="references",workspace="../docs"))
             raise AssertionError("unknown workspace")
@@ -601,6 +611,8 @@ context_window = 200000
             file=repo/path
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_text("not sent")
+        assert dict(name="qa",type="directory") in api(browse,dict(path="docs/.claude/commands/"))["entries"]
+        assert not api(browse,dict(path="docs/.git"))["success"]
         (repo/".claude/commands/build.md").write_text('---\ndescription: "Build project"\n---\nprivate body')
         (repo/".claude/commands/qa/test.md").write_text('---\ndescription: incomplete')
         (repo/".claude/commands/link.md").symlink_to(tracked)
@@ -803,6 +815,7 @@ context_window = 200000
                 if mode=="app-server" and expected=="history-ok":
                     plan_observed.clear()
                     attachment_source=root
+                    assert api(f"/api/sessions/{root}/service-tier",dict(serviceTier="standard"))["ok"]
                     config_route=f"/api/sessions/{root}/collaboration-mode"
                     assert api(config_route,dict(mode="plan"))["ok"]
                     assert api("/api/sessions/"+root)["session"]["collaborationMode"]=="plan"
