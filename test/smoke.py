@@ -1241,6 +1241,14 @@ print('visible text')
         denied(writer, "ping_peer", 400, **ping, deliveryMode="invalid")
         running = dict(parallel, progress=dict(id=target_id, output="stream", steerable=True))
         api("poll", worker, running)
+        messages_url=f"/api/sessions/{leader}/messages"
+        assert api(settings,peers)["followUpDefault"]=="queue"
+        assert api(settings,admin,dict(followUpDefault="steer"),"PUT")["followUpDefault"]=="steer"
+        body=dict(localId="steer-a",text="steer by default",deliveryMode="default")
+        assert api(messages_url,peers,body)=={"ok":True}
+        incoming=api("poll",worker,running)["steer"]
+        assert incoming["text"]==body["text"]
+        assert api("poll",worker,dict(running,steer_ack=dict(id=incoming["id"],accepted=True))) is None
         for mode in ("auto", "steer"):
             sent = api("peer", writer, dict(name="ping_peer",arguments=dict(ping,deliveryMode=mode)))
             assert sent["deliveryMode"] == "steer" and sent["state"] == "pending"
@@ -1259,6 +1267,25 @@ print('visible text')
         assert followup["id"]=="hapi-receipt:"+queued["receipt"]["id"]
         api("poll",worker,dict(poll,report=dict(first_report,id=followup["id"])))
         assert api("poll", worker, poll) is None
+        assert api(messages_url,peers,body)["ok"]
+        assert api("poll",worker,poll) is None
+        for who,data,status in [(peers,dict(body,text="conflict"),409),(team,body,404),
+                                (peers,dict(body,localId="late",deliveryMode="steer"),409),
+                                (peers,dict(text="bad",scheduledAt=int(time.time()*1000)+60000),400),
+                                (peers,dict(body,scheduledAt=int(time.time()*1000)+8*86400000,localId="far"),400)]:
+            try:
+                api(messages_url,who,data)
+                raise AssertionError("unexpected message accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        scheduled_ms=int(time.time()*1000)+60000
+        queued_body=dict(localId="pending",text="later",scheduledAt=scheduled_ms,deliveryMode="default")
+        for _ in range(2):
+            assert api(messages_url,peers,queued_body)["ok"]
+        matching=[m for m in api("fleet?thread="+leader,peers)["messages"] if m.get("localId")=="pending"]
+        assert len(matching)==1 and matching[0]["scheduled"]==(scheduled_ms+999)//1000
+        api("sessions/"+matching[0]["id"]+"/cancel",peers,{})
+        assert api(settings,admin,dict(followUpDefault="queue"),"PUT")["followUpDefault"]=="queue"
         # Finish the workload while the Hub is down, then restart again before Runner pickup.
         gate=Path(directory)/"offline-release"
         offline=subprocess.Popen([binary,"job","run",leader,"offline","--label","offline",
