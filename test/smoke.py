@@ -1447,6 +1447,20 @@ print('visible text')
                 raise AssertionError("unexpected message accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==status
+        def check_branch(source,status=200,**options):
+            try:
+                child=api(f"/api/sessions/{source}/branch",peers,dict(requestId=str(uuid.uuid4()),
+                    agent="codex",instruction="continue here",**options))["sessionId"]
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+                return
+            assert status==200
+            job=api("poll",worker,poll)
+            assert job["id"]==child
+            api("poll",worker,dict(poll,report=dict(first_report,id=child,resume=str(uuid.uuid4()))))
+            return job["prompt"]
+        check_branch(leader,400,messageLocalId=lost["id"])
+        assert "unconfirmed" in check_branch(leader,messageLocalId="lost")
         upload_url=f"/api/sessions/{leader}/upload"
         payload=dict(filename="note.txt",mimeType="text/plain",content=base64.b64encode(b"hello").decode())
         temporary=api(upload_url,peers,payload)
@@ -1712,6 +1726,9 @@ print('visible text')
             import_history(tool_rows,flavor,ok=False)
             turn=api("fleet?thread="+record["sessionId"],peers)["messages"][0]
             assert turn["tools"]==[dict(id="t",title="Read",status="failed")] and "sensitive" not in str(turn)
+        check_branch(image_import["sessionId"],409)
+        ref=check_branch(record["sessionId"],messageId=turn["id"])
+        assert "Read" in ref and "failed" in ref and "response" in ref and "sensitive" not in ref
         original=identities+pair("import","first")
         result=import_history(original)
         assert result["status"]=="created" and result["added"]==1

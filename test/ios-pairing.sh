@@ -13,7 +13,18 @@ xcrun simctl install "$device" "$app"
 link='funfleet://bind?hub=https%3A%2F%2Fhub.example&code=ffpair1.00000000-0000-4000-8000-000000000000.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 for mode in cold warm; do
   xcrun simctl openurl "$device" "$link"
-  sleep 5
-  xcrun simctl spawn "$device" launchctl list | grep -F "$bundle" | grep -E '^[0-9]+'
+  echo "Waiting for $bundle on $mode launch"
+  for attempt in {1..30}; do
+    sleep 2
+    processes=$(xcrun simctl spawn "$device" launchctl list)
+    if awk -v bundle="$bundle" 'index($0,bundle) && $1 ~ /^[0-9]+$/ {print; found=1} END {exit !found}' <<<"$processes"; then
+      break
+    fi
+    if [[ $attempt == 30 ]]; then
+      grep -F "$bundle" <<<"$processes" || true
+      xcrun simctl spawn "$device" log show --last 2m --predicate 'process == "Runner"' | tail -30
+      exit 1
+    fi
+  done
   echo "Opened pairing URI on $mode launch"
 done

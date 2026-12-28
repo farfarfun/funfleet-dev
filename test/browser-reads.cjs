@@ -26,7 +26,7 @@ async function check(){
   const hub=spawn(resolve('target/debug/funfleet'),['hub'],{cwd:dir,env:{
     FUNFLEET_TOKEN:user,FUNFLEET_RUNNERS:JSON.stringify({test:runner})
   },stdio:'inherit'});
-  const browsers=[];
+  const browsers=[],pages=[];
   try{
     for(let i=0;i<100;i++){
       if((await fetch(origin+'/health').catch(()=>null))?.ok)break;
@@ -34,21 +34,21 @@ async function check(){
     }
     const poll={agents:['codex'],busy:false};
     await api('poll',poll,runner);
-    await api('sessions',{id,machine:'test',agent:'codex',prompt:'receipt-fixture'});
+    await api('sessions',{id,machine:'test',agent:'codex',title:'receipt-fixture',prompt:'receipt-fixture'});
     assert.equal((await api('poll',poll,runner)).id,id);
     await api('poll',{...poll,report:{id,success:true,output:'first reply',resume:randomUUID()}},runner);
     const current=async()=>(await api('fleet?exact='+id)).sessions[0];
     const row=await current();
     assert.equal(row.unread,1);
-    const pages=[];
+
     for(const engine of [chromium,firefox]){
       const browser=await engine.launch();
       browsers.push(browser);
       const page=await browser.newPage({viewport:{width:1440,height:960}});
       page.setDefaultTimeout(15000);
-      await login(page);
-      await page.getByText('● receipt-fixture',{exact:false}).first().waitFor();
       pages.push(page);
+      await login(page);
+      await page.getByRole('button',{name:/● receipt-fixture/}).or(page.getByText('● receipt-fixture')).first().waitFor();
     }
     const [reader,observer]=pages;
     const url=origin+'/api/sessions/'+id+'/read-state';
@@ -64,15 +64,18 @@ async function check(){
     const replay=reader.waitForResponse(res=>res.url()===url && res.status()===200);
     await login(reader);
     await replay;
-    await observer.getByText('● receipt-fixture',{exact:false}).first().waitFor({state:'hidden'});
+    await observer.getByRole('button',{name:/● receipt-fixture/}).or(observer.getByText('● receipt-fixture')).first().waitFor({state:'hidden'});
     assert.equal((await current()).unread,0);
     assert.equal((await current()).readState.readRevision,row.contentRevision);
     await api('sessions/'+id,{unread:true});
-    await observer.getByText('● receipt-fixture',{exact:false}).first().waitFor();
+    await observer.getByRole('button',{name:/● receipt-fixture/}).or(observer.getByText('● receipt-fixture')).first().waitFor();
     await observer.keyboard.press('Control+g');
     await observer.getByText('first reply').first().waitFor();
     assert.equal((await current()).readState.manualUnread,true);
     console.log('Hub, Chromium and Firefox synchronized receipts; private context replay preserved manual unread');
+  }catch(error){
+    for(const page of pages)console.error((await page.locator('body').ariaSnapshot()).replaceAll(user,'[redacted]').slice(0,1500));
+    throw error;
   }finally{
     for(const b of browsers)await b.close();
     hub.kill();
