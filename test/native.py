@@ -151,7 +151,7 @@ class Model(BaseHTTPRequestHandler):
                 if "toolu_read" not in text:
                     assert any(t["name"]=="read" for t in json.loads(text)["tools"])
                     event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_read",name="read",input={}))
-                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(filePath=str(repo/"example.txt")))))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(path=str(repo/"example.txt")))))
                     event("content_block_stop",index=0)
                     event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
                     event("message_stop")
