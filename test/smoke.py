@@ -1861,6 +1861,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         dict(window="private",remaining_fraction=0.42)])])))))
 """)
         agy.chmod(0o700)
+        subprocess.run(["git","init","-q",directory],check=True)
         processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
             cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_PROJECT":"1","FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_ACP":json.dumps(["antigravity"]),"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
