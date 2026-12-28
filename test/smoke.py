@@ -1560,6 +1560,29 @@ print('visible text')
             assert proc.returncode==code and credential not in proc.stdout+proc.stderr
             if code==0:
                 return json.loads(proc.stdout)
+        refs=f"/api/sessions/{sibling}/external-refs"
+        assert not api(settings,peers)["githubPrAwareness"]
+        peer_cli("link-pr","org/repo#8",code=1)
+        peer_cli("link-pr","https://github.com.evil/org/repo/pull/8",code=2)
+        assert api(settings,admin,dict(githubPrAwareness=True),method="PUT")["githubPrAwareness"]
+        denied(grant,"link_pr",400,input="org/repo#8",sessionId=outsider)
+        linked=subprocess.check_output([binary,"link-pr","Org/Repo#PR 8"],env={"FUNFLEET_PEER_TOKEN":grant},text=True,timeout=10)
+        assert linked.strip()==f"Linked Org/Repo#8 to session {sibling}",linked
+        ref,=api(refs,peers)["externalRefs"]
+        assert ref["source"]=="agent" and ref["url"]=="https://github.com/Org/Repo/pull/8"
+        assert api(f"/api/sessions/{sibling}",peers)["session"]["metadata"]["externalRefs"]==[ref]
+        assert not api(f"/api/sessions/{leader}/external-refs",peers)["externalRefs"]
+        secondary=dict(ref,number=9,url="https://github.com/Org/Repo/pull/9",role="secondary")
+        assert len(api(refs+"/upsert",peers,dict(ref=secondary))["externalRefs"])==2
+        assert api(refs+"/remove-primary",peers,method="POST")["externalRefs"][0]["number"]==9
+        for who,data,status in [(team,[],404),(peers,[ref,ref],400),(peers,[dict(ref,number=9)],400)]:
+            try:
+                api(refs,who,dict(externalRefs=data),method="PUT")
+                raise AssertionError("invalid PR references accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        assert not api(refs,peers,dict(externalRefs=[]),method="PUT")["externalRefs"]
+        api(settings,admin,dict(githubPrAwareness=False),method="PUT")
         peer_cli("ping-peer",leader,"hello",code=5)
         peer_cli("inspect-peer",outsider,code=1)
         peer_cli("inspect-peer",leader,"--limit","0",code=1)
