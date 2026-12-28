@@ -223,6 +223,29 @@ else:
         recordings=[]
         class Translator(BaseHTTPRequestHandler):
             def do_POST(self):
+                if self.path.startswith("/speech/"):
+                    provider=urllib.parse.urlsplit(self.path).path.split("/")[-1]
+                    raw=self.rfile.read(int(self.headers["Content-Length"]))
+                    recordings.append(raw)
+                    result=dict(text="录音草稿",language_code="zh")
+                    if provider=="deepgram":
+                        assert self.headers["Authorization"]=="Token fixture-deepgram"
+                        assert raw==b"recording" and self.headers["Content-Type"]=="audio/wav"
+                        assert urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)==dict(model=["voice-model"],smart_format=["true"],language=["zh-CN"])
+                        result=dict(results=dict(channels=[dict(alternatives=[dict(transcript="录音草稿")])]))
+                    elif provider=="elevenlabs":
+                        assert self.headers["xi-api-key"]=="fixture-elevenlabs" and not self.headers.get("Authorization")
+                        assert b'name="model_id"' in raw and b'name="language_code"' in raw and b"zh-CN" not in raw
+                    else:
+                        assert self.headers["Authorization"]=="Bearer fixture-"+provider
+                        if provider=="openai":
+                            assert b'name="languages[]"' in raw and b"zh-cn" in raw
+                        else:
+                            assert b'name="language"' in raw and b"zh-CN" not in raw
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(json.dumps(result).encode())
+                    return
                 if self.path=="/v1/audio/transcriptions":
                     assert self.headers["Authorization"]=="Bearer voice-fixture"
                     raw=self.rfile.read(int(self.headers["Content-Length"]))
@@ -258,6 +281,12 @@ else:
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
             "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}
+        extra_services=["openai","deepgram","groq","elevenlabs"]
+        for service in extra_services:
+            prefix=f"FUNFLEET_{service.upper()}_TRANSCRIPTION"
+            hub_env[prefix+"_URL"]=f"http://127.0.0.1:{translator.server_port}/speech/{service}"
+            hub_env[prefix+"_KEY"]="fixture-"+service
+            hub_env[prefix+"_MODEL"]="voice-model"
         def start_hub():
             processes.append(subprocess.Popen([binary,"hub"],cwd=directory,env=hub_env))
             until(lambda:api("fleet"))
@@ -276,7 +305,7 @@ else:
             try:
                 with urllib.request.urlopen(request,timeout=5) as res:
                     assert res.status==status and res.headers["cache-control"]=="no-store"
-                    assert json.load(res)==dict(text="录音草稿",language="zh")
+                    assert json.load(res)==(dict(text="录音草稿") if provider=="deepgram" else dict(text="录音草稿",language="zh"))
             except urllib.error.HTTPError as exc:
                 assert exc.code==status and b"voice-fixture" not in exc.read(),exc.code
         transcribe(node,401)
@@ -288,6 +317,10 @@ else:
         assert not recordings
         transcribe(admin,200)
         assert len(recordings)==1
+        assert {p["id"] for p in api(voice+"/providers")["providers"]}==set(extra_services+["openai-compatible"])
+        for service in extra_services:
+            transcribe(admin,200,provider=service)
+        assert len(recordings)==5
         legacy=api("fleet?thread=legacy")
         assert legacy["messages"][0]["prompt"]=="old"
         assert legacy["sessions"][0]["title"]=="old" and legacy["sessions"][0]["metadata"]["summary"] is None
