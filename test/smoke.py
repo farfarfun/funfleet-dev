@@ -202,6 +202,23 @@ else:
                 assert res.headers["cache-control"]=="no-store"
                 return json.load(res)["token"]
         owner_jwt,team_jwt=exchange(admin),exchange(team)
+        old=api("/api/pairing",team,{})["code"]
+        invitation=api("/api/pairing",team,{})
+        code=invitation["code"]
+        assert invitation["expiresIn"]==300 and code.startswith("ffpair1.") and team not in code
+        paired=api("/api/auth",data=dict(pairingCode=code))["token"]
+        assert not api("fleet",paired)["owner"]
+        for path,who,data,status in [
+            ("/api/pairing",paired,{},401),("/api/pairing",node,{},401),
+            ("/api/auth",admin,dict(pairingCode=old),401),
+            ("/api/auth",admin,dict(pairingCode=code),401),
+            ("/api/auth",admin,dict(pairingCode=code,accessToken=admin),400),
+            ("fleet",code,None,401)]:
+            try:
+                api(path,who,data)
+                raise AssertionError("unexpected pairing access")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
         devices="/api/devices/register"
         install=dict(deviceId="fixture",token="abc",platform="phone")
         push_key=base64.b64encode(bytes(range(32))).decode()
