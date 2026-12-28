@@ -38,6 +38,7 @@ read_observed = threading.Event()
 plan_observed = threading.Event()
 xhigh_observed = threading.Event()
 peer_observed = threading.Event()
+spawn_observed = threading.Event()
 ping_observed = threading.Event()
 mention_observed = threading.Event()
 peer_target = str(uuid.uuid4())
@@ -105,13 +106,17 @@ class Model(BaseHTTPRequestHandler):
             item = dict(id="msg_1", type="message", role="assistant", content=[
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
-            if any(marker in text for marker in ("native-peer-check","native-peer-write","native-mention-check")):
+            spawning = "native-peer-spawn" in text and "Peer reply from /sessions/" not in text
+            if spawning or any(marker in text for marker in ("native-peer-check","native-peer-write","native-mention-check")):
                 inspecting = "native-mention-check" in text
                 writing = "native-peer-write" in text
                 tool = "ping_peer" if writing else "list_peers"
                 arguments = (dict(sessionId=peer_target, wake=True, message="fixture delivery")
                              if writing else dict(includeInactive=True))
                 request = json.loads(text)
+                if spawning:
+                    tool="spawn_peer"
+                    arguments=dict(name="MCP child",message="fixture child request",replyVia="hub")
                 if inspecting:
                     prompt = next((part["text"] for item in request["input"] if item.get("role") == "user"
                                    for part in item["content"] if "native-mention-check" in part.get("text","")), "")
@@ -120,7 +125,9 @@ class Model(BaseHTTPRequestHandler):
                     arguments = dict(sessionId=prompt.split("@",1)[1].split()[0])
                 outputs = [i for i in request["input"] if i.get("call_id")=="call_peer" and i.get("type")=="function_call_output"]
                 if outputs:
-                    if inspecting and peer_target in str(outputs) and "native-peer-check" in str(outputs):
+                    if spawning and "sessionId" in str(outputs) and "queue" in str(outputs):
+                        spawn_observed.set()
+                    elif inspecting and peer_target in str(outputs) and "native-peer-check" in str(outputs):
                         mention_observed.set()
                     elif writing and "sessionId" in str(outputs) and peer_target in str(outputs):
                         ping_observed.set()
@@ -726,6 +733,19 @@ context_window = 200000
         delivery = wait_for(delivered)
         assert delivery["state"] == "done" and delivery["prompt"] == f"From: /sessions/{writer}\n\nfixture delivery", delivery
         print("Codex MCP authorized delivery resumed its parent", flush=True)
+        sender=str(uuid.uuid4())
+        api("sessions",dict(id=sender,agent="codex",machine="test",prompt="native-peer-spawn",allowPeerWrites=True))
+        def replied():
+            messages=api("fleet?thread="+sender)["messages"]
+            return messages if len(messages)>=2 and messages[0]["state"] in ("done","failed") else None
+        reply,original=wait_for(replied)
+        assert spawn_observed.is_set() and original["state"]=="done" and any("spawn_peer" in t["title"] for t in original["tools"])
+        assert reply["state"]=="done" and reply["sentFrom"]=="hapi-system" and "ack-turn-one" in reply["prompt"]
+        child=reply["prompt"].split("/sessions/",1)[1].split()[0]
+        assert str(uuid.UUID(child))==child
+        child_turn=api("fleet?thread="+child)["messages"][0]
+        assert child_turn["prompt"]=="fixture child request" and child_turn["state"]=="done"
+        print("Codex MCP spawned a child and resumed on the Hub receipt",flush=True)
         active=str(uuid.uuid4())
 
         def current():
