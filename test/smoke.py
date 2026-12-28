@@ -989,6 +989,12 @@ else:
                 assert api(reopen,admin,{})==dict(ok=True,sessionId=blank,resumed=resumed)
             assert api("poll",other,capable) is None
             assert api(archive,admin,{})==dict(ok=True)
+            try:
+                api(restore,admin,dict(permissionMode="plan"))
+                raise AssertionError("Claude permission mode applied to Codex")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+            assert api("fleet?exact="+blank)["sessions"][0]["archived"]==1
             for body in (None,{}):
                 assert api(restore,admin,body,method="POST")==dict(type="success",sessionId=blank)
             assert api("poll",other,capable) is None
@@ -1628,7 +1634,8 @@ print('visible text')
             api("sessions",admin,initial)
             until(lambda:cli("inspect-peer",sid)["session"]["state"]=="done")
             changed="default" if planned else "plan"
-            assert api(f"/api/sessions/{sid}/permission-mode",admin,dict(mode=changed))["ok"]
+            assert api(f"/api/sessions/{sid}/archive",admin,{})["ok"]
+            assert api(f"/api/sessions/{sid}/resume",admin,dict(permissionMode=changed))==dict(type="success",sessionId=sid)
             assert api("sessions",admin,initial)["id"]==sid
             try:
                 api("sessions",admin,dict(initial,launchPlan=not planned))
