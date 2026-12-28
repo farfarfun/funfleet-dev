@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 
 binary = Path("target/debug/funfleet").resolve()
-admin, node, other = (uuid.uuid4().hex for _ in range(3))
+admin, node, other, team, runner = (uuid.uuid4().hex for _ in range(5))
 
 
 def api(path, token=admin, data=None, method=None):
@@ -69,6 +69,7 @@ else:
     processes = []
     try:
         processes.append(subprocess.Popen([binary, "hub"], cwd=directory, env={
+            "FUNFLEET_NAMESPACES": json.dumps({"team":{"token":team,"runners":{"alpha":runner}}}),
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}))
         until(lambda: api("fleet"))
         try:
@@ -94,6 +95,12 @@ else:
         for _ in range(2):
             assert api("sessions", admin, task)["id"] == task["id"]
         assert api("poll", other, poll) is None
+        assert not api("fleet", team)["machines"]
+        assert api("poll", runner, poll) is None
+        assert not api("fleet?thread=" + task["id"], team)["messages"]
+        api("sessions", team, dict(task, prompt="isolated"))
+        assert api("poll", runner, poll)["prompt"] == "isolated"
+        assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
         processes.append(subprocess.Popen([binary, "runner", "start", directory],
             cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory, "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")

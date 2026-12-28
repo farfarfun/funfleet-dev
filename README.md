@@ -56,3 +56,7 @@ Codex 使用只读沙箱，Claude Code 不启用内置工具，Pi 禁用工具�
     funfleet ping-peer <thread> --wake --message-file -
 
 读取标准输入时以 EOF 结束。未设置 --wake 时只接受向排队中或运行中的会话追加消息。不要向 Runner 或 Agent 提供控制台令牌。
+
+## 可选命名空间
+
+可通过 Hub 环境变量 FUNFLEET_NAMESPACES 配置额外空间。JSON 的键为小写字母、数字或连字符组成的空间名，值包含 token 和 runners 两个字段，分别对应独立的控制台令牌和机器令牌映射。所有令牌至少 32 字符，跨空间也不能重复。各空间使用独立的 funfleet-空间名.sqlite，默认空间保留 funfleet.sqlite。不要将凭据写入仓库。若在同一台机器运行不同空间的 Runner，请隔离系统用户、工作目录和原生 Agent 数据。
