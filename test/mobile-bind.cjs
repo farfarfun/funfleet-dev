@@ -80,6 +80,36 @@ async function bind() {
 `);
         await runFlow('preview.yaml');
         assert.equal(submitted,false,'Android share must remain a local draft');
+        const filename='funfleet-'+randomUUID()+'.png';
+        const image='/sdcard/Pictures/'+filename;
+        writeFileSync(filename,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+        execFileSync('adb',['push',filename,image]);
+        execFileSync('adb',['shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+image]);
+        const images='content://media/external/images/media';
+        let id;
+        for(let i=0;i<20 && !id;i++){
+            const rows=execFileSync('adb',['shell','content','query','--uri',images,'--projection','_id:_display_name'],{encoding:'utf8'});
+            id=rows.split('\n').find(row=>row.includes(filename))?.match(/_id=(\d+)/)?.[1];
+            if(!id) await new Promise(resolve=>setTimeout(resolve,500));
+        }
+        assert.ok(id,'shared image missing from MediaStore');
+        const uri=images+'/'+id;
+        execFileSync('adb',['shell','am','start','-W','-a','android.intent.action.SEND','-t','image/png',
+            '--eu','android.intent.extra.STREAM',uri,'-d',uri,'--grant-read-uri-permission','-n',bundle+'/.MainActivity']);
+        writeFileSync('file.yaml',`appId: ${bundle}
+---
+- extendedWaitUntil:
+    visible: "(?s).*收到分享文件.*"
+    timeout: 20000
+- assertNotVisible: "(?s).*shared[.]png.*"
+- tapOn: "(?s).*收到分享文件.*"
+- extendedWaitUntil:
+    visible: "(?s).*shared[.]png.*"
+    timeout: 15000
+- assertNotVisible: "(?s).*收到分享文件.*"
+`);
+        await runFlow('file.yaml');
+        assert.equal(submitted,false,'Android file share must remain a local attachment');
     }
     console.log('Mobile client exchanged a single-use pairing code and loaded the Rust Hub');
 }
