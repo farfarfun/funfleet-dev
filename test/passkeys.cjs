@@ -154,7 +154,7 @@ const {join,resolve} = require('node:path');
     const latest=(await api('passkeys','GET',user)).passkeys[0];
     await api('passkeys/'+latest.id,'DELETE',user);
     await api(bridge+'exchange','POST',null,revoked,401);
-    const context=page.context();
+    const context=await browser.newContext();
     const opener=await context.newPage();
     let credential;
     await context.route(origin+'/**',async route=>{
