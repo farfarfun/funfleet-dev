@@ -405,12 +405,14 @@ max_context_size = 200000
         picture=Path(tmp)/"history-image.png"
         picture.write_bytes(base64.b64decode(sample_png()))
         for agent,folder,command in [
-            ("codex",home/"sessions",["codex","exec","--sandbox","read-only","--image",str(picture),"native-import-marker"]),
+            ("codex",home/"sessions",["codex","exec","--sandbox","read-only","--image",str(picture),"-"]),
             ("pi",pi/"sessions",["pi","--no-tools","--no-extensions","--no-mcp","-p","native-import-marker"]),
             ("claude",Path(tmp)/".claude"/"projects",["claude","-p","native-import-marker","--tools",""]),
         ]:
             before=set(folder.rglob("*.jsonl"))
-            subprocess.run(command,cwd=tmp,env={k:v for k,v in env.items() if not k.startswith("FUNFLEET_")},capture_output=True,check=True,timeout=50)
+            proc=subprocess.run(command,cwd=tmp,env={k:v for k,v in env.items() if not k.startswith("FUNFLEET_")},
+                input=b"native-import-marker" if agent=="codex" else None,capture_output=True,timeout=50)
+            assert proc.returncode==0,(agent,proc.returncode,proc.stderr[-512:])
             files=[p for p in set(folder.rglob("*.jsonl"))-before if "native-import-marker" in p.read_text()]
             assert len(files)==1,(agent,len(files))
             command=[binary,"import",agent,tmp,files[0],"--include-tools"]
