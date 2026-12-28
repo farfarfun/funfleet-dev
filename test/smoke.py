@@ -712,7 +712,7 @@ else:
         denied(grant,"ping_peer",403,sessionId=outsider,message="cross group",wake=True)
         denied(grant,"ping_peer",409,sessionId=leader,message="no wake")
         denied(grant,"ping_peer",400,sessionId=leader,message="From: /sessions/"+outsider,wake=True)
-        created=api("peer",grant,dict(name="spawn_peer",arguments=dict(name="Review",message="check")))
+        created=api("peer",grant,dict(name="spawn_peer",arguments=dict(name="Review",message="check",replyVia="hub")))
         child_id=created["sessionId"]
         info=api("fleet?exact="+child_id,peers)["sessions"][0]
         assert info["metadata"]["groupLeaderId"]==leader
@@ -734,6 +734,31 @@ else:
         child_key=api("poll",worker,dict(poll,peers=True))["peer_token"]
         denied(child_key,"spawn_peer",403,message="recursive")
         denied(grant,"spawn_peer",401,message="expired")
+        receipt_url=f"/api/sessions/{child_id}/receipts"
+        register=dict(parentSessionId=sibling,taskLocalId=child_id,kind="turn_end")
+        receipt=api(receipt_url,peers,register)["receipt"]
+        assert created["receipt"]==receipt and receipt["state"]=="pending"
+        for who,body,status in [(team,register,404),(peers,dict(register,taskLocalId=outsider),404),
+                                (peers,dict(register,parentSessionId=child_id),400),(worker,register,401)]:
+            try:
+                api(receipt_url,who,body)
+                raise AssertionError("invalid session receipt")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        reply_text='review "ready"\n归档'
+        api("poll",worker,dict(poll,report=dict(first_report,id=child_id,output=reply_text)))
+        deliveries=[]
+        for _ in range(4):
+            turn=api("poll",worker,poll)
+            if turn["id"].startswith("hapi-receipt:"):
+                deliveries.append(turn["id"])
+                assert json.loads(turn["prompt"].split("\n",1)[1])==reply_text
+                assert turn["resume"]==first_report["resume"]
+            api("poll",worker,dict(poll,report=dict(first_report,id=turn["id"])))
+        assert deliveries==["hapi-receipt:"+receipt["id"]]
+        final_receipt=api(receipt_url,peers,register)["receipt"]
+        assert final_receipt["state"]=="delivered" and final_receipt["deliveredAt"]>=receipt["createdAt"]
+        assert api("poll",worker,poll) is None
     finally:
         for process in reversed(processes):
             process.terminate()

@@ -135,3 +135,5 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 在模型设置中开启「允许会话协作写入（仅本轮）」后，该轮可通过 MCP 使用 `spawn_peer` 和 `ping_peer`，合计最多 4 次成功入队。限同组、同机、同一工作目录配置和 Agent。向空闲会话发送需明确 wake，独立工作树中的会话不能派生。新任务不继承写入权限。Agent 自身权限策略仍可能拒绝工具调用。
 
 会话内也可使用 `funfleet ping-peer --list --all`、`search-peers`、`inspect-peer`。授权后可用 `funfleet spawn-peer --name 审阅 任务描述`、`funfleet ping-peer 会话ID --wake 消息`。未指定 --wake 时拒绝激活空闲会话，退出码为 5。会话凭据优先于控制台凭据。
+
+在授权的 MCP 发送或派生参数中指定 `"replyVia":"hub"`，Hub 将在目标任务结束且调用方可续聊时，将带来源的回复作为新一轮输入，可能产生费用。每个父会话最多等待 50 条，7 天过期。引用最多 8000 个字符，并受 UTF-8 字节上限限制。
