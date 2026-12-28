@@ -1287,6 +1287,26 @@ print('visible text')
             assert api(messages_url,peers,queued_body)["ok"]
         matching=[m for m in api("fleet?thread="+leader,peers)["messages"] if m.get("localId")=="pending"]
         assert len(matching)==1 and matching[0]["scheduled"]==(scheduled_ms+999)//1000
+        latest=api(messages_url+"?limit=3",peers)
+        page=latest["page"]
+        assert page["direction"]=="latest" and page["hasMore"] and not page["reset"]
+        assert any(row["localId"]=="pending" for row in latest["messages"])
+        cursor=f'{page["nextBeforeSeq"]}&beforeAt={page["nextBeforeAt"]}'
+        older=api(messages_url+"?limit=3&beforeSeq="+cursor,peers)
+        assert older["page"]["direction"]=="before"
+        position=lambda m:(m["invokedAt"] or m["createdAt"],m["seq"])
+        assert position(older["messages"][-1])<(page["nextBeforeAt"],page["nextBeforeSeq"])
+        assert older["messages"]==sorted(older["messages"],key=position)
+        assert all(m["content"]["role"] in ("agent","user") for m in latest["messages"])
+        catch_up=f'?limit=2&afterSeq={page["nextBeforeSeq"]}&afterAt={page["nextBeforeAt"]}&epoch={page["epoch"]}'
+        bounded=api(messages_url+catch_up+f'&untilSeq={page["snapshotHeadSeq"]}&untilAt={page["snapshotHeadAt"]}',peers)
+        assert bounded["page"]["direction"]=="after" and len(bounded["messages"])==2 and not bounded["page"]["hasMore"]
+        for query in ("limit=201","beforeSeq=1","untilSeq=1&untilAt=1","epoch=2","afterAt=1&afterSeq=1&beforeAt=2&beforeSeq=2"):
+            try:
+                api(messages_url+"?"+query,peers)
+                raise AssertionError("invalid cursor accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         status=queued_state()
         assert status["queuedLocalIds"]==["pending"] and not status["indeterminateLocalIds"]
         assert len(status["invokedLocalMessages"])==1
@@ -1295,6 +1315,9 @@ print('visible text')
         for _ in range(2):
             assert api(messages_url+"/"+matching[0]["id"],peers,method="DELETE")==dict(status="cancelled",localId="pending")
         assert not queued_state()["queuedLocalIds"]
+        reset=api(messages_url+catch_up,peers)
+        assert reset["page"]["reset"] and reset["page"]["direction"]=="latest"
+        assert all(m["localId"]!="pending" for m in reset["messages"])
         consumed=api(messages_url+"/"+target_id,peers,method="DELETE")
         assert consumed["status"]=="invoked" and consumed["message"]["id"]==target_id
         for endpoint,who,data,method,status_code in [
