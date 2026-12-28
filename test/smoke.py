@@ -1568,6 +1568,7 @@ print('visible text')
         denied(grant,"link_pr",400,input="org/repo#8",sessionId=outsider)
         linked=subprocess.check_output([binary,"link-pr","Org/Repo#PR 8"],env={"FUNFLEET_PEER_TOKEN":grant},text=True,timeout=10)
         assert linked.strip()==f"Linked Org/Repo#8 to session {sibling}",linked
+        subprocess.check_output([binary,"link-pr","https://github.com/org/repo/pull/8?tracking=private#notes"],env={"FUNFLEET_PEER_TOKEN":grant},text=True,timeout=10)
         ref,=api(refs,peers)["externalRefs"]
         assert ref["source"]=="agent" and ref["url"]=="https://github.com/Org/Repo/pull/8"
         assert api(f"/api/sessions/{sibling}",peers)["session"]["metadata"]["externalRefs"]==[ref]

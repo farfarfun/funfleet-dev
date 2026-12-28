@@ -144,7 +144,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，Actions 52257941336 已通过冒烟验证。GET 消息历史新增时间和序号双游标、快照上界、待处理消息置顶与过期游标重置，通过 Actions 52258641894。使用任务时间与行号映射，输出变化会保守地重置历史。最新页包含当前回复或向前追至实际末尾时才返回可读修订，历史与部分追赶不返回，通过 Actions 52258854861。新增上下文定位，返回目标前后各 20 条和待处理本地消息，已通过 Actions 52260150772 的 smoke。新增 tool-call:ID 上下文定位和工具调用结果，工具内容沿用双端显式启用限制，已通过 Actions 52261190790。新增带 localId 的转向历史、排队消息转向、投递中取消保护与不确定投递显式重试，通过 Actions 52262276172 冒烟检查。转向仅支持 Codex。新增 Hub 分配未提供的 localId、标记 webapp 来源和接收时间，精度为秒，旧转向沿用本轮开始时间，已通过 Actions 52262768267 冒烟检查。大附件、SSE 消息逐条回传、原生游标一致性仍有缺口。
 
-119、113、118 新增默认关闭的 githubPrAwareness、运行中任务 link-pr 与 external-refs 查询、替换、更新和移除主关联，仅限 github.com，最多 32 条，不请求 GitHub。Flutter 支持开启、显示主关联，待验。企业域名、状态刷新和检查结果未实现。
+119、113、118 新增默认关闭的 githubPrAwareness、运行中任务 link-pr 与 external-refs 查询、替换、更新和移除主关联，仅限 github.com，最多 32 条，不请求 GitHub。52359547389 的 Flutter 测试通过开关保存。新增主关联来源展示、可选中地址和命令行丢弃查询参数，待验。企业域名、状态刷新和检查结果未实现。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 
