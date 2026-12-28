@@ -68,6 +68,10 @@ class Model(BaseHTTPRequestHandler):
             answer="missing attachment"
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
+        if "native-command-arg" in text:
+            answer="command expanded" if "command-body-marker native-command-arg" in text else "unexpanded command"
+        if "native-skill-arg" in text:
+            answer="skill expanded" if "skill-body-marker" in text else "unexpanded skill"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
         if "native-steer-instruction" in text:
@@ -506,6 +510,19 @@ context_window = 200000
         assert commands["output"]=="/@team/tools:new\0"+choice+"\0/tools:new",commands
         plugin_manifest=index.read_bytes()
         index.unlink()
+        (repo/".claude/commands/build.md").write_text("---\ndescription: Build project\n---\ncommand-body-marker $ARGUMENTS\n")
+        (repo/".agents/skills/format/SKILL.md").write_text("---\nname: format\ndescription: Format sources\n---\nskill-body-marker\n")
+        for flavor,prompt,expected in [("claude","/build native-command-arg","command expanded"),
+                                       ("codex","$format native-skill-arg","skill expanded")]:
+            selection=str(uuid.uuid4())
+            api("sessions",dict(id=selection,agent=flavor,machine="test",workspace="docs",prompt=prompt))
+            def selection_result():
+                row=api("fleet?thread="+selection)["messages"][0]
+                return row if row["state"] in ("done","failed") else None
+            row=wait_for(selection_result)
+            print("Native selection",flavor,row["state"],row["output"][:100],flush=True)
+            assert row["state"]=="done" and row["output"]==expected,row
+        (repo/".agents/skills/format/SKILL.md").write_text("not sent")
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
             "--name","isolated CLI","--session-type","worktree","--dir","default","prompt-turn-one"],
             cwd=tmp,env={"FUNFLEET_TOKEN":token},timeout=10))["thread"]
