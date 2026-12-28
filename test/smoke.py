@@ -93,13 +93,18 @@ if sys.argv[1:] == ["app-server"]:
     info=dict(threadId=thread,turnId="turn")
     emit(method="item/agentMessage/delta",params=dict(info,delta="partial"))
     emit(method="item/started",params=dict(info,item=dict(type="commandExecution",id="cmd",command="pwd")))
-    emit(method="item/completed",params=dict(info,item=dict(type="commandExecution",id="cmd",aggregatedOutput="/fixture",durationMs=153,exitCode=0)))
+    for delta in ["/fi","xt"]:
+        emit(method="item/commandExecution/outputDelta",params=dict(info,itemId="cmd",delta=delta))
+    emit(method="item/commandExecution/outputDelta",params=dict(info,itemId="unknown",delta="private"))
+    emit(method="item/commandExecution/outputDelta",params=dict(info,turnId="old",itemId="cmd",delta="private"))
     emit(id=10,method="item/commandExecution/requestApproval",params=info)
     assert read()["result"]["decision"]=="decline"
     emit(id=11,method="item/tool/requestUserInput",params=dict(info,questions=[
         dict(id="secret",isSecret=True,question="password"),
         dict(id="color",question="Choose a color",options=[dict(label="Blue")])]))
     assert read()==dict(id=11,result=dict(answers=dict(color=dict(answers=["Blue"]))))
+    emit(method="item/completed",params=dict(info,item=dict(type="commandExecution",id="cmd",aggregatedOutput="/fixture",durationMs=153,exitCode=0)))
+    emit(method="item/commandExecution/outputDelta",params=dict(info,itemId="cmd",delta="too late"))
     optional=dict(type="agentMessage",id="optional",delivery="async",questions=[
         dict(title="Secret",isSecret=True),dict(title="Material?",options=["Oak","Steel"]),dict(title="Skip?")])
     for _ in range(2):
@@ -1022,6 +1027,7 @@ print('visible text')
         q=api("fleet")["approvals"][0]
         assert q["task"]==question_id and q["question"]==1 and "Choose a color" in q["details"]
         assert api("fleet?thread="+question_id)["messages"][0]["output"]=="partial"
+        assert api("fleet?thread="+question_id)["messages"][0]["tools"]==[dict(id="cmd",title="commandExecution",status="in_progress",command="pwd",output="/fixt")]
         route="sessions/"+question_id+"/decision"
         try:
             api(route,admin,dict(key=q["key"],allow=True))
