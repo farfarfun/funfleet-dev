@@ -1362,7 +1362,7 @@ else:
         pane=Path(directory)/"tmux"
         pane.write_text("""#!/usr/bin/python3
 import os,sys
-assert sys.argv[1:]==['display-message','-p','-t','%42','#{pane_width}x#{pane_height}',';','capture-pane','-p','-t','%42']
+assert sys.argv[1:]==['display-message','-p','-t','%42','#{pane_width}x#{pane_height}',';','capture-pane','-pe','-t','%42']
 assert not any(k.startswith('FUNFLEET_') for k in os.environ)
 print('80x24')
 print('visible text')
@@ -1409,7 +1409,7 @@ print('visible text')
         # Keep the real server separate from any existing tmux server on the runner.
         tmux_env=dict(PATH="/usr/bin:/bin",HOME=directory,TMUX_TMPDIR=directory,LANG="C.UTF-8")
         target=subprocess.check_output(["tmux","-f","/dev/null","new-session","-d","-P","-F","#{pane_id}",
-            "-x","80","-y","10","printf 'old-history\\n'; seq 1 20; printf '\\033[1;31mvisible-终端\\033[0m\\n'; exec cat"],
+            "-x","80","-y","10","printf 'old-history\\n'; seq 1 20; printf '\\033[1;3;4;31mvisible-终端\\033[0m\\n'; exec cat"],
             env=tmux_env,text=True,timeout=8).strip()
         sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target,"--color"],env=dict(tmux_env,**local_env))
         try:
@@ -1418,7 +1418,7 @@ print('visible text')
             assert frame["readOnly"] and "old-history" not in frame["text"]
             assert (frame["cols"],frame["rows"])==(80,10)
             assert "\x1b" not in frame["text"] and "".join(r["text"] for r in frame["runs"])==frame["text"]
-            assert any("visible-终端" in r["text"] and r["fg"]==0x800000 and r["bold"] for r in frame["runs"])
+            assert any("visible-终端" in r["text"] and r["fg"]==0x800000 and r["bold"] and r["italic"] and r["underline"] for r in frame["runs"])
             subprocess.run(["tmux","resize-window","-x","92","-y","12"],env=tmux_env,check=True,timeout=5)
             subprocess.run(["tmux","send-keys","-t",target,"refresh-line","Enter"],env=tmux_env,check=True,timeout=5)
             until(lambda:"refresh-line" in api(screen,owner_jwt)["text"])
