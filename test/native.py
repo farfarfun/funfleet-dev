@@ -35,6 +35,7 @@ def has_image(request):
 
 peer_observed = threading.Event()
 ping_observed = threading.Event()
+mention_observed = threading.Event()
 peer_target = str(uuid.uuid4())
 allow_completion = threading.Event()
 claude_complete = threading.Event()
@@ -74,15 +75,24 @@ class Model(BaseHTTPRequestHandler):
             item = dict(id="msg_1", type="message", role="assistant", content=[
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
-            if "native-peer-check" in text or "native-peer-write" in text:
+            if any(marker in text for marker in ("native-peer-check","native-peer-write","native-mention-check")):
+                inspecting = "native-mention-check" in text
                 writing = "native-peer-write" in text
                 tool = "ping_peer" if writing else "list_peers"
                 arguments = (dict(sessionId=peer_target, wake=True, message="fixture delivery")
                              if writing else dict(includeInactive=True))
                 request = json.loads(text)
+                if inspecting:
+                    prompt = next((part["text"] for item in request["input"] if item.get("role") == "user"
+                                   for part in item["content"] if "native-mention-check" in part.get("text","")), "")
+                    assert f'@{peer_target} @"example.txt"' in prompt
+                    tool = "inspect_peer"
+                    arguments = dict(sessionId=prompt.split("@",1)[1].split()[0])
                 outputs = [i for i in request["input"] if i.get("call_id")=="call_peer" and i.get("type")=="function_call_output"]
                 if outputs:
-                    if writing and "sessionId" in str(outputs) and peer_target in str(outputs):
+                    if inspecting and peer_target in str(outputs) and "native-peer-check" in str(outputs):
+                        mention_observed.set()
+                    elif writing and "sessionId" in str(outputs) and peer_target in str(outputs):
                         ping_observed.set()
                     elif not writing and "sessions" in str(outputs) and "caller" in str(outputs):
                         peer_observed.set()
@@ -311,6 +321,13 @@ max_context_size = 200000
         wait_for(lambda: api("fleet?thread="+active)["messages"][0]["state"] in ("done","failed"))
         peer_result=api("fleet?thread="+active)["messages"][0]
         assert peer_observed.is_set() and peer_result["state"]=="done" and any("list_peers" in t["title"] for t in peer_result["tools"]),peer_result
+        reader = str(uuid.uuid4())
+        api("sessions",dict(id=reader,agent="codex",machine="test",parentSessionId=peer_target,
+                            prompt=f'native-mention-check @{peer_target} @"example.txt"'))
+        wait_for(lambda: api("fleet?thread="+reader)["messages"][0]["state"] in ("done","failed"))
+        inspected = api("fleet?thread="+reader)["messages"][0]
+        assert mention_observed.is_set() and inspected["state"]=="done", inspected
+        assert any("inspect_peer" in t["title"] for t in inspected["tools"]), inspected
         writer = str(uuid.uuid4())
         api("sessions", dict(id=writer, agent="codex", machine="test", prompt="native-peer-write",
                              parentSessionId=peer_target, allowPeerWrites=True))
