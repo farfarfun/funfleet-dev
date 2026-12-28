@@ -142,7 +142,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，原生 TUI、交互选择器、终端审批和远程 Shell 尚未验证。
 
-104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
+104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux 的当前屏幕、滚动历史隔离、中文刷新与进程异常退出后过期等待验证。远程输入、交互式 PTY、颜色与尺寸同步仍未验证。
 
 095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。Actions 52246022088 验证系统唤醒提示及终止时 Hub 离线、两次重启后单次投递。Windows 使用仅等待权限的进程句柄，macOS 核对进程启动时间。新增登记后启动前的双向确认。Actions 52247406599 通过 Windows x64 和 macOS ARM64 独立执行与进程监视，Actions 52246930491 通过父端取消与 30 秒真实心跳，迟到的登记请求与合并竞态未验证。
 

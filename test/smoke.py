@@ -672,6 +672,33 @@ print('visible text')
             raise AssertionError("terminal screen retained after disconnect")
         except urllib.error.HTTPError as exc:
             assert exc.code==404
+        # Keep the real server separate from any existing tmux server on the runner.
+        tmux_env=dict(PATH="/usr/bin:/bin",HOME=directory,TMUX_TMPDIR=directory,LANG="C.UTF-8")
+        target=subprocess.check_output(["tmux","-f","/dev/null","new-session","-d","-P","-F","#{pane_id}",
+            "-x","80","-y","10","printf 'old-history\\n'; seq 1 20; echo 'visible-终端'; exec cat"],
+            env=tmux_env,text=True,timeout=8).strip()
+        sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target],env=dict(tmux_env,**local_env))
+        try:
+            until(lambda:"visible-终端" in api(screen,owner_jwt)["text"])
+            frame=api(screen,owner_jwt)
+            assert frame["readOnly"] and "old-history" not in frame["text"]
+            subprocess.run(["tmux","send-keys","-t",target,"refresh-line","Enter"],env=tmux_env,check=True,timeout=5)
+            until(lambda:"refresh-line" in api(screen,owner_jwt)["text"])
+            sharing.kill()
+            sharing.wait(timeout=5)
+            def frame_expired():
+                try:
+                    api(screen,owner_jwt)
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==404
+                    return True
+                return False
+            until(frame_expired)
+        finally:
+            if sharing.poll() is None:
+                sharing.kill()
+                sharing.wait()
+            subprocess.run(["tmux","kill-server"],env=tmux_env,timeout=5)
         jobs=f"/api/sessions/{peer}/jobs"
         entry=jobs+"/build-fixture"
         generation=str(uuid.uuid4())
