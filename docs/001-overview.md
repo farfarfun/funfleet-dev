@@ -146,7 +146,9 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 119、113、118 新增默认关闭的 githubPrAwareness、运行中任务 link-pr 与 external-refs 查询、替换、更新和移除主关联，仅限 github.com，最多 32 条，不请求 GitHub。52359547389 的 Flutter 测试通过开关保存。新增主关联来源展示、可选中地址和命令行丢弃查询参数。52359547389 的 smoke 验证任务自身关联、跨空间拒绝、替换校验和移除，52359892015 的 Flutter 测试通过来源展示，同轮 smoke 验证去掉查询参数与忽略仓库名大小写去重。企业域名、状态刷新和检查结果未实现。
 
-036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其他模式与 Agent 尚未支持。新增运行器在线及能力检查和 Flutter 切换菜单，待验。
+036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其他模式与 Agent 尚未支持。新增运行器在线及能力检查和 Flutter 切换菜单，52361258063 的 Flutter 测试通过菜单与切换结果，Runner 待验。
+
+119 inspect-peer、ping-peer 和 set-mode 支持唯一会话前缀、单条 /sessions/ 引用及 Markdown 引用，任务凭据限同组，待验。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 

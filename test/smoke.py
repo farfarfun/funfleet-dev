@@ -865,6 +865,8 @@ else:
         peer = cli("spawn-peer", "--machine", "alpha", "--agent", "codex", "--name",
                    "peer-fixture", "--message-file", "-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
+        assert cli("inspect-peer",peer[:8])["session"]["thread"]==peer
+        assert cli("inspect-peer",f'[other title](/sessions/{peer})')["session"]["thread"]==peer
         until(lambda: cli("inspect-peer", peer)["session"]["state"] == "done")
         assert not cli("ping-peer","--list")
         assert not api("fleet?active=true")["sessions"]
@@ -1328,7 +1330,7 @@ print('visible text')
         assert lifecycle==["completed","scheduled-matured"],lifecycle
         team_events.close()
         for index in range(41):
-            api("sessions", team, dict(task, id=str(uuid.uuid4()), prompt=f"new {index}"))
+            api("sessions", team, dict(task, id=str(uuid.UUID(int=index+1)), prompt=f"new {index}"))
             api("sessions", team, dict(second, id=str(uuid.uuid4()), prompt=f"turn {index}"))
         first = api(history, team)
         assert len(first["sessions"]) == len(first["messages"]) == 40
@@ -1363,6 +1365,8 @@ print('visible text')
         def team_cli(*args):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN":team}, timeout=10))
+        ambiguous=subprocess.run([binary,"inspect-peer","00000000"],env={"FUNFLEET_TOKEN":team},capture_output=True,timeout=10)
+        assert ambiguous.returncode!=0 and b"ambiguous" in ambiguous.stderr and not ambiguous.stdout
         assert len(team_cli("search-peers","new ")) == 30
         assert len(team_cli("search-peers","--limit","41","--","new ")) == 41
         assert team_cli("search-peers","--","-missing-fixture") == []
@@ -1599,7 +1603,10 @@ print('visible text')
                 assert exc.code==status
         assert not api(refs,peers,dict(externalRefs=[]),method="PUT")["externalRefs"]
         api(settings,admin,dict(githubPrAwareness=False),method="PUT")
-        peer_cli("ping-peer",leader,"hello",code=5)
+        peer_cli("ping-peer",leader[:8],"hello",code=5)
+        peer_cli("inspect-peer",f"/sessions/{leader} /sessions/{sibling}",code=1)
+        peer_cli("inspect-peer",outsider[:8],code=1)
+        assert peer_cli("inspect-peer",f'See session "x" (/sessions/{leader[:8]}) for context')["id"]==leader
         peer_cli("inspect-peer",outsider,code=1)
         peer_cli("inspect-peer",leader,"--limit","0",code=1)
         assert peer_cli("inspect-peer",leader,"--limit","100")["session"]["id"]==leader
