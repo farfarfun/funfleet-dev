@@ -203,7 +203,26 @@ else:
             sig=subprocess.check_output(["openssl","dgst","-sha256","-sign",keyfile],input=data)
             return data.decode()+"."+b64(sig)
         bot_token="123:"+uuid.uuid4().hex
+        import threading
+        from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+        translated_inputs=[]
+        class Translator(BaseHTTPRequestHandler):
+            def do_POST(self):
+                assert self.headers["Authorization"]=="Bearer fixture"
+                payload=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                text=payload["messages"][-1]["content"]
+                translated_inputs.append(text)
+                if text=="服务失败":
+                    self.send_error(503)
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(dict(choices=[dict(message=dict(content="translated"))])).encode())
+        translator=ThreadingHTTPServer(("127.0.0.1",0),Translator)
+        threading.Thread(target=translator.serve_forever,daemon=True).start()
         hub_env={
+            "FUNFLEET_TRANSLATION_URL":f"http://127.0.0.1:{translator.server_port}/v1/chat/completions",
+            "FUNFLEET_TRANSLATION_MODEL":"fixture","FUNFLEET_TRANSLATION_KEY":"fixture",
             "FUNFLEET_MAX_UPLOAD_BYTES":"5242880",
             "FUNFLEET_TOOL_DETAILS":"1",
             "TELEGRAM_BOT_TOKEN":bot_token,
@@ -2064,6 +2083,31 @@ print('visible text')
             except urllib.error.HTTPError as exc:
                 assert exc.code==status,(endpoint,exc.code)
         assert api("poll",worker,poll) is None
+        assert translated_inputs==[]
+        assert api(settings,admin,dict(translateInputByDefault=True),method="PUT")["translateInputByDefault"]
+        new=dict(task,id=str(uuid.uuid4()),prompt="测试翻译")
+        api("sessions",peers,new)
+        api("sessions",peers,new)
+        job=api("poll",worker,poll)
+        assert job["id"]==new["id"] and job["prompt"]=="translated"
+        original=api("fleet?thread="+new["id"],peers)["messages"][0]
+        assert original["translatedPrompt"]=="translated" and original["prompt"]==new["prompt"]
+        url="/api/sessions/"+new["id"]
+        answer=dict(first_report,id=job["id"],resume=str(uuid.uuid4()))
+        for i,(enabled,text,expected) in enumerate([(False,"保留","保留"),(True,"继续","translated"),(True,"服务失败","服务失败"),(True,"/检查","/检查")]):
+            api("poll",worker,dict(poll,report=answer))
+            api(url,peers,dict(translateInput=enabled),method="PATCH")
+            body=dict(localId="translation-"+str(i),text=text)
+            for _ in range(2):
+                assert api(url+"/messages",peers,body)["ok"]
+            job=api("poll",worker,poll)
+            assert job["prompt"]==expected,job
+            answer=dict(answer,id=job["id"])
+        assert api("poll",worker,dict(poll,report=answer)) is None
+        assert translated_inputs==["测试翻译","继续","服务失败"],translated_inputs
+        api(settings,admin,dict(translateInputByDefault=False),method="PUT")
+        translator.shutdown()
+        translator.server_close()
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False,tools=False):
             data="".join(json.dumps(row)+"\n" for row in rows)
