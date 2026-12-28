@@ -154,6 +154,8 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 
     funfleet import opencode /path/to/project "$HOME/.local/share/opencode/opencode.db" --session ses_example
 
+OpenCode v1 数据库可在命令末尾追加 `--include-tools`，仅导入工具调用编号、名称和状态。默认仅文字。v2 会话暂不支持该选项，已有导入记录须保持相同选项。
+
 如需远程选择，在启动 Runner 前同时启用 OpenCode、设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_OPENCODE_DB` 的绝对路径。同空间的客户端可查看登记目录下最近 100 条会话标题并选择导入。Flutter 新会话选择 OpenCode 后点击「导入 OpenCode 历史」。共享前请核对该空间的访问权限。
 
 Codex、Pi 和 Claude 也支持远程选择。开启对应 Agent 和 `FUNFLEET_PROJECT=1`，分别将 `FUNFLEET_CODEX_HISTORY`、`FUNFLEET_PI_HISTORY` 或 `FUNFLEET_CLAUDE_HISTORY` 指向可信、只允许本人写入的绝对目录。只读取该目录第一层的普通 JSONL 文件，最多 1024 个目录项，JSONL 合计不超过 64 MiB。仅列出工作区匹配的最近 100 条有效记录。同空间的用户可以看到文件名、首条提示的前 80 个字符，并能导入完整文字。请勿共享含敏感对话的目录。

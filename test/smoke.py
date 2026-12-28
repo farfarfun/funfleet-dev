@@ -2130,6 +2130,25 @@ print('visible text')
         check_branch(image_import["sessionId"],409)
         ref=check_branch(record["sessionId"],messageId=turn["id"])
         assert "Read" in ref and "failed" in ref and "response" in ref and "sensitive" not in ref
+        oc_path=Path(directory)/"opencode-test.db"
+        with sqlite3.connect(oc_path) as oc:
+            oc.executescript("""
+                CREATE TABLE session(id,directory);
+                CREATE TABLE message(id,session_id,time_created,data);
+                CREATE TABLE part(id,message_id,time_created,data);
+                INSERT INTO message VALUES(1,'ses_tools',1,'{"role":"user"}'),(2,'ses_tools',2,'{"role":"assistant"}');
+                INSERT INTO part VALUES(1,1,1,'{"type":"text","text":"prompt"}'),
+                  (2,2,2,'{"type":"tool","callID":"c","tool":"read","state":{"status":"completed","input":"sensitive","output":"sensitive"}}'),
+                  (3,2,3,'{"type":"text","text":"ok","time":{"end":1}}');
+            """)
+            oc.execute("INSERT INTO session VALUES('ses_tools',?)",(directory,))
+        oc.close()
+        for status in ("created","unchanged"):
+            result=json.loads(subprocess.check_output([binary,"import","opencode",directory,oc_path,
+                "--session","ses_tools","--include-tools"],env={"FUNFLEET_RUNNER_TOKEN":worker},timeout=10))
+            assert result["status"]==status
+            turn=api("fleet?thread="+result["sessionId"],peers)["messages"][0]
+            assert turn["tools"]==[dict(id="c",title="read",status="completed")] and "sensitive" not in str(turn)
         original=identities+pair("import","first")
         result=import_history(original)
         assert result["status"]=="created" and result["added"]==1
