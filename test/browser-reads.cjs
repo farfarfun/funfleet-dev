@@ -82,9 +82,14 @@ async function check(){
     assert.equal((await current()).readState.manualUnread,true);
     for(const page of pages){
       await page.getByRole('button',{name:'会话操作'}).first().click();
-      const saved=page.waitForEvent('download');
-      await page.getByText('导出会话和草稿（JSON）').first().click();
-      const download=await saved;
+      const action=page.getByLabel(/导出会话和草稿/).or(page.getByText(/导出会话和草稿/)).first();
+      await action.waitFor();
+      const [download,response]=await Promise.all([
+        page.waitForEvent('download',{timeout:25000}),
+        page.waitForResponse(res=>res.url()===origin+'/api/sessions/'+id+'/export'),
+        action.click()
+      ]);
+      assert.equal(response.status(),200);
       const archive=JSON.parse(readFileSync(await download.path(),'utf8'));
       assert.equal(archive.session.id,id);
       assert.equal(archive.schemaVersion,2);
@@ -96,16 +101,17 @@ async function check(){
     await reader.getByText('新会话',{exact:true}).first().click();
     const payload=Buffer.alloc(9*1024*1024,65);
     payload.write('last chunk',payload.length-10);
-    const chooser=reader.waitForEvent('filechooser');
-    await reader.getByRole('button',{name:'添加附件'}).click();
-    await (await chooser).setFiles({name:'large.txt',mimeType:'text/plain',buffer:payload});
-    await reader.getByText('large.txt').first().waitFor();
+    const [chooser]=await Promise.all([reader.waitForEvent('filechooser'),
+      reader.getByRole('button',{name:'添加附件'}).click()]);
+    await chooser.setFiles({name:'large.txt',mimeType:'text/plain',buffer:payload});
+    await reader.getByLabel(/large.txt/).or(reader.getByText('large.txt')).first().waitFor();
     await api('poll',poll,runner);
     const chunks=[];
     reader.on('response',res=>{if(res.url().includes('/chunk?index='))chunks.push(res.status());});
-    const created=reader.waitForResponse(res=>res.request().method()==='POST' && res.url()===origin+'/api/v1/sessions',{timeout:60000});
-    await reader.getByRole('button',{name:'发送',exact:true}).click();
-    assert.equal((await created).status(),200);
+    const [created]=await Promise.all([
+      reader.waitForResponse(res=>res.request().method()==='POST' && res.url()===origin+'/api/v1/sessions',{timeout:60000}),
+      reader.getByRole('button',{name:'发送',exact:true}).click()]);
+    assert.equal(created.status(),200);
     assert.deepEqual(chunks,[200,200,200]);
     const delivery=await api('poll',poll,runner);
     assert.notEqual(delivery.id,id);
