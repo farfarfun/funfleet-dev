@@ -1575,12 +1575,14 @@ print('visible text')
         stale_key=str(uuid.uuid4())
         details=dict(id='["request_user_input_async","fixture",0]',question="Continue?",isBlocking=False)
         question=dict(key=stale_key,question=True,details=json.dumps(details))
-        report=dict(first_report,id=wake["id"],questions=[question])
+        answered=dict(details,id='["request_user_input_async","fixture",1]',question="Native?")
+        other_question=dict(question,key=str(uuid.uuid4()),details=json.dumps(answered))
+        report=dict(first_report,id=wake["id"],questions=[question,other_question])
         api("poll",worker,dict(poll,report=report))
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
-        late=api("fleet",peers)["approvals"][0]
+        late=next(q for q in api("fleet",peers)["approvals"] if "Continue?" in q["details"])
         assert late["afterTurn"]==1 and late["key"]!=stale_key
         decision=f'sessions/{wake["id"]}/decision'
         reply=dict(key=late["key"],allow=True,answer="Go")
@@ -1599,7 +1601,9 @@ print('visible text')
         next_turn=api("poll",worker,poll)
         assert next_turn["resume"]==first_report["resume"]
         assert json.loads(next_turn["prompt"].splitlines()[1])==[dict(questionItemId=details["id"],question="Continue?",answer="Go")]
-        api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"])))
+        assert any("Native?" in q["details"] for q in api("fleet",peers)["approvals"])
+        api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"],resolved_questions=[answered["id"]])))
+        assert not api("fleet",peers)["approvals"]
         assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False,tools=False):
