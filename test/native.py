@@ -183,9 +183,23 @@ def verify_opencode(tmp, env):
     command = [binary,"import","opencode",tmp,db,"--session",session]
     def ingest():
         return json.loads(subprocess.check_output(command,cwd=tmp,env=env,timeout=15))
-    receipt = ingest()
-    assert receipt["status"] == "created" and receipt["added"] == 1
-    root = receipt["sessionId"]
+    listing="/api/opencode/sessions?machineId=test&cwd=default"
+    rows=api(listing)["sessions"]
+    assert any(row["id"]==session and "hapiSessionId" not in row for row in rows),rows
+    assert not api(listing.replace("default","docs"))["sessions"]
+    route="/api/opencode/import-sessions"
+    request=dict(machineId="test",cwd="default",sessionIds=[session])
+    result=api(route,request)
+    assert result["success"] and result["results"][0]["action"]=="created",result
+    root=result["results"][0]["hapiSessionId"]
+    assert any(row.get("hapiSessionId")==root for row in api(listing)["sessions"])
+    assert api(route,request)["results"][0]["action"]=="unchanged"
+    assert not api(route,dict(request,cwd="docs"))["success"]
+    try:
+        api(route,dict(request,sessionIds=["../../other"]))
+        raise AssertionError("invalid native ID accepted")
+    except urllib.error.HTTPError as exc:
+        assert exc.code==400
     assert ingest() == dict(sessionId=root,status="unchanged",added=0)
     command[3] = str(Path(tmp)/"docs")
     assert subprocess.run(command,cwd=tmp,env=env,timeout=15).returncode != 0
@@ -262,7 +276,7 @@ max_context_size = 200000
 ''')
     config = dict(model="anthropic/claude-sonnet-4-6", small_model="anthropic/claude-sonnet-4-6",
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
-    env = dict(HOME=tmp,FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
+    env = dict(HOME=tmp,FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
