@@ -353,7 +353,14 @@ else:
         transcript=f"/api/sessions/{root}/messages"
         window=api(transcript)
         assert window["page"]["readThroughRevision"]==rev
-        user,reply=window["messages"]
+        user,call_row,result_row,reply=window["messages"]
+        tool=call_row["content"]["content"]["data"]
+        result_data=result_row["content"]["content"]["data"]
+        assert tool["type"]=="tool-call" and tool["input"]=={}
+        assert result_data["type"]=="tool-call-result" and not result_data["is_error"]
+        assert result_data["callId"]==tool["callId"]=="item_2"
+        assert call_row["contentRevision"]==result_row["contentRevision"]==0
+        assert api(transcript+"/tool-call:item_2/context")["targetMessageId"]==call_row["id"]
         assert user["contentRevision"]==0 and reply["contentRevision"]==rev
         assert api(transcript+"/"+reply["id"]+"/context")["targetMessageId"]==reply["id"]
         assert reply["content"]["content"]["data"]["message"]==task["prompt"]
@@ -932,6 +939,9 @@ print('visible text')
         until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
         final=api("fleet?thread="+question_id)["messages"][0]
         assert final["tools"]==[dict(id="cmd",title="commandExecution",status="completed",durationMs=153,exitCode=0,command="pwd",output="/fixture")]
+        details=api(f"/api/sessions/{question_id}/messages/tool-call:cmd/context")
+        assert details["messages"][1]["content"]["content"]["data"]["input"]["command"]=="pwd"
+        assert details["messages"][2]["content"]["content"]["data"]["output"]=="/fixture"
         late_question=optional_question("Ask later?")
         assert late_question["afterTurn"]==1
         api(route,admin,dict(key=late_question["key"],allow=False))
