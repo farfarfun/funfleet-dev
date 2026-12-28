@@ -78,6 +78,8 @@ class Model(BaseHTTPRequestHandler):
                 if outputs:
                     if "sessions" in str(outputs) and "caller" in str(outputs):
                         peer_observed.set()
+                    else:
+                        print("peer error categories", [word for word in ("approval","denied","blocked","permission","rejected","unavailable","invalid","timeout","cancel","failed","not found","policy","disabled") if word in str(outputs).lower()],flush=True)
                 else:
                     found = [i for i in request["input"] if i.get("type")=="tool_search_output"]
                     catalog = request["tools"] + [t for i in found for t in i["tools"]]
