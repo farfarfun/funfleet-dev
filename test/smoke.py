@@ -1510,6 +1510,16 @@ print('visible text')
             api("poll",worker,dict(poll,report=dict(first_report,id=child,resume=str(uuid.uuid4()))))
             return job["prompt"]
         check_branch(leader,400,messageLocalId=lost["id"])
+        before_steer=check_branch(leader,messageLocalId="steer-a",boundary="before")
+        assert "steer by default" not in before_steer
+        through_steer=check_branch(leader,messageLocalId="steer-a",boundary="after")
+        assert '"steering":["steer by default"]' in through_steer and "redirect" not in through_steer
+        def last_reference(prompt):
+            return json.loads(prompt.split("\n\nCurrent instruction:")[0].splitlines()[-1])
+        assert last_reference(through_steer)["assistant"]==""
+        through_redirect=check_branch(leader,messageId=redirect["id"],boundary="after")
+        assert '"steering":["steer by default","redirect"]' in through_redirect and "unconfirmed" not in through_redirect
+        assert last_reference(through_redirect)["assistant"]==first_report["output"]
         assert "unconfirmed" in check_branch(leader,messageLocalId="lost")
         trees=dict(poll,parallel=2,worktrees=True)
         assert api("poll",worker,trees) is None
