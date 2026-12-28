@@ -67,6 +67,14 @@ if sys.argv[1:] == ["app-server"]:
         dict(id="secret",isSecret=True,question="password"),
         dict(id="color",question="Choose a color",options=[dict(label="Blue")])]))
     assert read()==dict(id=11,result=dict(answers=dict(color=dict(answers=["Blue"]))))
+    # Split the notification across a client write to verify cancellation-safe framing.
+    frame=json.dumps(dict(method="item/agentMessage/delta",params=dict(info,delta=" progress")))
+    print(frame[:10],end="",flush=True)
+    steer=read()
+    assert steer["method"]=="turn/steer" and steer["params"]["expectedTurnId"]=="turn"
+    assert steer["params"]["input"]==[dict(type="text",text="focus on blue")]
+    print(frame[10:],flush=True)
+    emit(id=steer["id"],result=dict(turnId="turn"))
     emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",text="done blue")))
     emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
     sys.exit()
@@ -419,7 +427,18 @@ else:
         except urllib.error.HTTPError as exc:
             assert exc.code==409
         api(route,admin,dict(key=q["key"],allow=True,answer="Blue"))
-        until(lambda:api("fleet?thread="+question_id)["messages"][0]["output"]=="done blue")
+        steer_url="sessions/"+question_id+"/steer"
+        steering=dict(id=str(uuid.uuid4()),text="focus on blue")
+        for _ in range(2):
+            assert api(steer_url,admin,steering)["id"]==steering["id"]
+        until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
+        final=api("fleet?thread="+question_id)["messages"][0]
+        assert final["output"]=="done blue" and final["steering"]==[dict(steering,state="accepted")],final
+        try:
+            api(steer_url,admin,dict(steering,id=str(uuid.uuid4())))
+            raise AssertionError("accepted late steer")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         # The auxiliary runner has not polled during the primary runner's tests.
         assert not api("fleet", team)["machines"][0]["online"]
         first_report = dict(id=root, success=True, resume=str(uuid.uuid4()), output="isolated")
