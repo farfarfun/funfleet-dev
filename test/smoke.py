@@ -482,7 +482,7 @@ else:
             entry=api(notes,admin,draft)["entry"]
             assert entry["attachments"]==[meta] and entry["createdAt"]==12345 and not entry["text"]
         builtins=api(f"/api/sessions/{root}/slash-commands")["commands"]
-        assert {cmd["name"] for cmd in builtins}=={"help","status","model","reasoning","effort","plan","default","execute","fast"}
+        assert {cmd["name"] for cmd in builtins}=={"help","status","permissions","permission","model","reasoning","effort","plan","default","execute","fast"}
         assert all(cmd["source"]=="builtin" and cmd["description"] for cmd in builtins)
         inventory="/api/sessions/search"
         ranked=api(inventory,admin,dict(q=" HELLO   智舰 ",limit="1"))
