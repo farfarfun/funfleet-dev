@@ -11,6 +11,9 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --bin funfleet
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
@@ -28,4 +31,5 @@ jobs:
           for browser in chromium firefox; do
             node test/shortcuts.cjs "$browser" || failed=1
           done
+          node test/browser-reads.cjs || failed=1
           exit "$failed"
