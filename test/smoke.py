@@ -419,6 +419,8 @@ else:
         cli("ping-peer", peer, "--wake", "--message-file", str(message_file))
         until(lambda: cli("inspect-peer", peer)["messages"][0]["output"] == "second")
         assert len(cli("inspect-peer", peer)["messages"]) == 2
+        limited = cli("inspect-peer", peer, "--limit", "1")["messages"]
+        assert len(limited) == 1 and limited[0]["output"] == "second"
         activity = cli("usage", "--since", "7d", "--json")
         by_id = {s["id"]: s for s in activity["sessions"]}
         assert len(by_id[peer]["turns"]) == 2
@@ -664,6 +666,8 @@ else:
         for index in (3, 4):
             assert [s["id"] for s in payload(index)["sessions"]] == [leader]
         assert payload(5)["messages"][0]["output"] == "isolated"
+        assert payload(5)["session"]["name"] == "Lead"
+        assert api("peer", key, dict(name="search_peers", arguments=dict(query=first_report["resume"], limit=1)))["sessions"][0]["id"] == leader
         assert replies[6]["result"]["isError"] and replies[8]["result"]["isError"]
         assert payload(7) == dict(id=sibling, title="Child")
         assert replies[9]["error"]["code"] == -32601
@@ -743,6 +747,10 @@ else:
                 return json.loads(proc.stdout)
         peer_cli("ping-peer",leader,"hello",code=5)
         peer_cli("inspect-peer",outsider,code=1)
+        peer_cli("inspect-peer",leader,"--limit","0",code=1)
+        assert peer_cli("inspect-peer",leader,"--limit","100")["session"]["id"]==leader
+        denied(grant,"list_peers",400,limit=101)
+        denied(grant,"inspect_peer",400,sessionId=leader,limit=-1)
         assert peer_cli("inspect-peer",leader)["id"]==leader
         assert [row["id"] for row in peer_cli("ping-peer","--list","--all")]==[leader]
         assert peer_cli("search-peers","Lead")[0]["id"]==leader
