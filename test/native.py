@@ -195,6 +195,13 @@ max_context_size = 200000
                 raise AssertionError("unsafe worktree name")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
+        for path in (".agents/skills/format/SKILL.md",".claude/commands/build.md",".claude/commands/no space.md"):
+            file=repo/path
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.write_text("not sent")
+        for name,choice in [("codex","$format"),("claude","/build")]:
+            choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
+            assert choices["success"] and choices["output"]==choice,choices
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode

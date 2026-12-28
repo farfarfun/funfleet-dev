@@ -119,3 +119,7 @@ funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet j
 ## 独立 Git 工作树
 
 将 FUNFLEET_WORKTREE_ROOT 指向已有的专用绝对目录，须位于项目外，仅允许执行机用户写入。在新会话的模型设置中选中「隔离 Git 工作树」。Runner 从项目 HEAD 创建独立分支，名称带会话 ID，不会复制未提交修改。续聊时检查仓库和分支。归档或删除会话后仍保留目录和分支，避免丢失未合并的工作。此模式暂不提供工作树文件引用。
+
+## 项目命令和技能
+
+开启 FUNFLEET_PROJECT=1 后，Codex 输入 $ 可筛选 .agents/skills 或 .codex/skills 下的项目技能。Claude 和 Copilot 输入 / 可选择 .claude/commands、.claude/skills 或 .github/prompts 中的项目条目。只插入名称，发送前可以修改。仅在普通项目目录开放，不读取工作树之外的用户级配置。
