@@ -1,5 +1,12 @@
 name: FunFleet desktop binaries
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        type: choice
+        description: macOS ARM64 runner
+        default: macos-26
+        options: [macos-26, macos-15]
 permissions:
   contents: read
 jobs:
@@ -8,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: ${{ inputs.macos }}
             platform: macos-arm64
             binary: funfleet
           - os: windows-2025
@@ -28,6 +35,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      - run: python test/installer.py
+        env:
+          PYTHONPATH: .
       - run: python test/desktop.py target/release/${{ matrix.binary }}
       - uses: actions/upload-artifact@v6
         with:
