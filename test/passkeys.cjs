@@ -17,6 +17,13 @@ const {join,resolve} = require('node:path');
   },stdio:'inherit'});
   let browser;
   try{
+    for(let attempt=0;attempt<100;attempt++){
+      assert.equal(hub.exitCode,null,'Hub exited before readiness');
+      const health=await fetch('http://127.0.0.1:7310/health').catch(()=>null);
+      if(health?.ok && (await health.json()).status==='ok')break;
+      assert.ok(attempt<99,'Hub readiness timeout');
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
     browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
     const page=await browser.newPage();
     await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Test</title>'}));
