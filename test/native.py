@@ -33,6 +33,10 @@ def has_image(request):
     return False
 
 
+allow_completion = threading.Event()
+claude_complete = threading.Event()
+
+
 class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
@@ -50,6 +54,10 @@ class Model(BaseHTTPRequestHandler):
             answer = "missing image"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
+        if "native-steer-instruction" in text:
+            answer="steer observed"
+        elif "native-steer-start" in text:
+            answer="first segment"
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -63,6 +71,11 @@ class Model(BaseHTTPRequestHandler):
             item = dict(id="msg_1", type="message", role="assistant", content=[
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
+            if answer=="first segment":
+                event("response.output_item.added", output_index=0,item=dict(item,content=[]))
+                event("response.output_text.delta",item_id="msg_1",output_index=0,content_index=0,delta="first segment")
+                self.wfile.flush()
+                allow_completion.wait(20)
             event("response.output_item.done", output_index=0, item=item)
             event("response.completed", response=dict(response, status="completed", output=[item], usage=dict(input_tokens=10,output_tokens=1,total_tokens=11,input_tokens_details=dict(cached_tokens=2),output_tokens_details=dict(reasoning_tokens=0))))
         else:
@@ -71,6 +84,10 @@ class Model(BaseHTTPRequestHandler):
                   model="claude-sonnet-4-6", content=[], usage=usage, stop_reason=None))
             event("content_block_start", index=0, content_block=dict(type="text", text=""))
             event("content_block_delta", index=0, delta=dict(type="text_delta", text=answer))
+            if "claude-stream-start" in text:
+                self.wfile.flush()
+                claude_complete.wait(16)
+                event("content_block_delta",index=0,delta=dict(type="text_delta",text=" finished"))
             event("content_block_stop", index=0)
             event("message_delta", delta=dict(stop_reason="end_turn", stop_sequence=None), usage=usage)
             event("message_stop")
@@ -212,6 +229,32 @@ max_context_size = 200000
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
+        active=str(uuid.uuid4())
+
+        def current():
+            return api("fleet?thread="+active)["messages"][0]
+        api("sessions",dict(id=active,agent="claude",machine="test",prompt="claude-stream-start"))
+        try:
+            wait_for(lambda:current()["output"]=="ack-turn-one" or current()["state"]=="failed")
+            assert current()["state"]=="running",current()
+        finally:
+            claude_complete.set()
+        wait_for(lambda:current()["state"]!="running")
+        assert current()["output"]=="ack-turn-one finished",current()
+        print("Claude streamed text before completion",flush=True)
+        active=str(uuid.uuid4())
+        api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-steer-start"))
+        try:
+            wait_for(lambda: current()["output"]=="first segment" or current()["state"] in ("failed","done"))
+            assert current()["state"]=="running" and current()["steerable"]
+            api("sessions/"+active+"/steer",dict(id=str(uuid.uuid4()),text="native-steer-instruction"))
+            wait_for(lambda: current()["steering"][0]["state"]!="pending")
+            assert current()["steering"][0]["state"]=="accepted",current()
+        finally:
+            allow_completion.set()
+        wait_for(lambda:current()["state"]!="running")
+        assert current()["state"]=="done" and "steer observed" in current()["output"],current()
+        print("app-server streamed text and applied live steering",flush=True)
     finally:
         for process in [runner, hub]:
             process.terminate()

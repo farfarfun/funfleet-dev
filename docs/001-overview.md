@@ -62,6 +62,8 @@ Web 支持同源 URL 片段预填和手工确认，Flutter 用访问令牌换取
 
 运行中补充指令仅面向 Codex app-server，每轮最多 16 条，每条 4096 字节，同时只允许一条等待确认。真实 CLI 转向、断网恢复和其他 Agent 尚未验证。
 
+[交互问答](https://github.com/farfarfun/funfleet-dev/actions/runs/52221319068) 验证协议替身提问、忽略敏感问题、Flutter 选择选项、工具审批与回答互斥。Claude 增量事件和真实 Codex 转向等待验证。
+
 ## 差距与验收条件
 
 | 范围 | 已有实现 | 未验证或缺失的验收项 |
