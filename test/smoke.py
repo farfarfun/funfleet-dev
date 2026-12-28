@@ -2167,6 +2167,11 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         api("sessions",peers,dict(task,id=with_files,files=[transfer_file]))
         assert api("poll",worker,trees)["id"]==with_files
         assert finish_tree(with_files) is None
+        def set_plan(thread,mode):
+            route=f"/api/sessions/{thread}/collaboration-mode"
+            assert api(route,peers,dict(mode=mode))==dict(ok=True)
+        assert api("poll",worker,capable) is None
+        set_plan(sibling,"plan")
         def register_reply(local):
             return api(f"/api/sessions/{leader}/receipts",peers,
                 dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
@@ -2224,7 +2229,9 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==legacy_summary
         assert api(rename,peers)["session"]["metadata"]["summary"]==saved_summary
         assert [register_reply(local) for local in receipt_keys]==answered
-        merged=api("poll",worker,poll)
+        assert api("poll",worker,poll) is None
+        merged=api("poll",worker,capable)
+        assert merged["plan"]
         assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
         assert merged["prompt"].count("Peer reply from /sessions/"+leader)==2
         assert all(register_reply(local)["state"]=="delivered" for local in receipt_keys)
@@ -2239,7 +2246,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             terminal_decide(thread,worker,ask,"/answer {key} Continue with review",peers)
             assert api("poll",worker,update)==dict(key=ask["key"],allow=True,answer="Continue with review")
         answer_system_turn(sibling,merged)
-        api("poll",worker,dict(poll,report=dict(first_report,id=merged["id"])))
+        api("poll",worker,dict(capable,report=dict(first_report,id=merged["id"])))
+        set_plan(sibling,"default")
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
@@ -2440,6 +2448,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
                 assert exc.code==status_code
         assert api(settings,admin,dict(followUpDefault="queue"),"PUT")["followUpDefault"]=="queue"
         # Finish the workload while the Hub is down, then restart again before Runner pickup.
+        assert api("poll",worker,capable) is None
+        set_plan(leader,"plan")
         gate=Path(directory)/"offline-release"
         offline=subprocess.Popen([binary,"job","run",leader,"offline","--label","offline",
             "--progress","unknown","--wake-on-terminal","--wake-prompt","verify stage","--detail","stage 2",
@@ -2462,7 +2472,9 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
-        wake=api("poll",worker,poll)
+        assert api("poll",worker,poll) is None
+        wake=api("poll",worker,capable)
+        assert wake["plan"]
         assert wake["resume"]==first_report["resume"] and wake["id"].startswith("job-wake:")
         assert wake["prompt"]=='Background job "offline" failed.\nJob detail (data): "stage 2"\nverify stage'
         assert api("fleet?thread="+leader,peers)["messages"][0]["sentFrom"]=="hapi-system"
@@ -2487,7 +2499,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         other_question=dict(question,key=str(uuid.uuid4()),details=json.dumps(answered))
         report=dict(first_report,id=wake["id"],questions=[question,other_question])
         finished=[dict(t,status="completed") for t in nested]
-        api("poll",worker,dict(poll,report=report,tools=finished))
+        api("poll",worker,dict(capable,report=report,tools=finished))
+        set_plan(leader,"default")
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
