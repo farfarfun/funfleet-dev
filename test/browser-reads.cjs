@@ -98,7 +98,7 @@ async function check(){
     }
     await api('poll',poll,runner);
     await reader.getByRole('button',{name:'刷新',exact:true}).click();
-    await reader.getByText('新会话',{exact:true}).first().click();
+    await reader.getByRole('button',{name:'新会话',exact:true}).click();
     const payload=Buffer.alloc(9*1024*1024,65);
     payload.write('last chunk',payload.length-10);
     const [chooser]=await Promise.all([reader.waitForEvent('filechooser'),
