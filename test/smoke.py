@@ -539,6 +539,17 @@ else:
         limited = cli("inspect-peer", peer, "--limit", "1")["messages"]
         assert len(limited) == 1 and limited[0]["output"] == "second"
         activity = cli("usage", "--since", "7d", "--json")
+        assert activity["schema"] == "hapi.activity.v1" and activity["localMachineId"] is None
+        assert activity["hubUrl"] == "http://127.0.0.1:7310"
+        assert activity["until"] - activity["since"] == 7 * 86400000
+        historic = cli("usage", "--since=2020-01-01", "--until", "2020-01-02T01:00:00+01:00", "--json")
+        assert historic["since"] == 1577836800000 and historic["until"] == 1577923200000
+        assert subprocess.check_output([binary, "usage"], cwd=directory, env={"FUNFLEET_TOKEN":admin}, text=True).startswith("Agents worked ")
+        for args, code in [(["--since","32d"],2), (["--until"],2), (["--since=bad"],2), ([],3)]:
+            result = subprocess.run([binary,"usage","--json",*args], cwd=directory,
+                                    env={"FUNFLEET_TOKEN":"wrong"}, capture_output=True, timeout=10)
+            assert result.returncode == code and not result.stdout and result.stderr, result
+        assert subprocess.check_output([binary,"-v"]) == subprocess.check_output([binary,"--version"])
         by_id = {s["id"]: s for s in activity["sessions"]}
         assert len(by_id[peer]["turns"]) == 2
         assert len(by_id[acp_root]["waits"]) == 2
