@@ -577,6 +577,11 @@ context_window = 200000
         assert api(read+"alias.bin")["reason"]=="not-regular-file"
         (checkout/"alias.bin").unlink()
         sample.unlink()
+        listing=f"/api/sessions/{peer}/directory"
+        assert dict(name=".agents",type="directory") in api(listing)["entries"]
+        assert api(listing+"?path=.agents/skills/")==dict(success=True,entries=[dict(name="isolated",type="directory")])
+        assert api(listing+"?path=.agents/skills/isolated")==dict(success=True,entries=[dict(name="SKILL.md",type="file")])
+        assert not api(listing+"?path=.git")["success"]
         search=f"/api/sessions/{peer}/files?"
         assert api(search+"query=ExPlT&limit=1")==dict(success=True,files=[
             dict(fileName="example.txt",filePath="",fullPath="example.txt",fileType="file")])
