@@ -82,3 +82,18 @@ jobs:
           name: ${{ matrix.artifact }}
           path: mobile/${{ matrix.file }}
           if-no-files-found: error
+      - name: Enable Android emulator acceleration
+        if: matrix.platform == 'android'
+        run: sudo chown "$(id -un)" /dev/kvm
+      - name: Resolve pairing links on Android
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: bash test/android-pairing.sh
+      - name: Resolve pairing links on iOS
+        if: matrix.platform == 'ios'
+        run: |
+          (cd mobile && flutter build ios --simulator --debug)
+          bash test/ios-pairing.sh
