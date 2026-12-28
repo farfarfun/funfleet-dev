@@ -1501,12 +1501,13 @@ print('visible text')
             until(frame_expired)
             sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target,"--allow-input"],
                 env=dict(tmux_env,**local_env),stderr=subprocess.PIPE,text=True)
-            for _ in range(3):
-                line=sharing.stderr.readline()
-                if line.startswith("Input code: "):
-                    break
-            assert line.startswith("Input code: "),line
-            code=line.split()[-1]
+            def input_code(process):
+                for _ in range(3):
+                    line=process.stderr.readline()
+                    if line.startswith("Input code: "):
+                        return line.split()[-1]
+                raise AssertionError("interactive terminal did not start")
+            code=input_code(sharing)
             def interactive_frame():
                 frame=api(screen,owner_jwt)
                 assert not frame["readOnly"] and code not in str(frame)
@@ -1516,6 +1517,7 @@ print('visible text')
             request=dict(code=code,challenge=challenge,input=dict(text="interactive-中文"))
             for who,patch,status in [(team,{},404),(node,{},401),(admin,dict(code="wrong"),403),
                                      (admin,dict(input=dict(text="bad\n")),400),
+                                     (admin,dict(input=dict(resize=[0,24])),400),
                                      (admin,dict(input=dict(key="unknown")),400)]:
                 try:
                     api(screen+"/input",who,dict(request,**patch))
@@ -1534,6 +1536,22 @@ print('visible text')
             until(lambda:interactive_frame()["text"].count("interactive-中文")==2)
             subprocess.run(["tmux","set-window-option","synchronize-panes","on"],env=tmux_env,check=True,timeout=5)
             assert sharing.wait(timeout=8)!=0
+            until(frame_expired)
+            sharing=subprocess.Popen([binary,"terminal",peer,"--new-tmux","--allow-input"],cwd=directory,
+                env=dict(tmux_env,**local_env),stderr=subprocess.PIPE,text=True)
+            code=input_code(sharing)
+            until(interactive_frame)
+            def deliver_terminal(**action):
+                current=interactive_frame()["challenge"]
+                assert api(screen+"/input",owner_jwt,dict(code=code,challenge=current,input=action))["queued"]
+            deliver_terminal(resize=[80,24])
+            until(lambda:interactive_frame()["cols"]==80 and interactive_frame()["rows"]==24)
+            deliver_terminal(text='test -z "$FUNFLEET_TOKEN$FUNFLEET_RUNNER_TOKEN" && echo isolated-$$')
+            until(lambda:"echo isolated-" in interactive_frame()["text"])
+            deliver_terminal(key="Enter")
+            until(lambda:any(line.startswith("isolated-") and line[9:].isdigit() for line in interactive_frame()["text"].splitlines()))
+            deliver_terminal(key="Disconnect")
+            assert sharing.wait(timeout=10)==0
             until(frame_expired)
         finally:
             if sharing.poll() is None:
