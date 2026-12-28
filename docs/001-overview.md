@@ -122,7 +122,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 098、119 同组 MCP 支持按原生会话 ID、工作区和摘要搜索，inspect-peer 新增 --limit 1–100。默认取 30 条，超限拒绝。Actions 52235247148 验证限额、元数据、原生 ID 及 Codex 授权投递。超过 40 条的历史仍待验证。
 
-098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。Actions 52235247148 已验证真实 CLI 的 MCP 投递及模拟并发转向。119 命令行 --delivery-mode 与任务内 --receipt hub 已通过 Actions 52235465449，尚不支持 --receipt caller。
+098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。Actions 52235247148 已验证真实 CLI 的 MCP 投递及模拟并发转向。119 命令行 --delivery-mode 与任务内 --receipt hub 已通过 Actions 52235465449，新增 --receipt caller，调用进程等待该轮结束再登记回复，Pi 直接使用 Hub 回执。依赖调用任务仍有效并有空闲执行槽，当前任务上限 300 秒，未覆盖上游六小时持续等待及重连。待 CI。
 
 103 默认空间所有者可管理 GitHub 凭据。Hub 单独配置 FUNFLEET_GITHUB_KEY（随机 32 字节的标准 Base64 编码，须独立备份）后方可保存，SQLite 仅保留 AES-256-GCM 密文及状态摘要。默认仅主动保存和复查时向 api.github.com 请求身份和仓库列表。显式设置 FUNFLEET_GITHUB_RECHECK=1 后每六小时复查，启动补检与到期后复查在请求前记录尝试时间，避免反复重启触发请求。缺少密钥不发请求，密钥丢失无法恢复旧令牌。Flutter Hub 设置支持保存、复查、移除和冲突刷新。Actions 52236095010 验证权限、版本冲突和密文存取，52236268694 的 Web 作业覆盖客户端，新增读取令牌到期时间，区分 GitHub 确认过期、按上次验证日期推测过期、提前失效和请求限流，Actions 52245549291 通过本地数据用例。Actions 52245731675 通过定时复查领取与重启限频测试。真实 GitHub、长时运行、移动端尚未验证。
 

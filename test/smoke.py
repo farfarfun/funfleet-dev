@@ -1088,6 +1088,30 @@ print('visible text')
         final_receipt=api(receipt_url,peers,register)["receipt"]
         assert final_receipt["state"]=="delivered" and final_receipt["deliveredAt"]>=receipt["createdAt"]
         assert api("poll",worker,poll) is None
+        for command in [["ping-peer",leader,"--wake","observe"],["spawn-peer","--name","watch","observe"]]:
+            caller_id=str(uuid.uuid4())
+            api("sessions",peers,dict(task,id=caller_id,thread=sibling,allowPeerWrites=True))
+            credential=api("poll",worker,dict(parallel,peers=True))["peer_token"]
+            denied(credential,"collect_reply",403,task=outsider)
+            watch=subprocess.Popen([binary,*command,"--receipt","caller"],env={"FUNFLEET_PEER_TOKEN":credential},
+                                   stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            processes.append(watch)
+            for attempt in range(50):
+                peer_turn=api("poll",worker,parallel)
+                if peer_turn: break
+                time.sleep(.1)
+            assert peer_turn and watch.poll() is None
+            api("poll",worker,dict(parallel,report=dict(first_report,id=peer_turn["id"],output="caller test")))
+            stdout,stderr=watch.communicate(timeout=10)
+            assert watch.returncode==0 and credential not in stdout+stderr,stderr
+            completed=json.loads(stdout)
+            assert completed["peerState"]=="done" and completed["receipt"]["taskLocalId"]==peer_turn["id"]
+            assert api("poll",worker,parallel) is None
+            api("poll",worker,dict(parallel,report=dict(first_report,id=caller_id)))
+            answer=api("poll",worker,poll)
+            assert answer["id"]=="hapi-receipt:"+completed["receipt"]["id"] and "caller test" in answer["prompt"]
+            api("poll",worker,dict(poll,report=dict(first_report,id=answer["id"])))
+            assert api("poll",worker,poll) is None
         # Two concurrent scoped tasks, no external agent calls.
         target_id, writer_id = str(uuid.uuid4()), str(uuid.uuid4())
         api("sessions", peers, dict(task, id=target_id, thread=leader))
