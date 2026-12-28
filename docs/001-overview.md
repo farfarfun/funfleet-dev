@@ -138,7 +138,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
 
-095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，待 CI。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，待 CI。独立后台模式、进程监视、跨重启恢复、MCP 管理和终止后离线唤醒尚未验证。
+095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，待 CI。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，待 CI。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。后台模式待 CI，已有日志拒绝覆盖。进程监视、取消竞态、跨重启恢复和终止后离线唤醒尚未验证。
 
 ## 差距与验收条件
 

@@ -654,6 +654,25 @@ print('visible text')
                 cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10)
             assert (job.returncode==0)==(expected=="completed")
             assert api(jobs)["jobs"][0]["status"]==expected
+        log=Path(directory)/"supervisor.log"
+        def detached(path,command):
+            return subprocess.run([binary,"job","run",peer,"background","--label","background",
+                "--progress","unknown","--detach","--detach-log",path,"--","/bin/sh","-c",command],
+                cwd=directory,env={"FUNFLEET_TOKEN":admin},capture_output=True,timeout=15)
+        result=detached(log,'test -z "$FUNFLEET_TOKEN" && echo active && while [ ! -f release ]; do sleep 0.1; done')
+        try:
+            assert result.returncode==0 and b"registered" in result.stdout
+            def background():
+                return next(j for j in api(jobs)["jobs"] if j["key"]=="background")
+            assert background()["status"]=="running"
+            assert log.stat().st_mode & 0o077 == 0
+            assert detached(log,"touch stolen").returncode!=0
+            assert detached(Path(directory)/"other.log","touch stolen").returncode!=0
+            assert not (Path(directory)/"stolen").exists()
+        finally:
+            (Path(directory)/"release").touch()
+        until(lambda:background()["status"]=="completed")
+        assert "active" in log.read_text()
         countdown=cli("job","set",peer,"clock","--label","clock","--progress","until","--until","+5m")["job"]
         assert countdown["remaining"]==300 and countdown["total"]==300 and countdown["unit"]=="s"
         assert cli("job","clear",peer,"clock")["ok"]
