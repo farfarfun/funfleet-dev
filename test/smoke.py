@@ -459,7 +459,17 @@ else:
         for _ in range(2):
             entry=api(notes,admin,draft)["entry"]
             assert entry["attachments"]==[meta] and entry["createdAt"]==12345 and not entry["text"]
+        detail_url=f"/api/sessions/{root}"
+        session=api(detail_url)["session"]
+        assert session["id"]==root and session["metadata"]["machineId"]=="alpha" and not session["thinking"]
+        for suffix in ("","?force=true"):
+            archive=api(detail_url+"/export"+suffix)
+            assert archive["schemaVersion"]==2 and archive["session"]==session
+            assert archive["messages"]==api(transcript)["messages"]
+            assert archive["scratchlist"]==[entry] and draft_file["content"] not in json.dumps(archive)
         for who,url,data,method,status in [
+            (team,detail_url,None,"GET",404),
+            (team,detail_url+"/export",None,"GET",404),
             (team,file_url,None,"GET",404),
             (admin,notes,dict(entryId="bad",attachments=[dict(meta,size=5)]),"POST",400),
             (admin,notes,dict(entryId="bad",attachments=[meta,meta]),"POST",400),
