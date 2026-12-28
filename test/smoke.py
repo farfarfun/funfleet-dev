@@ -67,12 +67,17 @@ if sys.argv[1:] == ["app-server"]:
             mode=open(flag).read()
             if mode=="broken":
                 sys.exit(1)
-            if mode=="pace":
+            if mode=="limits-error":
+                emit(id=2,error=dict(code=-32000,message="private quota error"))
+            elif mode in ("pace","account-error"):
                 emit(id=2,result=dict(rateLimits=dict(primary=dict(usedPercent=75,windowDurationMins=300,resetsAt=int(time.time())+9000))))
             else:
                 emit(id=2,result={})
             assert read()["method"]=="account/read"
-            account=dict(type="apiKey",email="private",planType="private") if mode=="key" else dict(type="chatgpt") if mode=="pace" else None
+            if mode=="account-error":
+                emit(id=3,error=dict(code=-32000,message="private account error"))
+                sys.exit()
+            account=dict(type="apiKey",email="private",planType="private") if mode in ("key","limits-error") else dict(type="chatgpt") if mode=="pace" else None
             emit(id=3,result=dict(account=account,requiresOpenaiAuth=True))
             sys.exit()
         emit(id=2,result=dict(rateLimits=dict(spendControlReached=True,primary=dict(usedPercent=25,windowDurationMins=300,resetsAt=1900000000),
@@ -1869,6 +1874,12 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         bucket=projected["buckets"][0]
         assert bucket["pace"]["status"]=="runsOut"
         assert projected["updatedAt"] < bucket["pace"]["at"] < bucket["resetsAt"]
+        for mode,expected in [("account-error",[25]),("limits-error",[])]:
+            flag.write_text(mode)
+            data=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)
+            codex=data["accounts"][0]
+            assert codex["status"]=="error" and "private" not in str(data)
+            assert [b["remainingPercent"] for b in codex["buckets"]]==expected
         flag.write_text("broken")
         partial=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)
         assert partial["accounts"][0]["status"]=="error" and not partial["accounts"][0]["buckets"]

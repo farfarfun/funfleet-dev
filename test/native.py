@@ -799,7 +799,7 @@ context_window = 200000
                 runner.terminate()
                 runner.wait(timeout=10)
                 runner=subprocess.Popen([binary,"runner","start-sync",tmp],cwd=tmp,
-                    env=dict(env,FUNFLEET_PEERS="1",FUNFLEET_CLAUDE_MCP="1",FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
+                    env=dict(env,FUNFLEET_AGENT_QUOTAS="1",FUNFLEET_PEERS="1",FUNFLEET_CLAUDE_MCP="1",FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
                 agent="codex"
                 wait_for(lambda: api("fleet")["machines"][0]["codexModels"] is not None)
                 ids=api("fleet")["machines"][0]["codexModels"]
@@ -807,6 +807,16 @@ context_window = 200000
                     catalog=api("/api/machines/test/codex-models")
                     assert catalog["success"] and [m["id"] for m in catalog["models"]]==ids
                 print("Codex catalog count",len(ids),flush=True)
+                route="/api/machines/test/agent-quotas"
+                quotas=api(route+"?refresh=true")
+                assert "fixture" not in str(quotas) and url not in str(quotas)
+                accounts=quotas["accounts"]
+                assert [a["agent"] for a in accounts]==["codex","claude"]
+                print("Loopback quota status", [a["status"] for a in accounts],flush=True)
+                for account in accounts:
+                    assert account["status"] in ("error","unavailable","custom_provider","unauthenticated")
+                    assert not account["buckets"]
+                assert api(route)==quotas
             if mode=="claude-control":
                 agent="claude"
             assert agent in machine["agents"], machine
