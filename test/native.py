@@ -49,6 +49,8 @@ class Model(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.path.endswith("/responses"):
             agent = "codex"
+        elif ":streamGenerateContent" in self.path or ":generateContent" in self.path:
+            agent = "gemini"
         elif self.path.startswith("/v1/messages"):
             agent = "claude"
         else:
@@ -62,9 +64,6 @@ class Model(BaseHTTPRequestHandler):
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
         if "prompt-turn-two" in text:
-            if os.environ.get("FUNFLEET_TEST_ACP")=="dsh":
-                print("DSH previous prompt", "prompt-turn-one" in text, "roles",
-                      [m.get("role") for m in json.loads(text).get("messages",[])], flush=True)
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
         if "native-steer-instruction" in text:
             answer="steer observed"
@@ -74,6 +73,15 @@ class Model(BaseHTTPRequestHandler):
             # Separate tool events from the preceding session and permission updates.
             time.sleep(0.75)
         self.send_response(200)
+        if agent=="gemini":
+            stream=":streamGenerateContent" in self.path
+            self.send_header("Content-Type","text/event-stream" if stream else "application/json")
+            self.end_headers()
+            result=json.dumps(dict(candidates=[dict(index=0,finishReason="STOP",
+                content=dict(role="model",parts=[dict(text=answer)]))],
+                usageMetadata=dict(promptTokenCount=10,candidatesTokenCount=1,totalTokenCount=11)))
+            self.wfile.write((f"data: {result}\n\n" if stream else result).encode())
+            return
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
 
@@ -334,6 +342,11 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+    if acp_agent=="antigravity":
+        env.update(FUNFLEET_ACP='["antigravity"]',GEMINI_API_KEY="fixture",GOOGLE_GEMINI_BASE_URL=url)
+        settings=Path(tmp)/".gemini/antigravity-cli"
+        settings.mkdir(parents=True)
+        (settings/"settings.json").write_text(json.dumps(dict(modelProvider="gemini")))
     if acp_agent=="grok":
         env.update(FUNFLEET_ACP='["grok"]')
         grok=Path(tmp)/".grok"
