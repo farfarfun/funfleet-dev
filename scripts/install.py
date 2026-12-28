@@ -54,8 +54,11 @@ def install() -> None:
         for name in names:
             github(f"artifacts/{int(artifacts[name]['id'])}/zip", stage / f"{name}.zip")
         activate(stage, run, target)
+    # Windows stores a raw forward slash in older links and fails to traverse it.
+    if os.name == "nt" and web.is_symlink() and os.readlink(web) == "current/web":
+        web.unlink()
     if not web.is_symlink():
-        web.symlink_to("current/web", target_is_directory=True)
+        web.symlink_to(Path("current") / "web", target_is_directory=True)
     binary = "funfleet.exe" if os.name == "nt" else "funfleet"
     print(f"已安装 GitHub Actions {run}，请使用 {home / 'current' / binary}")
 
