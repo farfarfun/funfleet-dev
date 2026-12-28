@@ -379,7 +379,9 @@ else:
             with urllib.request.urlopen(req, timeout=5) as response:
                 return json.load(response)
 
-        assert stats("storage/sqlite", admin)["databaseBytes"] > 0
+        storage=stats("storage/sqlite",admin)
+        assert storage["databaseBytes"]>0 and storage["path"]=="funfleet.sqlite"
+        assert storage["totalBytes"]==sum(storage[key] for key in ("databaseBytes","walBytes","shmBytes"))
         assert len(stats("activity",team)["sessions"]) == 1
         for period in ("7d","30d","all"):
             summary=stats("usage/summary?timeZone=UTC&range="+period,admin)
