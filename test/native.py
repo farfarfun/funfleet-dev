@@ -215,7 +215,15 @@ def verify_desktop(tmp, env):
                 observer.send_signal(signal.SIGINT)
                 assert observer.wait(timeout=10) == 0
                 assert len(request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"]) == 2
-                print("External Codex text synchronized twice and owner survived detach", flush=True)
+                observer = subprocess.Popen(command + ["--new-view"], cwd=tmp, env=env, stdout=subprocess.PIPE)
+                assert select.select([observer.stdout], [], [], 20)[0]
+                fresh = json.loads(observer.stdout.readline())
+                assert fresh["sessionId"] != view and fresh["added"] == 2
+                assert subprocess.run([binary,"detach",view], env=env,timeout=5).returncode != 0
+                subprocess.run([binary,"detach",fresh["sessionId"]],env=env,check=True,timeout=5)
+                assert observer.wait(timeout=10) == 0
+                assert len(request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"]) == 2
+                print("External Codex synchronized twice, isolated new view, owner survived both detach paths", flush=True)
             finally:
                 observer.kill()
                 observer.wait(timeout=10)
