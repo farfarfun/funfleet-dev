@@ -10,7 +10,9 @@ const token = randomUUID();
 const hub = spawn(binary,['hub'],{env:{FUNFLEET_TOKEN:token,FUNFLEET_RUNNERS:JSON.stringify({fixture:randomUUID()})},stdio:'inherit'});
 const base = 'http://127.0.0.1:7310';
 let connected = false;
+let submitted = false;
 const tls = https.createServer({key:readFileSync('server.key'),cert:readFileSync('server.crt')},(req,res)=>{
+    if(req.method==='POST' && req.url.startsWith('/api/v1/sessions')) submitted=true;
     const proxy = http.request({hostname:'127.0.0.1',port:7310,path:req.url,method:req.method,headers:req.headers},reply=>{
         if (req.url.startsWith('/api/v1/fleet') && reply.statusCode===200) connected=true;
         res.writeHead(reply.statusCode,reply.headers);
@@ -54,14 +56,31 @@ async function bind() {
     notVisible: "连接 Hub"
     timeout: 30000
 `);
-    await new Promise((resolve,reject)=>{
-        const flow=spawn(maestro,[...(android?[]:['--device',device]),'test','bind.yaml'],{stdio:'inherit'});
+    const runFlow = file=>new Promise((resolve,reject)=>{
+        const flow=spawn(maestro,[...(android?[]:['--device',device]),'test',file],{stdio:'inherit'});
         flow.on('error',reject);
         flow.on('exit',status=>status===0?resolve():reject(Error('Pairing UI failed')));
     });
+    await runFlow('bind.yaml');
     assert.ok(connected,'No authenticated fleet read through simulator TLS');
     const replay=await fetch(base+'/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairingCode:code})});
     assert.equal(replay.status,401);
+    if(android) {
+        execFileSync('adb',['shell','am','start','-W','-a','android.intent.action.SEND','-t','text/plain',
+            '--es','android.intent.extra.TEXT','manual-share-123','-p',bundle]);
+        writeFileSync('preview.yaml',`appId: ${bundle}
+---
+- extendedWaitUntil:
+    visible: "(?s).*收到分享，确认后加入输入框.*"
+    timeout: 20000
+- assertVisible: "(?s).*manual-share-123.*"
+- tapOn: "(?s).*收到分享，确认后加入输入框.*"
+- assertNotVisible: "(?s).*收到分享，确认后加入输入框.*"
+- assertVisible: "(?s).*manual-share-123.*"
+`);
+        await runFlow('preview.yaml');
+        assert.equal(submitted,false,'Android share must remain a local draft');
+    }
     console.log('Mobile client exchanged a single-use pairing code and loaded the Rust Hub');
 }
 bind().finally(()=>{tls.close();tls.closeAllConnections();hub.kill();});
