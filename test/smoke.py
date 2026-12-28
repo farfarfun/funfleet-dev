@@ -1322,12 +1322,16 @@ print('visible text')
         for _ in range(10):
             _,event=read_sync(team_events)
             assert event["sessionId"]==root
+            if event["type"]=="message-received":
+                expected=next(m for m in api(f"/api/sessions/{root}/messages",team)["messages"] if m["id"]=="reply:"+root)
+                assert event["message"]==expected and expected["content"]["role"]=="agent",event
+                lifecycle.append("reply")
             if event["type"]=="session-ended":
                 lifecycle.append(event["reason"])
             if event["type"]=="scheduled-matured":
                 lifecycle.append(event["type"])
                 break
-        assert lifecycle==["completed","scheduled-matured"],lifecycle
+        assert lifecycle==["reply","completed","scheduled-matured"],lifecycle
         team_events.close()
         for index in range(41):
             api("sessions", team, dict(task, id=str(uuid.UUID(int=index+1)), prompt=f"new {index}"))
@@ -1715,6 +1719,8 @@ print('visible text')
             for _ in range(32):
                 cursor,event=read_sync(stream)
                 assert cursor and event["sessionId"]==leader
+                if event["type"]=="message-received" and event["message"]["content"]["role"]=="agent":
+                    continue
                 if event["type"] not in ("session-updated","messages-invalidated","session-ended"):
                     return event
             raise AssertionError("no message event")
