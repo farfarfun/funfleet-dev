@@ -300,6 +300,10 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
+    for source in ("pi","claude"):
+        shared = Path(pool)/source
+        shared.mkdir()
+        env[f"FUNFLEET_{source.upper()}_HISTORY"] = str(shared)
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
         FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node})))
     runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
@@ -579,6 +583,19 @@ max_context_size = 200000
             if agent=="codex":
                 assert current()["files"]==["image-1.png"],current()["files"]
             if agent!="codex":
+                shared = Path(pool)/agent
+                (shared/"linked.jsonl").symlink_to(files[0])
+                listing=f"/api/{agent}/sessions?machineId=test&cwd=default"
+                assert not api(listing)["sessions"]
+                (shared/"shared.jsonl").write_bytes(files[0].read_bytes())
+                assert not api(listing.replace("default","docs"))["sessions"]
+                row,=api(listing)["sessions"]
+                assert row["hapiSessionId"]==active and "native-import-marker" in row["title"],row
+                request=dict(machineId="test",sessionIds=[row["id"]])
+                route=f"/api/{agent}/import-sessions"
+                assert not api(route,dict(request,cwd="docs"))["success"]
+                synced,=api(route,request)["results"]
+                assert synced[agent+"SessionId"]==row["id"] and synced["action"]=="unchanged",synced
                 api("sessions/"+active,dict(archived=False))
             api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
             wait_for(lambda:current()["state"] in ("done","failed"))
