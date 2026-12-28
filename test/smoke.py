@@ -1248,6 +1248,9 @@ print('visible text')
         assert api(messages_url,peers,body)=={"ok":True}
         incoming=api("poll",worker,running)["steer"]
         assert incoming["text"]==body["text"]
+        def queued_state():
+            return api(messages_url+"/queued-state",peers,dict(localIds=["pending","steer-a","pending","missing"]))
+        assert queued_state()==dict(queuedLocalIds=[],indeterminateLocalIds=["steer-a"],invokedLocalMessages=[])
         assert api("poll",worker,dict(running,steer_ack=dict(id=incoming["id"],accepted=True))) is None
         for mode in ("auto", "steer"):
             sent = api("peer", writer, dict(name="ping_peer",arguments=dict(ping,deliveryMode=mode)))
@@ -1284,7 +1287,25 @@ print('visible text')
             assert api(messages_url,peers,queued_body)["ok"]
         matching=[m for m in api("fleet?thread="+leader,peers)["messages"] if m.get("localId")=="pending"]
         assert len(matching)==1 and matching[0]["scheduled"]==(scheduled_ms+999)//1000
-        api("sessions/"+matching[0]["id"]+"/cancel",peers,{})
+        status=queued_state()
+        assert status["queuedLocalIds"]==["pending"] and not status["indeterminateLocalIds"]
+        assert len(status["invokedLocalMessages"])==1
+        invoked=status["invokedLocalMessages"][0]
+        assert invoked["localId"]=="steer-a" and invoked["invokedAt"]>0
+        for _ in range(2):
+            assert api(messages_url+"/"+matching[0]["id"],peers,method="DELETE")==dict(status="cancelled",localId="pending")
+        assert not queued_state()["queuedLocalIds"]
+        consumed=api(messages_url+"/"+target_id,peers,method="DELETE")
+        assert consumed["status"]=="invoked" and consumed["message"]["id"]==target_id
+        for endpoint,who,data,method,status_code in [
+                (messages_url+"/"+matching[0]["id"],team,None,"DELETE",404),
+                (messages_url+"/queued-state",team,dict(localIds=["pending"]),"POST",404),
+                (messages_url+"/queued-state",peers,dict(localIds=["id"]*1001),"POST",400)]:
+            try:
+                api(endpoint,who,data,method)
+                raise AssertionError("invalid queue request accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status_code
         assert api(settings,admin,dict(followUpDefault="queue"),"PUT")["followUpDefault"]=="queue"
         # Finish the workload while the Hub is down, then restart again before Runner pickup.
         gate=Path(directory)/"offline-release"

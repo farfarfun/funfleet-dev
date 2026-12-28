@@ -134,7 +134,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。设置保存与消息路由待 Actions 验证。附件契约、SSE 消息逐条回传、完整历史游标与删除重试仍有缺口。
+113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，待验证。附件契约、SSE 消息逐条回传、完整历史游标与不确定投递的手动重试仍有缺口。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 
@@ -142,7 +142,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、原生系统登录或真机。新增同源 30 天 passkeySession，仅保存摘要，令牌轮换、凭据删除、退出或到期后无法刷新。已签发的 JWT 仍受四小时有效期约束。Flutter 仅在页面内存保存刷新凭据，不跨浏览器重启恢复。Actions 52249452646 已通过虚拟认证器的刷新、过期与撤销验证。
 
-035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，resume 新增 /allow KEY、/deny KEY、/answer KEY TEXT，只处理本会话运行中的请求。Hub 校验控制租约，错误键不发送。交互终端不传 ID 时可输入 /关键词 搜索并按编号选择。管道仍输出 JSON 行。终端决定、伪终端选择与控制交还待 Actions 验证，原生 Agent TUI 和远程 Shell 尚未验证。
+035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，resume 新增 /allow KEY、/deny KEY、/answer KEY TEXT，只处理本会话运行中的请求。Hub 校验控制租约，错误键不发送。交互终端不传 ID 时可输入 /关键词 搜索并按编号选择。管道仍输出 JSON 行。终端拒绝通过 Actions 52256331066，伪终端选择和控制交还通过 52256576992，终端批准和回答仍未单独验证，原生 Agent TUI 和远程 Shell 尚未验证。
 
 104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，Actions 52256010164 的 smoke 通过真实 tmux 当前屏幕、滚动历史隔离、中文刷新与异常退出后过期检查。远程输入、交互式 PTY、颜色与尺寸同步仍未验证。
 
