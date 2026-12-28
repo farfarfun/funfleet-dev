@@ -56,7 +56,7 @@ def api(path, data=None):
     request = urllib.request.Request("http://127.0.0.1:7310/api/v1/" + path,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
         data=json.dumps(data).encode() if data else None)
-    with urllib.request.urlopen(request, timeout=5) as response:
+    with urllib.request.urlopen(request, timeout=15) as response:
         return json.load(response)
 
 
@@ -77,6 +77,11 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0),
     threading.Thread(target=model.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{model.server_port}"
     subprocess.run(["git", "init", "-q", tmp], check=True)
+    tracked = Path(tmp) / "example.txt"
+    tracked.write_text("first version\n")
+    subprocess.run(["git","add","example.txt"],cwd=tmp,check=True)
+    subprocess.run(["git","-c","user.name=CI","-c","user.email=ci@example.org","commit","-qm","fixture"],cwd=tmp,check=True)
+    tracked.write_text("changed text\n")
     home = Path(tmp) / ".codex"
     home.mkdir()
     (home / "config.toml").write_text(f'''model_provider = "fixture"
@@ -92,7 +97,7 @@ stream_max_retries = 0
     pi.mkdir(parents=True)
     (pi / "models.json").write_text(json.dumps({"providers": {"anthropic": {"baseUrl": url}}}))
     (pi / "settings.json").write_text(json.dumps({"defaultProvider": "anthropic", "defaultModel": "claude-sonnet-4-6"}))
-    env = dict(HOME=tmp, PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+    env = dict(HOME=tmp, FUNFLEET_PROJECT="1", PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
@@ -100,6 +105,20 @@ stream_max_retries = 0
     runner = subprocess.Popen([binary, "runner", "start", tmp], cwd=tmp, env=env)
     try:
         machine = wait_for(lambda: api("fleet")["machines"])[0]
+        for view, expected in [
+            (dict(action="status"), "M example.txt"),
+            (dict(action="diff"), "+changed text"),
+            (dict(action="files"), "example.txt"),
+            (dict(action="show",path="example.txt"), "first version"),
+            (dict(action="search",query="first"), "example.txt:1:first version"),
+        ]:
+            answer = api("machines/test/project", view)
+            assert answer["success"] and expected in answer["output"], answer
+        try:
+            api("machines/test/project", dict(action="show",path="../secret"))
+            raise AssertionError("accepted traversal")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 400
         for agent in ["codex", "claude", "pi"]:
             assert agent in machine["agents"], machine
             root = str(uuid.uuid4())
