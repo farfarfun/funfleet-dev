@@ -402,8 +402,10 @@ max_context_size = 200000
         wait_for(lambda:current()["state"] in ("done","failed"))
         assert current()["output"]=="reply observed",current()
         print("Claude forwarded the operator answer",flush=True)
+        picture=Path(tmp)/"history-image.png"
+        picture.write_bytes(base64.b64decode(sample_png()))
         for agent,folder,command in [
-            ("codex",home/"sessions",["codex","exec","--sandbox","read-only","native-import-marker"]),
+            ("codex",home/"sessions",["codex","exec","--sandbox","read-only","--image",str(picture),"native-import-marker"]),
             ("pi",pi/"sessions",["pi","--no-tools","--no-extensions","--no-mcp","-p","native-import-marker"]),
             ("claude",Path(tmp)/".claude"/"projects",["claude","-p","native-import-marker","--tools",""]),
         ]:
@@ -411,12 +413,17 @@ max_context_size = 200000
             subprocess.run(command,cwd=tmp,env={k:v for k,v in env.items() if not k.startswith("FUNFLEET_")},capture_output=True,check=True,timeout=50)
             files=[p for p in set(folder.rglob("*.jsonl"))-before if "native-import-marker" in p.read_text()]
             assert len(files)==1,(agent,len(files))
-            command=[binary,"import",agent,tmp,files[0]]
+            command=[binary,"import",agent,tmp,files[0],"--include-tools"]
+            if agent=="codex":
+                picture.unlink()
+                command.append("--include-images")
             record=json.loads(subprocess.check_output(command,env=env,timeout=12))
             assert record["status"]=="created"
             assert json.loads(subprocess.check_output(command,env=env,timeout=12))["status"]=="unchanged"
             active=record["sessionId"]
             assert current()["output"].strip()=="ack-turn-one"
+            if agent=="codex":
+                assert current()["files"]==["image-1.png"],current()["files"]
             if agent!="codex":
                 api("sessions/"+active,dict(archived=False))
             api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
