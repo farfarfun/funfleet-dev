@@ -502,6 +502,20 @@ else:
             assert usage["turns"]==2 and usage["generationMs"] is not None
             assert (usage["inputTokens"],usage["outputTokens"],usage["cacheReadTokens"])==(10,2,3)
             assert (usage["contextUsed"],usage["contextWindow"])==(800,1000)
+        assert "opencode" in api("fleet")["machines"][0]["toolApprovalAgents"]
+        denied=dict(msg,id=str(uuid.uuid4()),denyToolRequests=True)
+        api("sessions",admin,denied)
+        api("sessions",admin,denied)
+        for override,code in [({"denyToolRequests":False},409),({"agent":"codex"},400),({"allowPeerWrites":True},400)]:
+            try:
+                api("sessions",admin,dict(denied,**override))
+                raise AssertionError("invalid tool policy accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        until(lambda:api("fleet?thread="+acp_root)["messages"][0]["state"]=="done")
+        latest=api("fleet?thread="+acp_root)
+        assert not latest["approvals"] and latest["messages"][0]["denyToolRequests"]
+        assert latest["messages"][0]["output"]=="cancelled"
         rejected=str(uuid.uuid4())
         api("sessions",admin,dict(task,id=rejected,agent="opencode",model="test-v2",effort="high"))
         until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")

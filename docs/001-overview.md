@@ -32,7 +32,7 @@
 
 [移动平台构件](https://github.com/farfarfun/funfleet-dev/actions/runs/52214952885) 已生成 Android 调试 APK 和未签名 iOS 应用，真机和商店签名未验证。[Chromium 分享](https://github.com/farfarfun/funfleet-dev/actions/runs/52216134905/job/161471042453) 验证分享表单、中文和特殊字符、清除地址栏和大小限制。
 
-[图片附件](https://github.com/farfarfun/funfleet-dev/actions/runs/52216663511) 使用真实 Codex、Claude 和 Pi 检查模拟模型收到图片。只支持文本、PNG 和 JPEG，最多 8 件、共 1 MiB。新增长按拖动、前移和后移按钮，按附件实例排序与删除，支持同名文件。跨空间切换时丢弃过期的选取结果。等待 Actions 验证。尚未验证大文件分片、相机、系统外部拖放与真机触摸。
+[图片附件](https://github.com/farfarfun/funfleet-dev/actions/runs/52216663511) 使用真实 Codex、Claude 和 Pi 检查模拟模型收到图片。只支持文本、PNG 和 JPEG，最多 8 件、共 1 MiB。新增长按拖动、前移和后移按钮，按附件实例排序与删除，支持同名文件。跨空间切换时丢弃过期的选取结果。Actions 52254227331 已通过 Flutter 排序、同名删除测试。尚未验证大文件分片、相机、系统外部拖放与真机触摸。
 
 [双目录并行](https://github.com/farfarfun/funfleet-dev/actions/runs/52216904054/job/161473522362) 验证同机两个工作目录同时运行及同一会话串行。[Flutter 测试](https://github.com/farfarfun/funfleet-dev/actions/runs/52216904054/job/161473522685) 验证项目分组与提交目录，此次后续 Chromium 检查因隐身模式失败。
 
@@ -90,7 +90,7 @@ Actions 52224882658 和 52225088544 已通过分支、项目命令及技能提�
 
 083 Claude 项目命令按目录生成 /qa:test 等分层名称，忽略隐藏目录、含冒号的文件名与符号链接。仅返回名称，未读取命令正文。项目命令发现和输入法提交选择待 Actions 验证。用户目录、插件、描述与完整命令执行兼容仍未验证。
 
-085 在 Actions 52227866937 通过 Enter 发送偏好和 Ctrl+Enter 回归。新增 Esc 停止、Codex 模型循环、Alt+S 发送、输入法组词保护用例，Actions 52244589876 通过。跨浏览器冲突、听写和权限切换尚未验证。Actions 52231927696 已验证方向键和 Tab，Enter 导航未单独验证。
+085 在 Actions 52227866937 通过 Enter 发送偏好和 Ctrl+Enter 回归。新增 Esc 停止、Codex 模型循环、Alt+S 发送、输入法组词保护用例，Actions 52244589876 通过。ACP 支持 Shift+Tab 或模型设置切换单轮逐次审批与自动拒绝，Hub 持久化决定，仅限发往 Hub 的工具审批，不拦截无需审批的工具，不能与协作写入组合。快捷键、幂等和权限拒绝待 Actions 验证。跨浏览器、真实听写和其他 Agent 的权限模式尚未验证。Actions 52231927696 已验证方向键和 Tab，Enter 导航未单独验证。
 
 086 Claude 读取 API 毫秒数和轮数，Codex app-server 用单调时钟扣除工具调用和问答等待，仍包含网络耗时。Actions 52228098349 验证计时及上下文详情，新补 70% 和 90% 边界、缺少窗口时的模型估算与明确标注、互补百分比，Actions 52245020273 通过。Codex exec 复用工具暂停计时，Pi 使用最后一条助手消息的起止事件，Actions 52252883696 已验证 CLI 与回环模型。ACP 试验性 token_usage 按次相加，usage_update 仅取上下文，不重复计算累计值。没有完整分项时不展示推算的消耗。协议替身通过 Actions 52253423087 的 smoke，真实 Agent 上报待验证。没有生成耗时的记录仍显示全轮平均，厂商实际生成耗时未验证。
 
