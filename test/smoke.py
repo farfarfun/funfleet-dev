@@ -190,6 +190,11 @@ if prompt == "second":
     assert sys.argv[-3:] == ["resume", key, "-"]
 if sys.argv[0].endswith("claude"):
     assert "--tools" in sys.argv
+    if prompt=="spawn-planned":
+        assert sys.argv[sys.argv.index("--permission-mode")+1]=="plan"
+        assert sys.argv[sys.argv.index("--tools")+1]==""
+    if prompt=="spawn-normal":
+        assert "--permission-mode" not in sys.argv
     if prompt.startswith("claude-mode-"):
         assert sys.argv[sys.argv.index("--permission-mode")+1]==prompt.split("-")[-1]
         assert sys.argv[sys.argv.index("--resume")+1]==key
@@ -1552,6 +1557,26 @@ print('visible text')
                 raise AssertionError("invalid settings update accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
+        for invalid in [dict(permissionMode="yolo"),dict(agent="codex",permissionMode="plan"),
+                        dict(models={"opencode":"provider/../model"}),dict(models={"codex":"provider/model"})]:
+            try:
+                api(settings,admin,dict(peerSpawnDefaults=invalid),method="PUT")
+                raise AssertionError("invalid launch default accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        saved=api(settings,admin,dict(peerSpawnDefaults=dict(agent="claude",permissionMode="plan",
+                  models={"opencode":"provider/model"})),method="PUT")["peerSpawnDefaults"]
+        assert saved["models"]["opencode"]=="provider/model" and saved["permissionMode"]=="plan"
+        reserved=api(machine_url+"/spawn",admin,dict(directory="default"))["sessionId"]
+        assert api("/api/sessions/"+reserved)["session"]["permissionMode"]=="plan"
+        api("sessions/"+reserved,admin,dict(archived=True))
+        api("sessions/"+reserved,method="DELETE")
+        for flags,query in [([],"spawn-planned"),(["--permission-mode=default"],"spawn-normal")]:
+            spawned_id=cli("spawn-peer","--machine","alpha","--name",query,*flags,query)["thread"]
+            until(lambda:cli("inspect-peer",spawned_id)["session"]["state"]=="done")
+            api("sessions/"+spawned_id,admin,dict(archived=True))
+            api("sessions/"+spawned_id,method="DELETE")
+        api(settings,admin,dict(peerSpawnDefaults=dict(permissionMode="default")),method="PUT")
         assert api(settings,owner_jwt,patch,method="PUT")["canEdit"]
         assert not api(settings,team_jwt)["canEdit"]
         assert api(settings,team)["peerSpawnDefaults"]["agent"]=="codex"
