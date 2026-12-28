@@ -64,6 +64,8 @@ if sys.argv[1:] == ["app-server"]:
     if request["method"]=="account/rateLimits/read":
         flag=os.path.join(os.path.dirname(__file__),"quota-mode")
         if os.path.exists(flag):
+            if open(flag).read()=="broken":
+                sys.exit(1)
             emit(id=2,result={})
             assert read()["method"]=="account/read"
             account=dict(type="apiKey",email="private",planType="private") if open(flag).read()=="key" else None
@@ -908,7 +910,13 @@ else:
             spawn="/api/machines/beta/spawn"
             options=dict(directory="default",agent="codex",model="gpt-5.4",modelReasoningEffort="high",
                          serviceTier="standard",collaborationMode="plan",startingMode="remote")
-            for who,patch,code in [(node,{},401),(admin,dict(directory="/tmp"),409),
+            for patch,code in [(dict(directory="/tmp"),"outside_workspace_roots"),
+                    (dict(sessionType="worktree"),"runner_upgrade_required")]:
+                rejected=api(spawn,admin,dict(options,**patch))
+                assert rejected["type"]=="error" and rejected["code"]==code
+            unavailable=api(spawn,admin,dict(agent="agy",directory="default"))
+            assert unavailable["code"]=="agent_unavailable" and unavailable["agent"]=="agy"
+            for who,patch,code in [(node,{},401),
                     (admin,dict(yolo=True),400),(admin,dict(startingMode="pty"),400)]:
                 try:
                     api(spawn,who,dict(options,**patch))
@@ -1664,9 +1672,12 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
                 raise AssertionError("invalid quota request")
             except urllib.error.HTTPError as error:
                 assert error.code==status
+        api("/api/machines/beta",admin,dict(displayName="Build Host"),"PATCH")
         quotas=api("/api/usage/quotas?refresh=1",timeout=15)
         beta=next(m for m in quotas["machines"] if m["machineId"]=="beta")
         assert beta["supported"] and "private" not in str(quotas)
+        assert beta["machineName"]=="Build Host"
+        api("/api/machines/beta",admin,dict(displayName=""),"PATCH")
         assert beta["accounts"][0]["planLabel"]=="Plus" and beta["accounts"][0]["note"]=="Spend control limit reached"
         assert beta["accounts"][0]["creditsLabel"]=="1,234.5 credits · 2 free resets"
         assert beta["accounts"][0]["buckets"]==[dict(id="codex-primary",label="5h",usedPercent=25,remainingPercent=75,resetsAt=1900000000000),
@@ -1686,6 +1697,11 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert [a["buckets"] for a in refreshed["accounts"]]==[a["buckets"] for a in beta["accounts"]]
         assert api("/api/machines/beta/agent-quotas")==refreshed
         flag=Path(directory)/"quota-mode"
+        flag.write_text("broken")
+        partial=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)
+        assert partial["accounts"][0]["status"]=="error" and not partial["accounts"][0]["buckets"]
+        assert partial["accounts"][2]["status"]=="ok" and "private" not in str(partial)
+        assert api("/api/machines/beta/agent-quotas")==partial
         for auth,status in [("key","custom_provider"),("none","unauthenticated")]:
             flag.write_text(auth)
             accounts=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)["accounts"]
