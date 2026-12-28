@@ -2,6 +2,10 @@ name: FunFleet desktop binaries
 on:
   workflow_dispatch:
     inputs:
+      windows_only:
+        type: boolean
+        description: Build Windows and Web only
+        default: false
       macos:
         type: choice
         description: macOS ARM64 runner
@@ -14,13 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ${{ inputs.macos }}
-            platform: macos-arm64
-            binary: funfleet
-          - os: windows-2025
-            platform: windows-x64
-            binary: funfleet.exe
+        os: ${{ fromJSON(inputs.windows_only && '["windows-2025"]' || format('["windows-2025","{0}"]', inputs.macos)) }}
+    env:
+      BINARY: ${{ matrix.os == 'windows-2025' && 'funfleet.exe' || 'funfleet' }}
+      PLATFORM: ${{ matrix.os == 'windows-2025' && 'windows-x64' || 'macos-arm64' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -38,11 +39,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked --bin funfleet
-      - run: python test/desktop.py target/release/${{ matrix.binary }}
+      - run: python test/desktop.py target/release/${{ env.BINARY }}
       - uses: actions/upload-artifact@v6
         with:
-          name: funfleet-${{ matrix.platform }}
-          path: target/release/${{ matrix.binary }}
+          name: funfleet-${{ env.PLATFORM }}
+          path: target/release/${{ env.BINARY }}
           if-no-files-found: error
   web:
     runs-on: ubuntu-latest

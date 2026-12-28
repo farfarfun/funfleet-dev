@@ -62,6 +62,8 @@ def activate(stage: Path, run: int, target: str = "linux-x64") -> None:
             return
     elif current.exists():
         raise FileExistsError("current 不是安装器管理的链接")
+    if version.exists():
+        raise FileExistsError("目标版本目录已经存在")
     link = stage / "next"
     link.symlink_to(version.name, target_is_directory=True)
     bundle.rename(version)

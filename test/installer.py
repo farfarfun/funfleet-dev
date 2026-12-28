@@ -39,6 +39,14 @@ with TemporaryDirectory() as home:
         assert (root / "current" / binary).read_text() == "1"
     install(root, 2)
     assert not (root / ".previous").is_symlink()
+    (root / "4").mkdir()
+    for existing in (1, 4):
+        try:
+            install(root, existing)
+            raise AssertionError("覆盖了已有版本目录")
+        except FileExistsError:
+            pass
+    assert not list((root / "4").iterdir())
     for bad, page in [(True, "index.html"), (False, "../../../escape"), (False, "missing"), (False, "C:/escape"), (False, "../escape")]:
         try:
             install(root, 3, corrupt=bad, page=page)
