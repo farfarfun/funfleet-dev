@@ -27,6 +27,17 @@ jobs:
       - run: python test/installer.py
         env:
           PYTHONPATH: .
+      - name: Prepare an existing installation
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          home = Path(os.environ["RUNNER_TEMP"]) / "funfleet"
+          (home / "1/web").mkdir(parents=True)
+          (home / "1/web/index.html").write_text("previous")
+          (home / "funfleet.sqlite").write_text("retained")
+          (home / "current").symlink_to("1", target_is_directory=True)
+          (home / "web").symlink_to("current/web", target_is_directory=True)
       - name: Install the latest successful matching artifacts
         run: python scripts/install.py
         env:
@@ -38,6 +49,9 @@ jobs:
           import os, subprocess
           from pathlib import Path
           home = Path(os.environ["RUNNER_TEMP"]) / "funfleet"
-          assert (home / "web/index.html").is_file()
+          assert (home / "web/index.html").stat().st_size > len("previous")
+          assert (home / "1/web/index.html").read_text() == "previous"
+          assert (home / "funfleet.sqlite").read_text() == "retained"
+          assert not (home / ".previous").is_symlink()
           binary = "funfleet.exe" if os.name == "nt" else "funfleet"
           subprocess.run([home / "current" / binary, "--help"], check=True)
