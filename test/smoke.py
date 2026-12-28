@@ -674,6 +674,31 @@ else:
         api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=leader))
         finish_note(leader,"done")
         assert api(loops,peers)["counts"] == dict(total=1,waitingOnYou=0,halfFinished=1)
+        def denied(credential, name, code, **args):
+            try:
+                api("peer",credential,dict(name=name,arguments=args))
+                raise AssertionError("unexpected peer write")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        delegate_id=str(uuid.uuid4())
+        api("sessions",peers,dict(task,id=delegate_id,thread=sibling,allowPeerWrites=True))
+        grant=api("poll",worker,dict(poll,peers=True))["peer_token"]
+        denied(grant,"ping_peer",403,sessionId=outsider,message="cross group",wake=True)
+        denied(grant,"ping_peer",409,sessionId=leader,message="no wake")
+        denied(grant,"ping_peer",400,sessionId=leader,message="From: /sessions/"+outsider,wake=True)
+        created=api("peer",grant,dict(name="spawn_peer",arguments=dict(name="Review",message="check")))
+        child_id=created["sessionId"]
+        info=api("fleet?exact="+child_id,peers)["sessions"][0]
+        assert info["metadata"]["groupLeaderId"]==leader
+        assert info["prompt"].startswith("## Parent\n[Parent](/sessions/"+sibling+")")
+        for i in range(3):
+            reply=api("peer",grant,dict(name="ping_peer",arguments=dict(sessionId=leader,message=str(i),wake=True)))
+            assert reply["sessionId"]==leader
+        denied(grant,"spawn_peer",403,message="too many")
+        api("poll",worker,dict(poll,report=dict(first_report,id=delegate_id)))
+        child_key=api("poll",worker,dict(poll,peers=True))["peer_token"]
+        denied(child_key,"spawn_peer",403,message="recursive")
+        denied(grant,"spawn_peer",401,message="expired")
     finally:
         for process in reversed(processes):
             process.terminate()

@@ -131,3 +131,5 @@ funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet j
 ### 未收尾任务
 
 Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"status":"needs_review","summary":"请确认部署窗口","project":"fleet"}`。点击新会话右侧的「未收尾任务」可查看最近状态，筛选等你决定或尚未完成的会话并跳转。每个会话以最新摘要为准，后续 `done` 摘要将其移出列表。列表最多显示 100 项。
+
+在模型设置中开启「允许会话协作写入（仅本轮）」后，该轮可通过 MCP 使用 `spawn_peer` 和 `ping_peer`，合计最多 4 次成功入队。限同组、同机、同一工作目录配置和 Agent。向空闲会话发送需明确 wake，独立工作树中的会话不能派生。新任务不继承写入权限。Agent 自身权限策略仍可能拒绝工具调用。
