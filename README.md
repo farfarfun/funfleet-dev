@@ -138,6 +138,8 @@ funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet j
 
 ### 未收尾任务
 
+可选英文翻译使用 Hub 专用的 `FUNFLEET_TRANSLATION_URL`（完整 HTTPS Chat Completions 地址）、`FUNFLEET_TRANSLATION_MODEL` 和 `FUNFLEET_TRANSLATION_KEY`。配置后仍默认关闭。开启会向该服务发送输入，可能产生费用。请确认所有相关用户同意，再由所有者在 Hub 设置中启用空间通用默认值。各会话可在操作菜单单独开关。仅翻译含非 ASCII 字符的普通排队文本，跳过附件、子会话首条消息、转向、含路径或代码引用标记的输入。保留原文和译文，执行机收到译文。服务失败或编辑队列文字后使用原文。译文可能有误。
+
 Hub 所有者可独立开启「请求 Claude 生成摘要」和「在聊天中显示 Agent 摘要」。两项默认关闭。前者对后续 Claude 任务追加系统提示，可能增加模型用量，模型可选择不生成摘要。后者控制所有空间的摘要显示，保留原始回复。
 
 Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"status":"needs_review","summary":"请确认部署窗口","project":"fleet"}`。点击新会话右侧的「未收尾任务」可查看最近状态，筛选等你决定或尚未完成的会话并跳转。每个会话以最新摘要为准，后续 `done` 摘要将其移出列表。列表最多显示 100 项。
