@@ -134,7 +134,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，Actions 52257941336 已通过冒烟验证。GET 消息历史新增时间和序号双游标、快照上界、待处理消息置顶与过期游标重置，待验证。使用任务时间与行号映射，输出变化会保守地重置历史。最新页包含当前回复或向前追至实际末尾时才返回可读修订，历史与部分追赶不返回，待验证。附件契约、转向历史、SSE 消息逐条回传、原生游标一致性与不确定投递的手动重试仍有缺口。
+113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，Actions 52257941336 已通过冒烟验证。GET 消息历史新增时间和序号双游标、快照上界、待处理消息置顶与过期游标重置，通过 Actions 52258641894。使用任务时间与行号映射，输出变化会保守地重置历史。最新页包含当前回复或向前追至实际末尾时才返回可读修订，历史与部分追赶不返回，通过 Actions 52258854861。附件契约、转向历史、SSE 消息逐条回传、原生游标一致性与不确定投递的手动重试仍有缺口。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 
@@ -142,7 +142,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、原生系统登录或真机。新增同源 30 天 passkeySession，仅保存摘要，令牌轮换、凭据删除、退出或到期后无法刷新。已签发的 JWT 仍受四小时有效期约束。Flutter 仅在页面内存保存刷新凭据，不跨浏览器重启恢复。Actions 52249452646 已通过虚拟认证器的刷新、过期与撤销验证。
 
-032 仅手动触发 online.yml，在 GitHub Actions 使用 FUNFLEET_MODEL_URL 和密钥 FUNFLEET_MODEL_KEY。默认只查目录，在线验证在空 Git 目录从 Hub 发起任务，受限转发到指定供应商，每个 CLI 最多一次推理请求，仅检查随机短答。会产生费用。目录检查 52259198703 已通过，Codex、Claude 与 Pi 的真实在线回答待验证。
+032 仅手动触发 online.yml，在 GitHub Actions 使用 FUNFLEET_MODEL_URL 和密钥 FUNFLEET_MODEL_KEY。默认只查目录，在线验证在空 Git 目录从 Hub 发起任务，受限转发到指定供应商，每个 CLI 最多一次推理请求，仅检查随机短答。会产生费用。目录检查 52259198703 已通过，Actions 52259396480 中 Codex 通过线上随机短答与用量回传，Claude 和 Pi 使用 Haiku 收到 HTTP 502。切换到 Sonnet 单独验证。
 
 035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，resume 新增 /allow KEY、/deny KEY、/answer KEY TEXT，只处理本会话运行中的请求。Hub 校验控制租约，错误键不发送。交互终端不传 ID 时可输入 /关键词 搜索并按编号选择。管道仍输出 JSON 行。终端拒绝通过 Actions 52256331066，伪终端选择和控制交还通过 52256576992，终端批准和回答仍未单独验证，原生 Agent TUI 和远程 Shell 尚未验证。
 
@@ -156,17 +156,17 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 | 范围 | 已有实现 | 未验证或缺失的验收项 |
 | --- | --- | --- |
-| Hub 与 Runner | 独立令牌，机器心跳，目录白名单，同机可配置 1 至 4 个执行槽位 | 真实多机、断网重连、Runner 服务管理、任意工作区选择、多机负载分配、跨版本升级 |
-| Agent | Codex exec 与只读 app-server、Claude Code JSON 和 Pi RPC，按原生 ID 续聊 | 真实模型、Codex 更高权限审批、Claude 双向控制、本地终端和远程接管、持久恢复、权限模式切换 |
-| 更多 Agent | 可选 ACP 客户端，已验证 OpenCode CLI 和协议替身，Kimi 1.51.0 要求 OAuth 登录 | Cursor、Grok Build、GitHub Copilot、Kimi、OpenCode、DeepSeek Harness、Antigravity 的实际 ACP 启动、授权、兼容模式与能力矩阵 |
-| 会话列表 | 项目和父子分组、解散归档、前台已读回执、搜索标题及内容、置顶、归档、改名、分页、未读与活动筛选、归档后删除 | 跨页分组、更多过滤偏好、匹配定位、离线已读重试、未读排序、分享目标 |
-| 会话历史 | 按轮次保存输入和结果，历史翻页 | 导入本地历史、去重、Codex Desktop 共享、分支、回退、跨机迁移、接管 |
-| 消息 | 排队与优先级、定时、取消、阶段性文本、工具状态、Codex 问答与转向、ACP 单次审批、SSE 刷新通知 | 离线补偿、跨 Agent 转向、逐 token 事件、上游事件负载重放、工具结果、复杂问答、跨 Agent 权限审批与策略 |
-| 输入与展示 | 会话与 Git 文件引用、精简视图、Markdown、数学公式、模型 ID、低中高推理强度 | 模型发现、完整强度选项、快速模式、上下文与速率、快捷键、斜杠命令、技能、大文件上传、生成图像 |
-| 项目与协作 | 启动时绑定多个本地目录，只读 Git 状态、差异和 HEAD 文件，CLI 支持创建、查找、检查和排队发送，支持文本草稿 | 工作区未提交文件浏览、worktree、跨项目 Git 查看、GitHub 凭据、远程终端、会话间检查和消息、任务图、草稿附件 |
-| 身份与安全 | 控制台 JWT、机器令牌、独立命名空间和管理权限 | 细分成员角色、设备绑定、Cloudflare Access、Passkey、会话可见性、生产环境多租户审计 |
-| 客户端 | Flutter Web、PWA 分享、移动端预览构建流程 | 浏览器真机、手机系统级安装与分享、iOS、Android、原生 companion、Telegram、推送通知、语音助手与听写 |
-| 运维与协议 | Linux x64、macOS ARM64、Windows x64 与 Web 构件、活动时间、用量统计、数据库大小、默认 Agent 设置和 Runner 诊断 | CLI 命令全量兼容、安装升级、服务管理、隧道与远程部署、完整设置、存储清理、账户配额、REST 错误契约、签名发行 |
+| Hub 与 Runner | 独立令牌、机器心跳、工作区别名白名单、每机 1 至 4 个执行槽位、服务控制 | 真实多机长期断网、跨版本升级、负载分配 |
+| Agent | Codex exec 和只读 app-server、Claude Code 双向控制、Pi RPC、按原生 ID 续聊 | 线上多轮续聊、真实工具审批、模型故障恢复与全部权限模式 |
+| 更多 Agent | OpenCode CLI 已接入回环模型，Kimi 1.51.0 验证 OAuth 拒绝，ACP 替身覆盖逐次审批与单轮拒绝 | Cursor、Grok Build、GitHub Copilot、Kimi、DeepSeek Harness、Antigravity 授权后完整运行 |
+| 会话列表 | 项目与父子分组、归档和恢复、筛选、全文搜索、批量已读、离线回执重试 | 跨页分组、匹配定位、真实设备间同步 |
+| 会话历史 | 按轮次保存、双向分页、Codex／Claude／Pi 文本导入和去重、桌面只读列表、跨机文本交接 | 原生分支回退、完整历史与文件迁移、桌面双向接管 |
+| 消息 | 排队、定时、取消、Codex 转向、ACP 审批、交互问答、工具状态、SSE 刷新通知 | 跨 Agent 转向、逐事件重放、复杂工具结果、原生历史中的回答同步 |
+| 输入与展示 | 会话和文件引用、精简视图、Markdown、数学公式、模型选择、快速模式、上下文估算、快捷键、项目命令、附件重排、受限内联 PNG | 完整推理强度、更多命令与技能来源、大文件上传、真机交互 |
+| 项目与协作 | 多工作区、只读 Git、隔离工作树、同组消息、任务图、文本草稿、终端控制、tmux 只读共享 | 跨项目 Git 查看、交互式远程终端、草稿附件、长时间跨机协作 |
+| 身份与安全 | JWT、机器令牌、空间隔离、单次配对码、Passkey 虚拟认证器、Cloudflare Access 回环验证、GitHub 凭据加密 | 真实身份提供方、跨站登录、生产租户隔离审计 |
+| 客户端 | Flutter Web、PWA 分享、iOS 无签名与 Android 调试构建、网页听写与通知、Telegram 签名检查 | 真机安装、系统级分享与唤起、后台推送、真实 Telegram 客户端、语音助手 |
+| 运维与协议 | Linux x64、macOS ARM64、Windows x64 和 Web 构件、活动报表、用量与存储、Hub 设置、Runner 诊断 | CLI 完整兼容、自动升级、隧道与远程部署、存储清理、账户配额、完整 REST 契约、签名发行 |
 
 ## 使用限制
 

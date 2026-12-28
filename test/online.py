@@ -14,7 +14,7 @@ from pathlib import Path
 key = os.environ.pop("MODEL_KEY")
 if not key or os.environ["MODEL_URL"] != "https://ai.farfarfun.com/v1":
     raise SystemExit("Unexpected provider configuration")
-models = {"codex": "gpt-5.6-luna", "claude": "claude-haiku-4-5", "pi": "claude-haiku-4-5"}
+models = {"codex": "gpt-5.6-luna", "claude": "claude-sonnet-4-6", "pi": "claude-sonnet-4-6"}
 binary = Path("target/debug/funfleet").resolve()
 access, node = uuid.uuid4().hex, uuid.uuid4().hex
 
@@ -51,6 +51,10 @@ class Gateway(BaseHTTPRequestHandler):
             self.server.status = res.status
             print("Provider HTTP",res.status,flush=True)
             data = res.read(2097152)
+            if res.status>=400:
+                for reason in (b"insufficient",b"quota",b"model_not_found",b"no available",b"unsupported",b"overloaded",b"rate_limit",b"invalid_request"):
+                    if reason in data.lower():
+                        print("Provider code",reason.decode(),flush=True)
             self.send_response(res.status)
             self.send_header("Content-Type",res.getheader("Content-Type","application/json"))
             self.end_headers()
@@ -111,7 +115,7 @@ stream_max_retries = 0
     try:
         available=wait_for(lambda: api("fleet")["machines"])[0]["agents"]
         for agent,model in models.items():
-            if os.environ["CHECK"] not in ("all",agent):
+            if os.environ["CHECK"] not in ("all",agent) and not (os.environ["CHECK"]=="anthropic" and agent in ("claude","pi")):
                 continue
             print("Checking",agent,model,flush=True)
             if agent not in available:
