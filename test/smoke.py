@@ -19,7 +19,7 @@ def api(path, token=admin, data=None, method=None):
     req = urllib.request.Request(
         method=method,
         url="http://127.0.0.1:7310" + (path if path.startswith("/") else "/api/v1/" + path),
-        data=json.dumps(data).encode() if data is not None else None,
+        data=json.dumps(data, ensure_ascii=False).encode() if data is not None else None,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=3) as response:
@@ -642,6 +642,7 @@ else:
             (events,peers,dict(event,principal=dict(kind="human",id="2")),403),
             (events,peers,dict(event,provenance="AGENT_NOTIFY_SUMMARY"),400),
             (events,peers,dict(event,payload_json="项"*11000),400),
+            (events,peers,dict(event,payload_json="x"*65536),413),
             (events+"/"+ref,team,None,404),
             (graph+"event-links",team,edge,404),
         ]:
