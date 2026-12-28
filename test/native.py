@@ -180,7 +180,7 @@ def verify_desktop(tmp, env):
     socket = Path(tmp) / "external.sock"
     uri = "unix://" + str(socket)
     external = {key: value for key, value in env.items() if not key.startswith("FUNFLEET_")}
-    server = subprocess.Popen(["codex", "app-server", "--listen", uri], cwd=tmp, env=external)
+    server = subprocess.Popen(["codex", "app-server", "--listen", uri], cwd=tmp, env=external, start_new_session=True)
     try:
         wait_for(socket.exists)
         socket.chmod(0o600)
@@ -196,8 +196,12 @@ def verify_desktop(tmp, env):
 
             request("initialize", clientInfo=dict(name="fixture_owner", version="1"), capabilities=dict(experimentalApi=True))
             owner.send(json.dumps(dict(method="initialized")))
-            native = request("thread/start", cwd=tmp, sandbox="read-only", approvalPolicy="never")["thread"]["id"]
+            native = request("thread/start", cwd=tmp, developerInstructions="owner-only-fixture", sandbox="read-only", approvalPolicy="never")["thread"]["id"]
             request("thread/metadata/update", threadId=native, gitInfo={"sha":None})
+            listing = subprocess.check_output([binary, "attach", "--socket", uri, "--list"], cwd=tmp, env=external, timeout=20)
+            assert b"owner-only-fixture" not in listing
+            assert any(t["id"] == native and t["cwd"] == tmp for t in json.loads(listing))
+            assert request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"] == []
             command = [binary, "attach", native, "--socket", uri]
             observer = subprocess.Popen(command, cwd=tmp, env=env, stdout=subprocess.PIPE)
             try:
@@ -228,7 +232,8 @@ def verify_desktop(tmp, env):
                 observer.kill()
                 observer.wait(timeout=10)
     finally:
-        server.terminate()
+        if server.poll() is None:
+            os.killpg(server.pid, signal.SIGTERM)
         server.wait(timeout=10)
 
 
