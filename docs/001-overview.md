@@ -90,7 +90,7 @@ Actions 52224882658 和 52225088544 已通过分支、项目命令及技能提�
 
 096 任务关系图在 Actions 52227163900 的 Linux smoke 与 Web 作业验证了事件、幂等写入、双向关联查询、空间隔离、摘要入库、未收尾筛选、客户端展示和跳转。只接收最终输出末行 AGENT_NOTIFY_SUMMARY 单行 JSON，复杂摘要格式尚未验证。该轮真实 CLI 测试另计于 098。
 
-083 Claude 项目命令按目录生成 /qa:test 等分层名称，忽略隐藏目录、含冒号的文件名与符号链接。仅返回名称，未读取命令正文。Actions 52253841047 已验证项目命令发现和输入法提交选择。Runner 同时设置 FUNFLEET_PROJECT=1 和 FUNFLEET_USER_SUGGESTIONS=1 后，允许当前空间查看 Codex 与 Claude 用户技能名和 Claude 用户命令名，最多扫描 512 个目录项。默认关闭。Actions 52273490438 已验证名称去重、用户命令层级和目录符号链接排除。083、118 新增会话级 skills 和 slash-commands 查询，按会话的机器、工作目录与 Agent 读取，独立工作树需 Hub 核对机器、目录和登记记录，Runner 校验 Git 仓库与分支，待 Actions 验证。Actions 52274323416 通过 Claude 命名工作区的命令来源及技能过滤检查。插件、描述与完整命令执行兼容仍未验证。
+083 Claude 项目命令按目录生成 /qa:test 等分层名称，忽略隐藏目录、含冒号的文件名与符号链接。仅返回名称，未读取命令正文。Actions 52253841047 已验证项目命令发现和输入法提交选择。Runner 同时设置 FUNFLEET_PROJECT=1 和 FUNFLEET_USER_SUGGESTIONS=1 后，允许当前空间查看 Codex 与 Claude 用户技能名和 Claude 用户命令名，最多扫描 512 个目录项。默认关闭。Actions 52273490438 已验证名称去重、用户命令层级和目录符号链接排除。083、118 新增会话级 skills 和 slash-commands 查询，按会话的机器、工作目录与 Agent 读取，独立工作树需 Hub 核对机器、目录和登记记录，Runner 校验 Git 仓库与分支，Actions 52285252354 已验证工作树文件隔离、技能来源与非法路径拒绝。Actions 52274323416 通过 Claude 命名工作区的命令来源及技能过滤检查。插件、描述与完整命令执行兼容仍未验证。
 
 085 在 Actions 52227866937 通过 Enter 发送偏好和 Ctrl+Enter 回归。新增 Esc 停止、Codex 模型循环、Alt+S 发送、输入法组词保护用例，Actions 52244589876 通过。ACP 支持 Shift+Tab 或模型设置切换单轮逐次审批与自动拒绝，Hub 持久化决定，仅限发往 Hub 的工具审批，不拦截无需审批的工具，不能与协作写入组合。Actions 52254762230 已通过快捷键、幂等和权限拒绝检查。新增 Ctrl 或 Cmd + K 搜索会话、Ctrl 或 Cmd + G 优先问答、未读及最近十条会话，通过 Actions 52265699620 Web 测试。跨页未读按 Hub 列表顺序选择，最近十条按最后一轮排序，均限当前归档区，通过 Actions 52266146757 的 Web 和 Linux 冒烟检查。模型设置内新增 10 个快捷键的录制、清除、恢复、冲突检查及推理强度增减，通过 Actions 52266682751 Web 测试。第 11 项计划模式绑定与 /plan 命令已接入，模式设置通过 52267469440 Web 测试。Actions 52267673230 在 Chromium 和 Firefox 的发布版客户端通过搜索、未读跳转与草稿快捷键。085 通过范围为上述键盘交互，未逐一实测所有键位、系统截键和键盘布局。真实听写和其他 Agent 的权限模式仍未验证。Actions 52231927696 已验证方向键和 Tab，Enter 导航未单独验证。
 
@@ -104,7 +104,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 056 支持在分支对话框指定目标机器与工作目录，Actions 52229495362 已验证文本交接和目标拒绝。原会话保持不变，原生历史、附件、文件与草稿不迁移。
 
-053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。新增 import <agent> --workspace <alias> <file>，需在 FUNFLEET_WORKSPACES 登记并由当前在线 Runner 声明，通过 Actions 52269672499 冒烟检查。新增 --include-images 选择性导入用户内嵌 PNG 与 JPEG，默认仅文本。不访问图片地址或外部文件。每轮上限 8 张、合计 1 MiB，整份请求受 Hub 的 JSON 大小限制。Codex 模拟图片导入和内容去重已通过 Actions 52270101264。新增 --include-tools 仅导入工具编号、名称及状态，未写入参数和原始输出，三种格式的模拟记录通过 Actions 52270505689 冒烟检查。Actions 52271736148 已验证真实 Codex 生成图片记录、删除源图后从内嵌数据导入并续聊。不含分叉父历史、Claude 旋转 ID、跨设备选择器与其他 Agent。
+053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。新增 import <agent> --workspace <alias> <file>，需在 FUNFLEET_WORKSPACES 登记并由当前在线 Runner 声明，通过 Actions 52269672499 冒烟检查。新增 --include-images 选择性导入用户内嵌 PNG 与 JPEG，默认仅文本。不访问图片地址或外部文件。每轮上限 8 张、合计 1 MiB，整份请求受 Hub 的 JSON 大小限制。Codex 模拟图片导入和内容去重已通过 Actions 52270101264。新增 --include-tools 仅导入工具编号、名称及状态，未写入参数和原始输出，三种格式的模拟记录通过 Actions 52270505689 冒烟检查。Actions 52271736148 已验证真实 Codex 生成图片记录、删除源图后从内嵌数据导入并续聊。新增 import opencode 工作目录 数据库路径 --session 原生编号，只读导入指定会话文字，核对工作目录、过滤推理与工具、拒绝新旧版本历史分歧，待验证。不含分叉父历史、Claude 旋转 ID、跨设备选择器与其余 Agent。
 
 016 同源 Web 支持 Cloudflare Access，Rust 校验 RS256、签发方、受众、有效期与邮箱白名单。Actions 52230752153 使用临时 RSA 密钥验证合法登录、拒绝错误签名与错误声明，新增未知密钥编号提前刷新、30 秒限频和网络故障时保留未过期缓存，回环测试已通过 Actions 52249762868。真实边缘登录、在线密钥轮换和原生客户端未验证。
 
@@ -134,7 +134,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 109 新增 phone、wear、ios 设备注册、按空间注销、推送密钥格式和偏好校验，公开稳定的 hubId。注册数据与推送密钥保存在空间的 SQLite 中，新建 Unix 数据库权限 0600，已有数据库和备份须单独保护。注册接口已通过 Actions 52238630229，未接入系统推送 SDK、FCM/APNs 投递、加密中继和原生通知操作。
 
-054 Unix 支持显式 funfleet attach --socket 绝对路径 --list。校验套接字、对端身份和外部 CODEX_HOME，仅读已加载的持久根线程。真实 Codex 0.154.0 列表通过 Actions 52281152916。在目标工作目录用 attach 线程编号 --socket 路径，每 3 秒同步已完成文字到默认工作区只读会话，跳过工具、推理和图片。Actions 52282548562 验证机器鉴权、基线已读、增量未读、重复导入、拒绝历史缩短与远程发送。Ctrl+C 或 detach 会话编号停止本机观察，--new-view 另建视图。真实两轮同步和断开待验证。尚未支持实时双向操作、自动接管或 GUI 同步，macOS 桌面未验证。
+054 Unix 支持显式 funfleet attach --socket 绝对路径 --list。校验套接字、对端身份和外部 CODEX_HOME，仅读已加载的持久根线程。真实 Codex 0.154.0 列表通过 Actions 52281152916。在目标工作目录用 attach 线程编号 --socket 路径，每 3 秒同步已完成文字到默认工作区只读会话，跳过工具、推理和图片。Actions 52282548562 验证机器鉴权、基线已读、增量未读、重复导入、拒绝历史缩短与远程发送。Ctrl+C 或 detach 会话编号停止本机观察，--new-view 另建视图。Actions 52285252354 已通过真实 Codex 与回环模型两轮文字同步、新视图、两种断开和外部线程保留。Flutter 按钮和键盘发送禁用也已通过。尚未支持实时双向操作、自动接管或 GUI 同步，macOS 桌面未验证。
 
 079、118 新增 REST upload、upload/delete、仅附件发送和历史元数据，通过 Actions 52263472250 冒烟检查。每条消息至多 8 个附件，默认合计 1 MiB，限 UTF-8 纯文本、PNG 和 JPEG。暂存编号与会话绑定，30 分钟或 Hub 重启失效，单空间暂存上限 128 个、默认 16 MiB。发送成功后编号失效，已投递的附件随会话保留。新增分块上传、完成、中止和错误码，旧版通过 Actions 52263873879 冒烟检查。新版 Hub 使用 FUNFLEET_MAX_UPLOAD_BYTES 限制分块上传与单轮合计，最多 50 MiB，暂存总额取配置值与 16 MiB 的较大者，同时最多 16 份未完成上传。推荐每块 4 MiB，单块最大 8 MiB，写入预分配的 SQLite 临时数据。Actions 52278116485 通过 5 MiB 两块上传及 Runner 内容比对。Flutter 发送按 Hub 通告值、最高 8 MiB，Actions 52278624675 冒烟验证 5 MiB 会话提交。手动 Actions 52279967254 冒烟检查验证 50 MiB 七块传输及超限拒绝，草稿与旧版 upload 仍限 1 MiB，大文件发送需同步升级 Runner。暂不支持空文件、定时附件及转向附件。
 
