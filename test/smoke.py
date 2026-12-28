@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 
 binary = Path("target/debug/funfleet").resolve()
-admin, node, other, team, runner = (uuid.uuid4().hex for _ in range(5))
+admin, node, other, team, runner, peers, worker = (uuid.uuid4().hex for _ in range(7))
 
 
 def api(path, token=admin, data=None, method=None):
@@ -128,7 +128,7 @@ else:
     processes = []
     try:
         processes.append(subprocess.Popen([binary, "hub"], cwd=directory, env={
-            "FUNFLEET_NAMESPACES": json.dumps({"team":{"token":team,"runners":{"alpha":runner}}}),
+            "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}))
         until(lambda: api("fleet"))
         with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=3) as response:
@@ -574,6 +574,52 @@ else:
             raise AssertionError("cross-workspace resume")
         except urllib.error.HTTPError as exc:
             assert exc.code==409
+        # Peer credentials follow the running task and its group, never the console.
+        assert api("poll", worker, poll) is None
+        leader, sibling, outsider = (str(uuid.uuid4()) for _ in range(3))
+        api("sessions", peers, dict(task, id=leader, title="Lead"))
+        assert "peer_token" not in api("poll", worker, poll)
+        api("poll", worker, dict(poll, report=dict(first_report, id=leader)))
+        api("sessions", peers, dict(task, id=sibling, parentSessionId=leader))
+        api("sessions", peers, dict(task, id=outsider))
+        claim = api("poll", worker, dict(poll, peers=True))
+        assert claim["id"] == sibling
+        key = claim["peer_token"]
+
+        def call(name, **arguments):
+            return dict(method="tools/call", params=dict(name=name, arguments=arguments))
+
+        requests = [
+            dict(method="initialize", params=dict(protocolVersion="2025-06-18")),
+            dict(method="notifications/initialized"), dict(method="tools/list"),
+            call("list_peers", includeInactive=True), call("search_peers", query="Lead"),
+            call("inspect_peer", sessionId=leader), call("inspect_peer", sessionId=outsider),
+            call("change_title", title="Child"), call("unknown"), dict(method="unknown"),
+        ]
+        frames = [dict(req, jsonrpc="2.0", id=i) for i, req in enumerate(requests)]
+        del frames[1]["id"]
+        proc = subprocess.run([binary, "mcp"], env={"FUNFLEET_PEER_TOKEN": key}, text=True,
+            input="".join(json.dumps(frame)+"\n" for frame in frames), capture_output=True,
+            timeout=15, check=True)
+        assert key not in proc.stdout + proc.stderr
+        replies = {r["id"]: r for r in map(json.loads, proc.stdout.splitlines())}
+        assert 1 not in replies and replies[0]["result"]["protocolVersion"] == "2025-06-18"
+        assert len(replies[2]["result"]["tools"]) >= 4
+        def payload(index):
+            return json.loads(replies[index]["result"]["content"][0]["text"])
+        for index in (3, 4):
+            assert [s["id"] for s in payload(index)["sessions"]] == [leader]
+        assert payload(5)["messages"][0]["output"] == "isolated"
+        assert replies[6]["result"]["isError"] and replies[8]["result"]["isError"]
+        assert payload(7) == dict(id=sibling, title="Child")
+        assert replies[9]["error"]["code"] == -32601
+        api("poll", worker, dict(poll, busy=True, report=dict(first_report, id=sibling)))
+        for endpoint, data in [("fleet", None), ("peer", requests[3]["params"])]:
+            try:
+                api(endpoint, key, data)
+                raise AssertionError("peer credential escaped task scope")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == 401
     finally:
         for process in reversed(processes):
             process.terminate()

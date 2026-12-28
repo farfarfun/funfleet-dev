@@ -123,3 +123,7 @@ funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet j
 ## 项目命令和技能
 
 开启 FUNFLEET_PROJECT=1 后，Codex 输入 $ 可筛选 .agents/skills 或 .codex/skills 下的项目技能。Claude 和 Copilot 输入 / 可选择 .claude/commands、.claude/skills 或 .github/prompts 中的项目条目。只插入名称，发送前可以修改。仅在普通项目目录开放，不读取工作树之外的用户级配置。
+
+### 会话内 MCP
+
+在可信 Runner 设置 FUNFLEET_PEERS=1，并在 Agent 的 MCP 配置中注册标准输入输出命令 `funfleet mcp`，允许传递 FUNFLEET_URL 和 FUNFLEET_PEER_TOKEN。任务领取时注入短期凭据，任务结束或 Hub 重启后失效。请勿写入配置文件或转发给其他进程。开启后 Agent 能通过 list_peers、search_peers、inspect_peer 查看同组未归档会话及近期对话，change_title 仅修改自己的标题。
