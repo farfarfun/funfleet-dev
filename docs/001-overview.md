@@ -124,7 +124,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。Actions 52235247148 已验证真实 CLI 的 MCP 投递及模拟并发转向。119 命令行 --delivery-mode 与任务内 --receipt hub 已通过 Actions 52235465449，尚不支持 --receipt caller。
 
-103 默认空间所有者可管理 GitHub 凭据。Hub 单独配置 FUNFLEET_GITHUB_KEY（随机 32 字节的标准 Base64 编码，须独立备份）后方可保存，SQLite 仅保留 AES-256-GCM 密文及状态摘要。仅主动保存和复查时向 api.github.com 请求身份和仓库列表。缺少密钥不发请求，密钥丢失无法恢复旧令牌。Flutter Hub 设置支持保存、复查、移除和冲突刷新。Actions 52236095010 验证权限、版本冲突和密文存取，52236268694 的 Web 作业覆盖客户端，新增读取令牌到期时间，区分 GitHub 确认过期、按上次验证日期推测过期、提前失效和请求限流，待 CI。真实 GitHub、定时重检、移动端尚未验证。
+103 默认空间所有者可管理 GitHub 凭据。Hub 单独配置 FUNFLEET_GITHUB_KEY（随机 32 字节的标准 Base64 编码，须独立备份）后方可保存，SQLite 仅保留 AES-256-GCM 密文及状态摘要。默认仅主动保存和复查时向 api.github.com 请求身份和仓库列表。显式设置 FUNFLEET_GITHUB_RECHECK=1 后每六小时复查，启动补检与到期后复查在请求前记录尝试时间，避免反复重启触发请求。缺少密钥不发请求，密钥丢失无法恢复旧令牌。Flutter Hub 设置支持保存、复查、移除和冲突刷新。Actions 52236095010 验证权限、版本冲突和密文存取，52236268694 的 Web 作业覆盖客户端，新增读取令牌到期时间，区分 GitHub 确认过期、按上次验证日期推测过期、提前失效和请求限流，待 CI。真实 GitHub、定时重检、移动端尚未验证。
 
 110 Telegram Mini App 身份绑定仅在 Hub 配置 TELEGRAM_BOT_TOKEN 后生效。Web 仅限同源 HTTPS 小程序，绑定前需核对 ID 并手动确认。Actions 52237756000 已验证签名、24 小时有效期、凭据换取和跨空间拒绝。Actions 52238333798 已验证 Chromium 启动参数清理。真实 Telegram 客户端、机器人命令、推送和回调未验证。
 
