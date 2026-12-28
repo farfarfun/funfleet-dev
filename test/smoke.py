@@ -1005,7 +1005,11 @@ print('visible text')
         assert [(b["label"],b["remainingPercent"],b["resetsAt"]) for b in claude_quota["buckets"]]==[
             ("5h",98.5,None),("7d",23,1893456000000)]
         single=api("/api/machines/beta/agent-quotas",timeout=15)
-        assert [a["buckets"] for a in single["accounts"]]==[a["buckets"] for a in beta["accounts"]]
+        assert single==dict(accounts=beta["accounts"],fetchedAt=beta["fetchedAt"])
+        refreshed=api("/api/machines/beta/agent-quotas?refresh=true",timeout=15)
+        assert refreshed["fetchedAt"]>single["fetchedAt"]
+        assert [a["buckets"] for a in refreshed["accounts"]]==[a["buckets"] for a in beta["accounts"]]
+        assert api("/api/machines/beta/agent-quotas")==refreshed
         question_id=str(uuid.uuid4())
         for extra,status in [(dict(machine="alpha"),409),(dict(machine="beta",allowPeerWrites=True),400),(dict(agent="claude"),400)]:
             try:
