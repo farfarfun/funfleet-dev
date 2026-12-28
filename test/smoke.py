@@ -72,6 +72,8 @@ else:
             "FUNFLEET_NAMESPACES": json.dumps({"team":{"token":team,"runners":{"alpha":runner}}}),
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}))
         until(lambda: api("fleet"))
+        with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=3) as response:
+            assert json.load(response) == dict(status="ok", protocolVersion=1, capabilities={})
         try:
             api("fleet", node)
             raise AssertionError("runner read the console")
@@ -175,9 +177,36 @@ else:
                    "peer-fixture", "--message-file", "-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
         until(lambda: cli("inspect-peer", peer)["session"]["state"] == "done")
-        cli("ping-peer", peer, "--wake", "second")
+        assert not cli("ping-peer","--list")
+        assert cli("ping-peer","--list","--all")[0]["thread"] == peer
+        message_file = Path(directory) / "msg.txt"
+        message_file.write_text("second")
+        cli("ping-peer", peer, "--wake", "--message-file", str(message_file))
         until(lambda: cli("inspect-peer", peer)["messages"][0]["output"] == "second")
         assert len(cli("inspect-peer", peer)["messages"]) == 2
+        assert api("fleet?q=peer%20message")["sessions"][0]["thread"] == peer
+        assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
+
+        # The auxiliary runner has not polled during the primary runner's tests.
+        assert not api("fleet", team)["machines"][0]["online"]
+        first_report = dict(id=root, success=True, resume=str(uuid.uuid4()), output="isolated")
+        api("poll", runner, dict(poll, report=first_report))
+        assert api("fleet", team)["machines"][0]["online"]
+        scheduled = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 2)
+        api("sessions", team, scheduled)
+        assert api("poll", runner, poll) is None
+        until(lambda: int(time.time()) >= scheduled["scheduled"])
+        assert api("poll", runner, poll)["id"] == scheduled["id"]
+        for index in range(41):
+            api("sessions", team, dict(task, id=str(uuid.uuid4()), prompt=f"new {index}"))
+            api("sessions", team, dict(second, id=str(uuid.uuid4()), prompt=f"turn {index}"))
+        first = api(history, team)
+        assert len(first["sessions"]) == len(first["messages"]) == 40
+        more = api(history + "&offset=40&before=" + str(first["messages"][-1]["seq"]), team)
+        threads = first["sessions"] + more["sessions"]
+        turns = first["messages"] + more["messages"]
+        assert len(threads) == len({x["thread"] for x in threads}) == 42
+        assert len(turns) == len({x["id"] for x in turns}) == 43
     finally:
         for process in reversed(processes):
             process.terminate()
