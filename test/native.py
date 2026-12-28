@@ -1,6 +1,5 @@
 """Exercise installed CLIs against loopback model APIs on GitHub Actions."""
 import base64
-import shutil
 import struct
 import zlib
 import json
@@ -35,6 +34,7 @@ def has_image(request):
     return False
 
 
+read_observed = threading.Event()
 plan_observed = threading.Event()
 peer_observed = threading.Event()
 ping_observed = threading.Event()
@@ -129,7 +129,7 @@ class Model(BaseHTTPRequestHandler):
             event("response.completed", response=dict(response, status="completed", output=[item], usage=dict(input_tokens=10,output_tokens=1,total_tokens=11,input_tokens_details=dict(cached_tokens=2),output_tokens_details=dict(reasoning_tokens=0))))
         else:
             usage = dict(input_tokens=10, output_tokens=1)
-            event("message_start", message=dict(id="msg_1", type="message", role="assistant",
+            event("message_start", message=dict(id="msg_"+uuid.uuid4().hex, type="message", role="assistant",
                   model="claude-sonnet-4-6", content=[], usage=usage, stop_reason=None))
             if "native-opencode-permission" in text and json.loads(text).get("tools"):
                 if "toolu_read" not in text:
@@ -140,7 +140,9 @@ class Model(BaseHTTPRequestHandler):
                     event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
                     event("message_stop")
                     return
-                answer="file observed" if "permission read marker" in text else "read blocked"
+                if "permission read marker" in text:
+                    read_observed.set()
+                answer="file observed" if read_observed.is_set() else "read blocked"
             if "native-claude-ask" in text:
                 if "toolu_question" not in text:
                     question=dict(question="Choose a color",header="Color",multiSelect=False,
@@ -298,16 +300,6 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
-    trace = Path(pool)/"trace"
-    trace.mkdir()
-    cli = trace/"opencode"
-    cli.write_text("""#!/bin/bash
-set -o pipefail
-if [[ $1 != acp ]]; then exec "$REAL_OPENCODE" "$@"; fi
-tee "$HOME/acp-in" | "$REAL_OPENCODE" "$@" --print-logs --log-level DEBUG 2>"$HOME/acp-log" | tee "$HOME/acp-out"
-""")
-    cli.chmod(0o700)
-    env.update(PATH=str(trace)+os.pathsep+env["PATH"], REAL_OPENCODE=shutil.which("opencode"))
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
         FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node})))
     runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
@@ -384,6 +376,7 @@ tee "$HOME/acp-in" | "$REAL_OPENCODE" "$@" --print-logs --log-level DEBUG 2>"$HO
         verify_opencode(tmp, env)
         (repo/"example.txt").write_text("permission read marker")
         for allow in (True, False, None):
+            read_observed.clear()
             task_id=str(uuid.uuid4())
             api("sessions",dict(id=task_id,machine="test",agent="opencode",workspace="docs",prompt="native-opencode-permission",denyToolRequests=allow is None))
             def observe_read():
@@ -397,20 +390,13 @@ tee "$HOME/acp-in" | "$REAL_OPENCODE" "$@" --print-logs --log-level DEBUG 2>"$HO
                 assert approval["task"]==task_id and not approval["question"] and details["kind"]=="read",approval
                 assert details["toolCallId"]=="toolu_read" and ("example.txt" in approval["details"] or details["targetUnspecified"]),details
                 api("sessions/"+task_id+"/decision",dict(key=approval["key"],allow=allow))
-                try:
-                    page=wait_for(observe_read)
-                except AssertionError:
-                    for name in ("acp-in","acp-out"):
-                        for line in (Path(tmp)/name).read_text().splitlines()[-18:]:
-                            row=json.loads(line)
-                            update=row.get("params",{}).get("update",{})
-                            print(name,row.get("id"),row.get("method"),row.get("result",{}).get("outcome"),update.get("sessionUpdate"),update.get("status"),flush=True)
-                    for line in (Path(tmp)/"acp-log").read_text().splitlines()[-16:]:
-                        print(line[:150],flush=True)
-                    raise
+                page=wait_for(observe_read)
             assert not page["approvals"]
             message=page["messages"][0]
-            assert message["state"]=="done" and message["output"]==("file observed" if allow else "read blocked"),message
+            assert message["state"]=="done" and read_observed.is_set()==bool(allow),message
+            assert [(t["id"],t["status"]) for t in message["tools"]]==[("toolu_read","completed" if allow else "failed")],message
+            # OpenCode may end the turn immediately on rejection.
+            assert message["output"] in (("file observed",) if allow else ("","read blocked")),message
             print("OpenCode read permission",allow,message["output"],flush=True)
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
