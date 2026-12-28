@@ -459,6 +459,17 @@ else:
         for _ in range(2):
             entry=api(notes,admin,draft)["entry"]
             assert entry["attachments"]==[meta] and entry["createdAt"]==12345 and not entry["text"]
+        search_url="/api/sessions/content-search"
+        scoped=api(search_url+"?"+urllib.parse.urlencode(dict(query="HELLO 智舰",sessionId=["missing",root]),doseq=True))
+        assert scoped==api(search_url,admin,dict(query="hello 智舰",sessionIds=[root]))
+        hit,=scoped["results"]
+        assert hit["session"]["id"]==root and hit["match"]["messageId"]==reply["id"]
+        assert hit["match"]["role"]=="assistant" and "智舰" in hit["match"]["snippet"]
+        assert not api(search_url,admin,dict(query="hello",sessionIds=[]))["results"]
+        assert not api(search_url+"?query=hello",team)["results"]
+        inside=api(f"/api/sessions/{root}/content-search?query=hello&limit=1")
+        assert inside["total"]==2 and inside["matches"]==[hit["match"]]
+        assert not api(f"/api/sessions/{root}/content-search?query=fixture")["matches"]
         assert api("/api/sessions/scratchlist-status")["sessionIds"]==[root]
         assert not api("/api/sessions/scratchlist-status",team)["sessionIds"]
         detail_url=f"/api/sessions/{root}"
