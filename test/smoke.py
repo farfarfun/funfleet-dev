@@ -17,7 +17,7 @@ admin, node, other = (uuid.uuid4().hex for _ in range(3))
 def api(path, token=admin, data=None, method=None):
     req = urllib.request.Request(
         method=method,
-        f"http://127.0.0.1:7310/api/v1/{path}",
+        url=f"http://127.0.0.1:7310/api/v1/{path}",
         data=json.dumps(data).encode() if data is not None else None,
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
