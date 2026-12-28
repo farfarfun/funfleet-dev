@@ -53,13 +53,16 @@ if sys.argv[1:] == ["app-server"]:
         return json.loads(sys.stdin.readline())
     def emit(**fields):
         print(json.dumps(fields),flush=True)
-    assert read()["method"] == "initialize"
+    init=read()
+    assert init["method"] == "initialize"
     emit(id=1,result={})
     assert read()["method"] == "initialized"
     request=read()
     if request["method"]=="model/list":
+        assert "capabilities" not in init["params"]
         emit(id=2,result=dict(data=[dict(model="gpt-5.4"),dict(model="invalid argument"),dict(model="hidden",hidden=True)]))
         sys.exit()
+    assert init["params"]["capabilities"]==dict(experimentalApi=True)
     assert request["params"]["serviceTier"]=="fast"
     assert request["params"]["sandbox"]=="read-only" and request["params"]["approvalPolicy"]=="never"
     thread="12345678-1234-1234-1234-123456789abc"
