@@ -64,14 +64,15 @@ if sys.argv[1:] == ["app-server"]:
     if request["method"]=="account/rateLimits/read":
         flag=os.path.join(os.path.dirname(__file__),"quota-mode")
         if os.path.exists(flag):
-            if open(flag).read()=="broken":
+            mode=open(flag).read()
+            if mode=="broken":
                 sys.exit(1)
-            if open(flag).read()=="pace":
+            if mode=="pace":
                 emit(id=2,result=dict(rateLimits=dict(primary=dict(usedPercent=75,windowDurationMins=300,resetsAt=int(time.time())+9000))))
             else:
                 emit(id=2,result={})
             assert read()["method"]=="account/read"
-            account=dict(type="apiKey",email="private",planType="private") if open(flag).read()=="key" else None
+            account=dict(type="apiKey",email="private",planType="private") if mode=="key" else dict(type="chatgpt") if mode=="pace" else None
             emit(id=3,result=dict(account=account,requiresOpenaiAuth=True))
             sys.exit()
         emit(id=2,result=dict(rateLimits=dict(spendControlReached=True,primary=dict(usedPercent=25,windowDurationMins=300,resetsAt=1900000000),
@@ -963,8 +964,18 @@ else:
             assert second["prompt"]=="second" and second["resume"]==resume
             api("poll",other,dict(capable,report=dict(id=second["id"],success=True,output="two",resume=resume)))
             assert len(api(messages)["messages"])==4 and len(api("fleet?thread="+blank)["messages"])==2
-            api("sessions/"+blank,admin,dict(archived=True))
+            archive=f"/api/sessions/{blank}/archive"
+            restore=f"/api/sessions/{blank}/resume"
             reopen=f"/api/sessions/{blank}/reopen"
+            for endpoint,who,body,status in [(archive,node,{},401),(archive,team,{},404),
+                    (restore,team,{},404),(restore,node,{},401),(restore,admin,dict(permissionMode="yolo"),400)]:
+                try:
+                    api(endpoint,who,body)
+                    raise AssertionError("unauthorized lifecycle request")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==status,exc
+            assert api(archive,method="POST")==dict(ok=True)
+            assert api(archive,admin,{})==dict(ok=True,alreadyArchived=True)
             assert api("poll",other,poll) is None
             for who,code in [(admin,409),(team,404),(node,401)]:
                 try:
@@ -977,7 +988,16 @@ else:
             for resumed in (True,False):
                 assert api(reopen,admin,{})==dict(ok=True,sessionId=blank,resumed=resumed)
             assert api("poll",other,capable) is None
+            assert api(archive,admin,{})==dict(ok=True)
+            for body in (None,{}):
+                assert api(restore,admin,body,method="POST")==dict(type="success",sessionId=blank)
+            assert api("poll",other,capable) is None
             api(messages,admin,dict(localId="third",text="third"))
+            try:
+                api(archive,admin,{})
+                raise AssertionError("archived queued turn")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
             assert not api(reopen,admin,{})["resumed"]
             third=api("poll",other,capable)
             assert third["resume"]==resume and third["prompt"]=="third"
