@@ -74,6 +74,17 @@ if sys.argv[1:] == ["app-server"]:
         dict(id="secret",isSecret=True,question="password"),
         dict(id="color",question="Choose a color",options=[dict(label="Blue")])]))
     assert read()==dict(id=11,result=dict(answers=dict(color=dict(answers=["Blue"]))))
+    optional=dict(type="agentMessage",id="optional",delivery="async",questions=[
+        dict(title="Secret",isSecret=True),dict(title="Material?",options=["Oak","Steel"]),dict(title="Skip?")])
+    for _ in range(2):
+        emit(method="item/completed",params=dict(info,item=optional))
+    emit(method="item/agentMessage/delta",params=dict(info,delta=" still running"))
+    reply=read()
+    assert reply["method"]=="turn/steer" and reply["params"]["expectedTurnId"]=="turn"
+    lines=reply["params"]["input"][0]["text"].splitlines()
+    assert lines[0]=="<send_user_message_question_reply>" and lines[-1]=="</send_user_message_question_reply>"
+    assert json.loads(lines[1])==[dict(questionItemId='["request_user_input_async","optional",1]',question="Material?",answer="Oak")]
+    emit(id=reply["id"],result=dict(turnId="turn"))
     # Split the notification across a client write to verify cancellation-safe framing.
     frame=json.dumps(dict(method="item/agentMessage/delta",params=dict(info,delta=" progress")))
     print(frame[:10],end="",flush=True)
@@ -783,6 +794,14 @@ print('visible text')
         except urllib.error.HTTPError as exc:
             assert exc.code==409
         api(route,admin,dict(key=q["key"],allow=True,answer="Blue"))
+        def optional_question(title):
+            return next((item for item in api("fleet")["approvals"] if title in item["details"]),None)
+        until(lambda:optional_question("Material?") and api("fleet?thread="+question_id)["messages"][0]["output"]=="partial still running")
+        choice=optional_question("Material?")
+        assert json.loads(choice["details"])["isBlocking"] is False
+        api(route,admin,dict(key=choice["key"],allow=True,answer="Oak"))
+        until(lambda:optional_question("Skip?"))
+        api(route,admin,dict(key=optional_question("Skip?")["key"],allow=False))
         steer_url="sessions/"+question_id+"/steer"
         steering=dict(id=str(uuid.uuid4()),text="focus on blue")
         for _ in range(2):
