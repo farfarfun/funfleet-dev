@@ -416,7 +416,7 @@ else:
         assert cli("ping-peer","--list","--all")[0]["thread"] == peer
         message_file = Path(directory) / "msg.txt"
         message_file.write_text("second")
-        cli("ping-peer", peer, "--wake", "--message-file", str(message_file))
+        cli("ping-peer", peer, "--wake", "--message-file", str(message_file), "--delivery-mode", "queue")
         until(lambda: cli("inspect-peer", peer)["messages"][0]["output"] == "second")
         assert len(cli("inspect-peer", peer)["messages"]) == 2
         limited = cli("inspect-peer", peer, "--limit", "1")["messages"]
@@ -739,10 +739,10 @@ else:
         delegate_id=str(uuid.uuid4())
         api("sessions",peers,dict(task,id=delegate_id,thread=sibling,allowPeerWrites=True))
         grant=api("poll",worker,dict(poll,peers=True))["peer_token"]
-        def peer_cli(*args,code=0):
-            proc=subprocess.run([binary,*args],env={"FUNFLEET_PEER_TOKEN":grant,"FUNFLEET_TOKEN":peers},
+        def peer_cli(*args,code=0,credential=grant):
+            proc=subprocess.run([binary,*args],env={"FUNFLEET_PEER_TOKEN":credential,"FUNFLEET_TOKEN":peers},
                                 text=True,capture_output=True,timeout=10)
-            assert proc.returncode==code and grant not in proc.stdout+proc.stderr
+            assert proc.returncode==code and credential not in proc.stdout+proc.stderr
             if code==0:
                 return json.loads(proc.stdout)
         peer_cli("ping-peer",leader,"hello",code=5)
@@ -821,12 +821,17 @@ else:
             incoming = api("poll", worker, running)["steer"]
             assert incoming == dict(id=sent["id"],text=f"From: /sessions/{sibling}\n\nsteer fixture")
             assert api("poll", worker, dict(running,steer_ack=dict(id=sent["id"],accepted=True))) is None
-        queued = api("peer", writer, dict(name="ping_peer",arguments=dict(ping,deliveryMode="queue")))
+        peer_cli("ping-peer",leader,"msg","--delivery-mode","unknown",credential=writer,code=1)
+        queued = peer_cli("ping-peer",leader,ping["message"],"--receipt","hub","--delivery-mode","queue",credential=writer)
+        assert queued["receipt"]["parentSessionId"] == sibling
         assert queued["deliveryMode"] == "queue" and api("poll",worker,running) is None
         for finished in (target_id, writer_id):
             api("poll",worker,dict(parallel,report=dict(first_report,id=finished)))
         assert api("poll", worker, poll)["id"] == queued["id"]
         api("poll", worker, dict(poll,report=dict(first_report,id=queued["id"])))
+        followup = api("poll",worker,poll)
+        assert followup["id"]=="hapi-receipt:"+queued["receipt"]["id"]
+        api("poll",worker,dict(poll,report=dict(first_report,id=followup["id"])))
         assert api("poll", worker, poll) is None
         transcript=Path(directory)/"history.jsonl"
         def import_history(rows,agent="codex",ok=True,root=directory,secret=worker):

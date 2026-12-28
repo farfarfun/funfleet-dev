@@ -44,7 +44,7 @@
 
 [父子会话](https://github.com/farfarfun/funfleet-dev/actions/runs/52218829685) 验证子会话创建、两级归属、过期预览拒绝、跨空间拒绝、取消排队任务、归档和删除组长。使用两级分组，解散前预览并核对会话和待停止任务，归档后保留关系。跨页、跨机器分组布局、断线 Runner 进程退出和上游 spawn 契约未验证。
 
-引用选择器支持按标题、机器或 ID 跨页搜索会话，每页 40 项，支持折叠非活跃会话、桌面拖放、引用标签和 Git 登记项目中的文件。跨页、标签和拖放待 CI，移动设备和引用后 Agent 实际访问未验证。
+引用选择器支持按标题、机器或 ID 跨页搜索会话，每页 40 项，支持折叠非活跃会话、桌面拖放、引用标签和 Git 登记项目中的文件。跨页、标签和拖放已通过 Actions 52234780762 的 Web 作业，移动设备和引用后 Agent 实际访问未验证。
 
 [Hub 设置及引用选择器](https://github.com/farfarfun/funfleet-dev/actions/runs/52219575549) 验证默认 Agent 与模型、附加空间只读、Flutter 保存、插入完整会话 ID 和带空格文件名。Hub 设置仅支持所有者设置 spawn-peer 默认 Agent 及模型。未支持会话摘要、翻译、错误自动恢复、标题策略、转向和默认权限切换。
 
@@ -122,7 +122,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 098、119 同组 MCP 支持按原生会话 ID、工作区和摘要搜索，inspect-peer 新增 --limit 1–100。默认取 30 条，超限拒绝。新参数、Codex 授权投递和跨页历史待验证。
 
-098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。真实 CLI 与并发转向待 CI。
+098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。真实 CLI 与并发转向待 CI。119 命令行 --delivery-mode 与任务内 --receipt hub 待 CI，尚不支持 --receipt caller。
 
 ## 差距与验收条件
 
