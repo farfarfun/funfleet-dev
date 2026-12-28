@@ -459,6 +459,8 @@ else:
         for _ in range(2):
             entry=api(notes,admin,draft)["entry"]
             assert entry["attachments"]==[meta] and entry["createdAt"]==12345 and not entry["text"]
+        assert api("/api/sessions/scratchlist-status")["sessionIds"]==[root]
+        assert not api("/api/sessions/scratchlist-status",team)["sessionIds"]
         detail_url=f"/api/sessions/{root}"
         session=api(detail_url)["session"]
         assert session["id"]==root and session["metadata"]["machineId"]=="alpha" and not session["thinking"]
@@ -603,6 +605,10 @@ else:
         assert api(history)["messages"][0]["state"] == "cancelled"
         later = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 3600)
         api("sessions", admin, later)
+        listing=api("/api/sessions?active=true&order=updatedAt")
+        summary=next(s for s in listing["sessions"] if s["id"]==root)
+        assert summary["active"] and summary["futureScheduledMessageCount"]==1
+        assert listing["serverTime"]<summary["nextScheduledAt"]==later["scheduled"]*1000
         api("sessions", admin, dict(task, id=str(uuid.uuid4()), agent="claude", prompt="claude reply"))
         until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
         claude_id=api("fleet")["sessions"][0]["thread"]
@@ -648,6 +654,9 @@ else:
             api("sessions", admin, msg)
             until(lambda: api("fleet")["approvals"])
             request = api("fleet")["approvals"][0]
+            summary=next(s for s in api("/api/sessions")["sessions"] if s["id"]==request["thread"])
+            assert summary["pendingRequestsCount"]==1 and summary["pendingRequestKinds"]==["permission"]
+            assert summary["pendingRequests"][0]["id"]==request["key"]
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="pending")]
             assert request["task"] == msg["id"] and "read fixture" in request["details"]
             assert json.loads(request["details"]).get("targetUnspecified",False) == (not allow)
@@ -1149,6 +1158,10 @@ print('visible text')
         assert "readThroughRevision" not in context["page"]
         assert api(message_history+"/missing/context",team) is None
         assert len(api("fleet?active=true", team)["sessions"]) == 40
+        recent=api("/api/sessions?active=true&limit=41&order=updatedAt",team)["sessions"]
+        assert len(recent)==41 and all(row["active"] for row in recent)
+        assert all(a["updatedAt"]>=b["updatedAt"] for a,b in zip(recent,recent[1:]))
+        assert len(api("/api/sessions?limit=0",team)["sessions"])==1
         def team_cli(*args):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN":team}, timeout=10))
