@@ -64,6 +64,7 @@ void main() {
 }
 EOF_DART
 (cd mobile && flutter build apk --debug --no-pub -t lib/pairing_test.dart)
+adb uninstall "$package"
 adb install -r "$apk"
 cd "$RUNNER_TEMP/binding"
 node "$GITHUB_WORKSPACE/test/mobile-bind.cjs" android "$package" "$RUNNER_TEMP/maestro/bin/maestro" "$GITHUB_WORKSPACE/target/debug/funfleet"
