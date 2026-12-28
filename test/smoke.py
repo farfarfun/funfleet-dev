@@ -1705,6 +1705,13 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert not api(refs,peers,dict(externalRefs=[]),method="PUT")["externalRefs"]
         api(settings,admin,dict(githubPrAwareness=False),method="PUT")
         peer_cli("ping-peer",leader[:8],"hello",code=5)
+        api("poll",worker,dict(poll,busy=True,agents=["claude"]))
+        peer_cli("ping-peer",leader,"--wake","cannot resume",code=3)
+        refused=subprocess.run([binary,"ping-peer",leader,"--wake","cannot resume"],
+            env={"FUNFLEET_TOKEN":peers},capture_output=True,text=True,timeout=10)
+        assert refused.returncode==3 and "no message queued" in refused.stderr,refused.stderr
+        api("poll",worker,dict(poll,busy=True))
+        assert not api("fleet?exact="+leader,peers)["sessions"][0]["active"]
         peer_cli("inspect-peer",f"/sessions/{leader} /sessions/{sibling}",code=2)
         hint=". HAPI hub peer - call inspect_peer with that session id; do not Grep/Glob/Read /sessions/ as a local file."
         copied=f'See session "/sessions/{outsider}" (/sessions/{leader}) for context'
