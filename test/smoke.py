@@ -1844,7 +1844,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         dismiss=attention+"/blocked-ack"
         before=api(attention,peers)["session"]
         signal=before["lastNotify"]
-        assert signal["status"]=="needs_review" and signal["note"]=="None."
+        assert signal["status"]=="needs_review" and signal["note"]=="状态"
+        assert api("fleet?exact="+leader,peers)["sessions"][0]["blocker"]==signal
         stamp=signal["at"]
         seen=dict(reason="  已核实  ",observedAt=stamp,observedKey=f"notify:{stamp}")
         for who,body,code in [(team,seen,404),(worker,seen,401),(peers,dict(seen,reason=" "),400),
@@ -1856,6 +1857,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
         ack=api(dismiss,peers,seen,"PUT")["blockedAck"]
+        assert "blocker" not in api("fleet?exact="+leader,peers)["sessions"][0]
         assert ack==dict(reason="已核实",at=stamp,keys=[seen["observedKey"]])
         for after in (api(attention,peers)["session"],next(s for s in api("/api/sessions",peers)["sessions"] if s["id"]==leader)):
             assert after["lastNotify"]==signal and after["blockedAck"]==ack
