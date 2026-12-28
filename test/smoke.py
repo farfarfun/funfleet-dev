@@ -1576,6 +1576,7 @@ print('visible text')
             dict(name="chunk.txt",mime="text/plain",data=payload["content"])]
         api("poll",worker,dict(poll,report=dict(first_report,id=with_file["id"])))
         assert api("poll",worker,poll) is None
+        assert api("fleet",peers)["maxInlineBytes"]==5242880
         large=dict(start,size=5242880)
         handle=chunks+"/"+api(chunks,peers,large)["uploadId"]
         parts=[b"a"*4194304,b"b"*1048576]
@@ -1585,6 +1586,11 @@ print('visible text')
         assert api(messages_url,peers,dict(localId="large",attachments=[dict(large,id="large",path=uploaded_large)]))["ok"]
         job=api("poll",worker,poll)
         assert base64.b64decode(job["files"][0]["data"])==b"".join(parts)
+        api("poll",worker,dict(poll,report=dict(first_report,id=job["id"])))
+        direct=dict(task,id=str(uuid.uuid4()),thread=leader,files=job["files"])
+        api("sessions",peers,direct)
+        job=api("poll",worker,poll)
+        assert job["id"]==direct["id"] and job["files"]==direct["files"]
         api("poll",worker,dict(poll,report=dict(first_report,id=job["id"])))
         scheduled_ms=int(time.time()*1000)+60000
         queued_body=dict(localId="pending",text="later",scheduledAt=scheduled_ms,deliveryMode="default")
