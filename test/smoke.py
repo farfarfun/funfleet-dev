@@ -161,8 +161,10 @@ if prompt == "second":
     assert sys.argv[-3:] == ["resume", key, "-"]
 if sys.argv[0].endswith("claude"):
     assert "--tools" in sys.argv
-    print(json.dumps(dict(type="assistant",message=dict(content=[dict(type="tool_use",id="a",name="Read")]))))
+    print(json.dumps(dict(type="assistant",message=dict(content=[dict(type="tool_use",id="agent",name="Agent")]))))
+    print(json.dumps(dict(type="assistant",parent_tool_use_id="agent",message=dict(content=[dict(type="tool_use",id="a",name="Read")]))))
     print(json.dumps(dict(type="user",message=dict(content=[dict(type="tool_result",tool_use_id="a",is_error=False)]))))
+    print(json.dumps(dict(type="user",message=dict(content=[dict(type="tool_result",tool_use_id="agent",is_error=False)]))))
     print(json.dumps(dict(type="result", session_id=key, result=prompt, is_error=False, usage=dict(input_tokens=7, cache_read_input_tokens=3, output_tokens=2))))
 else:
     assert "read-only" in sys.argv
@@ -653,7 +655,7 @@ else:
         api("sessions", admin, dict(task, id=str(uuid.uuid4()), agent="claude", prompt="claude reply"))
         until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
         claude_id=api("fleet")["sessions"][0]["thread"]
-        assert api("fleet?thread="+claude_id)["messages"][0]["tools"]==[dict(id="a",title="Read",status="completed")]
+        assert api("fleet?thread="+claude_id)["messages"][0]["tools"]==[dict(id="agent",title="Agent",status="completed"),dict(id="a",parentId="agent",title="Read",status="completed")]
         assert api(history)["messages"][0]["state"] == "queued"
         api("sessions/" + later["id"] + "/cancel", admin, {})
         api(path, admin, dict(archived=True))
