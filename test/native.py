@@ -334,6 +334,8 @@ max_context_size = 200000
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     acp_agent=os.environ.get("FUNFLEET_TEST_ACP")
+    if acp_agent=="kimi":
+        env.update(FUNFLEET_ACP='["kimi"]')
     if acp_agent=="copilot":
         providers=Path(tmp)/"providers.json"
         providers.write_text(json.dumps(dict(

@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Verify Kimi Code ACP with a local Anthropic provider
+        run: |
+          npm install --prefix "$RUNNER_TEMP/kimi" --no-audit --no-fund @moonshot-ai/kimi-code@2.11.1
+          FUNFLEET_TEST_ACP=kimi PATH="$RUNNER_TEMP/kimi/node_modules/.bin:$PATH" python3 test/native.py
       - name: Verify Copilot ACP with a local Anthropic provider
         run: |
           npm install --prefix "$RUNNER_TEMP/copilot" --no-audit --no-fund @github/copilot@1.0.129
