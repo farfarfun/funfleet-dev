@@ -811,8 +811,26 @@ else:
         assert manage("runner","stop-session",root)["state"]=="cancelled"
         assert not manage("runner","list")
         assert api(history)["messages"][0]["state"] == "cancelled"
+        rest_session=f"/api/sessions/{root}"
+        another=dict(slow,id=str(uuid.uuid4()))
+        api("sessions",admin,another)
+        until(lambda: api(history)["messages"][0]["state"]=="running")
+        for who,method,endpoint,code in [(peers,"POST",rest_session+"/abort",404),(peers,"DELETE",rest_session,404),(team,"POST",rest_session+"/abort",409),
+                                         (node,"POST",rest_session+"/abort",401),(admin,"DELETE",rest_session,409)]:
+            try:
+                api(endpoint,who,method=method)
+                raise AssertionError("unexpected lifecycle mutation")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code,(endpoint,exc.code)
         later = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 3600)
         api("sessions", admin, later)
+        assert api(rest_session+"/abort",admin,{})==dict(ok=True)
+        assert [r["state"] for r in api(history)["messages"][:2]]==["queued","cancelled"]
+        try:
+            api(rest_session+"/abort",admin,{})
+            raise AssertionError("aborted a future message")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         listing=api("/api/sessions?active=true&order=updatedAt")
         summary=next(s for s in listing["sessions"] if s["id"]==root)
         assert summary["active"] and summary["futureScheduledMessageCount"]==1
@@ -824,7 +842,7 @@ else:
         assert api(history)["messages"][0]["state"] == "queued"
         api("sessions/" + later["id"] + "/cancel", admin, {})
         api(path, admin, dict(archived=True))
-        api(path, method="DELETE")
+        assert api(rest_session,method="DELETE")==dict(ok=True)
         assert not api(history)["messages"]
         assert not api(notes)["entries"]
         def terminal_decide(thread,runner,request,action,user=admin):
