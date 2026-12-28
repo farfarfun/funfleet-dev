@@ -130,6 +130,16 @@ class Model(BaseHTTPRequestHandler):
             usage = dict(input_tokens=10, output_tokens=1)
             event("message_start", message=dict(id="msg_1", type="message", role="assistant",
                   model="claude-sonnet-4-6", content=[], usage=usage, stop_reason=None))
+            if "native-opencode-permission" in text:
+                if "toolu_read" not in text:
+                    assert any(t["name"]=="read" for t in json.loads(text)["tools"])
+                    event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_read",name="read",input={}))
+                    event("content_block_delta",index=0,delta=dict(type="input_json_delta",partial_json=json.dumps(dict(filePath=str(tracked)))))
+                    event("content_block_stop",index=0)
+                    event("message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None),usage=usage)
+                    event("message_stop")
+                    return
+                answer="file observed" if "changed text" in text else "read blocked"
             if "native-claude-ask" in text:
                 if "toolu_question" not in text:
                     question=dict(question="Choose a color",header="Color",multiSelect=False,
@@ -280,7 +290,7 @@ provider = "test"
 model = "claude-sonnet-4-6"
 max_context_size = 200000
 ''')
-    config = dict(model="anthropic/claude-sonnet-4-6", small_model="anthropic/claude-sonnet-4-6",
+    config = dict(permission=dict(read={"*":"allow","*example.txt":"ask"}),model="anthropic/claude-sonnet-4-6", small_model="anthropic/claude-sonnet-4-6",
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
     env = dict(HOME=tmp,FUNFLEET_OPENCODE_DB=str(Path(tmp)/".local/share/opencode/opencode.db"),FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
@@ -361,6 +371,23 @@ max_context_size = 200000
                 assert exc.code==400
         verify_desktop(tmp, env)
         verify_opencode(tmp, env)
+        for allow in (True, False, None):
+            task_id=str(uuid.uuid4())
+            api("sessions",dict(id=task_id,machine="test",agent="opencode",prompt="native-opencode-permission",denyToolRequests=allow is None))
+            def observe_read():
+                page=api("fleet?thread="+task_id)
+                return page if page["approvals"] or page["messages"][0]["state"] in ("done","failed") else None
+            page=wait_for(observe_read)
+            if allow is not None:
+                assert len(page["approvals"])==1,page["messages"][0]
+                approval=page["approvals"][0]
+                assert approval["task"]==task_id and not approval["question"] and "example.txt" in approval["details"],approval
+                api("sessions/"+task_id+"/decision",dict(key=approval["key"],allow=allow))
+                page=wait_for(observe_read)
+            assert not page["approvals"]
+            message=page["messages"][0]
+            assert message["state"]=="done" and message["output"]==("file observed" if allow else "read blocked"),message
+            print("OpenCode read permission",allow,message["output"],flush=True)
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
