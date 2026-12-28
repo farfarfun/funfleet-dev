@@ -63,6 +63,8 @@ for line in sys.stdin:
              update=dict(sessionUpdate="agent_message_chunk", content=dict(type="text", text=choice["outcome"]))))
         send(method="session/update",params=dict(sessionId=session,update=dict(
             sessionUpdate="tool_call_update",toolCallId="7",status="failed" if resumed else "completed")))
+        send(method="session/update",params=dict(sessionId=session,update=dict(
+            sessionUpdate="tool_call_update",toolCallId="7",title="read fixture",rawOutput="private")))
         for cached in (1,2):
             send(method="session/update",params=dict(sessionId=session,update=dict(sessionUpdate="token_usage",
                  usage=dict(inputTokens=5,outputTokens=1,totalTokens=6,cachedReadTokens=cached))))
