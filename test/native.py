@@ -209,6 +209,12 @@ def verify_opencode(tmp, env):
     api("sessions",dict(id=str(uuid.uuid4()),thread=root,machine="test",agent="opencode",prompt="prompt-turn-two"))
     result = wait_for(lambda: next((m for m in api(page)["messages"] if m["id"] != root and m["state"] in ("done","failed")),None))
     assert result["output"] == "history-ok",result
+    for relative in [".opencode/command/qa/check.md",".config/opencode/command/personal.md"]:
+        path = Path(tmp)/relative
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text("command content not sent")
+    commands=api(f"/api/sessions/{root}/slash-commands")
+    assert commands == dict(success=True,commands=[dict(name="personal",source="user"),dict(name="qa:check",source="project")]),commands
     print("OpenCode SQLite history imported and resumed",flush=True)
 
 
