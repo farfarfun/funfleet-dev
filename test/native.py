@@ -82,6 +82,8 @@ class Model(BaseHTTPRequestHandler):
             answer="skill expanded" if "skill-body-marker" in text else "unexpanded skill"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
+        if "prompt-turn-two" in text and "omit-on-fork" in text:
+            answer="unexpected later turn"
         if "native-steer-instruction" in text:
             answer="steer observed"
         elif "native-steer-start" in text:
@@ -870,6 +872,23 @@ context_window = 200000
         wait_for(lambda: api("fleet?thread="+child)["messages"][0]["state"]=="done")
         assert api("fleet?thread="+child)["messages"][0]["output"]=="history-ok"
         assert len(api("fleet?thread="+source)["messages"])==1
+        local=str(uuid.uuid4())
+        api(f"/api/sessions/{source}/messages",dict(localId=local,text="omit-on-fork"))
+        wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
+        prior=api(route+"-preview",dict(intent="message",messageLocalId=local))
+        assert prior["mode"]=="message" and prior["counts"]==dict(kept=2,excluded=2)
+        assert prior["excluded"][0]["localId"]==local and prior["keptTail"]==preview["keptTail"]
+        for invalid in [dict(latestCompleted=True,boundary=boundary),dict(messageLocalId=local,boundary=boundary)]:
+            try:
+                api(route,invalid)
+                raise AssertionError("stale native fork accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409 and json.load(exc)["code"]=="boundary_moved"
+        earlier=api(route,dict(messageLocalId=local,boundary=prior["boundary"]))["sessionId"]
+        assert len(api("fleet?thread="+earlier)["messages"])==1 and earlier!=child
+        api("sessions",dict(id=str(uuid.uuid4()),thread=earlier,machine="test",agent="codex",prompt="prompt-turn-two"))
+        wait_for(lambda: api("fleet?thread="+earlier)["messages"][0]["state"]=="done")
+        assert api("fleet?thread="+earlier)["messages"][0]["output"]=="history-ok"
         print("Codex native fork continued separately",flush=True)
         active=peer_target
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
