@@ -153,7 +153,9 @@ else:
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}))
         until(lambda: api("fleet"))
         with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=3) as response:
-            assert json.load(response) == dict(status="ok", protocolVersion=1, capabilities={})
+            health = json.load(response)
+            hub_id=str(uuid.UUID(health["hubId"]))
+            assert health == dict(status="ok", protocolVersion=1, capabilities={},hubId=hub_id)
         try:
             api("fleet", node)
             raise AssertionError("runner read the console")
@@ -181,6 +183,33 @@ else:
                 assert res.headers["cache-control"]=="no-store"
                 return json.load(res)["token"]
         owner_jwt,team_jwt=exchange(admin),exchange(team)
+        devices="/api/devices/register"
+        install=dict(deviceId="fixture",token="abc",platform="phone")
+        push_key=base64.b64encode(bytes(range(32))).decode()
+        for who,payload,code in [
+            (node,install,401),(owner_jwt,dict(install,platform="ios"),400),
+            (owner_jwt,dict(install,platform="web"),400),(owner_jwt,dict(install,pushKey="not base64"),400),
+            (owner_jwt,dict(install,deviceId="x"*129),400),(owner_jwt,dict(install,preferences={"ready":1}),400),
+            (owner_jwt,dict(install,pushKey=push_key,preferences={"ready":False}),200),
+            (team_jwt,install,200),(owner_jwt,dict(install,token="new"),200),
+            (owner_jwt,dict(install,platform="ios",token="ios",pushKey=push_key.rstrip("=")),200),
+            (owner_jwt,dict(install,platform="wear",token="wear",pushKey="ignored"),200)]:
+            try:
+                assert api(devices,who,payload)==dict(ok=True,hubId=hub_id)
+                assert code==200
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        def registry_rows():
+            with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:
+                return db.execute("SELECT token,push_key,preferences FROM devices ORDER BY platform").fetchall()
+        rows=registry_rows()
+        assert len(rows)==3 and rows[0][1]==push_key and rows[2][1] is None
+        assert rows[1][0]=="new" and json.loads(rows[1][2])==dict(ready=False,permissionRequest=True,inputRequest=True,modelError=True)
+        assert api(devices,team_jwt,dict(token="new"),method="DELETE")==dict(ok=True)
+        assert len(registry_rows())==3
+        for device in ("new","new","ios","wear"):
+            assert api(devices,owner_jwt,dict(token=device),method="DELETE")==dict(ok=True)
+        assert not registry_rows()
         def telegram_data(age=0):
             fields=dict(auth_date=str(int(time.time())-age),query_id="test+space",user=json.dumps(dict(id=12345,first_name="Fixture")))
             message="\n".join(f"{k}={v}" for k,v in sorted(fields.items()))
