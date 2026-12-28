@@ -33,6 +33,8 @@ jobs:
           python-version: '3.13'
       - run: python3 -m pip install -q kimi-cli==1.51.0
       - run: PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/native.py
+      - name: Check real OpenCode read approvals in a fresh Hub
+        run: FUNFLEET_TEST_PERMISSIONS=1 PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/native.py
       - uses: actions/upload-artifact@v6
         with:
           name: funfleet-linux-x64

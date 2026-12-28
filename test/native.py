@@ -190,6 +190,33 @@ def wait_for(check):
     raise AssertionError(api("fleet"))
 
 
+def verify_permissions(repo):
+    (repo/"example.txt").write_text("permission read marker")
+    for allow in (True, False, None):
+        read_observed.clear()
+        task_id=str(uuid.uuid4())
+        api("sessions",dict(id=task_id,machine="test",agent="opencode",workspace="docs",prompt="native-opencode-permission",denyToolRequests=allow is None))
+        def observe_read():
+            page=api("fleet?thread="+task_id)
+            return page if page["approvals"] or page["messages"][0]["state"] in ("done","failed") else None
+        page=wait_for(observe_read)
+        if allow is not None:
+            assert len(page["approvals"])==1,page["messages"][0]
+            approval=page["approvals"][0]
+            details=json.loads(approval["details"])
+            assert approval["task"]==task_id and not approval["question"] and details["kind"]=="read",approval
+            assert details["toolCallId"]=="toolu_read" and ("example.txt" in approval["details"] or details["targetUnspecified"]),details
+            api("sessions/"+task_id+"/decision",dict(key=approval["key"],allow=allow))
+            page=wait_for(observe_read)
+        assert not page["approvals"]
+        message=page["messages"][0]
+        assert message["state"]=="done" and read_observed.is_set()==bool(allow),message
+        assert [(t["id"],t["status"]) for t in message["tools"]]==[("toolu_read","completed" if allow else "failed")],message
+        # OpenCode may end the turn immediately on rejection.
+        assert message["output"] in (("file observed",) if allow else ("","read blocked")),message
+        print("OpenCode read permission",allow,message["output"],flush=True)
+
+
 def verify_opencode(tmp, env):
     process = subprocess.run(["opencode","run","--format","json","prompt-turn-one"],
                              cwd=tmp,env=env,capture_output=True,timeout=60,check=True)
@@ -312,6 +339,9 @@ max_context_size = 200000
     runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
     try:
         machine = wait_for(lambda: api("fleet")["machines"])[0]
+        if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
+            verify_permissions(repo)
+            raise SystemExit(0)
         for view, expected in [
             (dict(action="status"), "M example.txt"),
             (dict(action="diff"), "+changed text"),
@@ -381,30 +411,6 @@ max_context_size = 200000
                 assert exc.code==400
         verify_desktop(tmp, env)
         verify_opencode(tmp, env)
-        (repo/"example.txt").write_text("permission read marker")
-        for allow in (True, False, None):
-            read_observed.clear()
-            task_id=str(uuid.uuid4())
-            api("sessions",dict(id=task_id,machine="test",agent="opencode",workspace="docs",prompt="native-opencode-permission",denyToolRequests=allow is None))
-            def observe_read():
-                page=api("fleet?thread="+task_id)
-                return page if page["approvals"] or page["messages"][0]["state"] in ("done","failed") else None
-            page=wait_for(observe_read)
-            if allow is not None:
-                assert len(page["approvals"])==1,page["messages"][0]
-                approval=page["approvals"][0]
-                details=json.loads(approval["details"])
-                assert approval["task"]==task_id and not approval["question"] and details["kind"]=="read",approval
-                assert details["toolCallId"]=="toolu_read" and ("example.txt" in approval["details"] or details["targetUnspecified"]),details
-                api("sessions/"+task_id+"/decision",dict(key=approval["key"],allow=allow))
-                page=wait_for(observe_read)
-            assert not page["approvals"]
-            message=page["messages"][0]
-            assert message["state"]=="done" and read_observed.is_set()==bool(allow),message
-            assert [(t["id"],t["status"]) for t in message["tools"]]==[("toolu_read","completed" if allow else "failed")],message
-            # OpenCode may end the turn immediately on rejection.
-            assert message["output"] in (("file observed",) if allow else ("","read blocked")),message
-            print("OpenCode read permission",allow,message["output"],flush=True)
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
