@@ -405,6 +405,49 @@ else:
         assert not api("fleet?unread=true")["sessions"]
         assert api("fleet?thread="+root,team_jwt)["page"]["manualUnread"]
         notes = f"/api/sessions/{root}/scratchlist"
+        assert api(notes+"/limits")["limits"]["maxAttachmentsPerEntry"]==8
+        draft_file=dict(filename="draft.txt",mimeType="text/plain",content=base64.b64encode(b"private").decode())
+        meta=api(notes+"/upload",admin,draft_file)["attachment"]
+        file_url=notes+"/attachments/"+meta["id"]
+        assert meta["size"]==7
+        req=urllib.request.Request("http://127.0.0.1:7310"+file_url,headers={"Authorization":"Bearer "+admin})
+        with urllib.request.urlopen(req,timeout=3) as response:
+            assert response.read()==b"private" and response.headers["Content-Type"]=="text/plain"
+            assert "no-store" in response.headers["Cache-Control"]
+        draft=dict(entryId="attachment",createdAt=12345,attachments=[meta])
+        for _ in range(2):
+            entry=api(notes,admin,draft)["entry"]
+            assert entry["attachments"]==[meta] and entry["createdAt"]==12345 and not entry["text"]
+        for who,url,data,method,status in [
+            (team,file_url,None,"GET",404),
+            (admin,notes,dict(entryId="bad",attachments=[dict(meta,size=5)]),"POST",400),
+            (admin,notes,dict(entryId="bad",attachments=[meta,meta]),"POST",400),
+            (admin,file_url,None,"DELETE",409),
+            (admin,notes+"/attachment",dict(attachments=[]),"PUT",400),
+        ]:
+            try:
+                api(url,who,data,method)
+                raise AssertionError("unexpected scratch attachment access")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+                if status==409:
+                    assert json.load(exc)["code"]=="scratchlist_attachment_in_use"
+        revised=api(notes+"/attachment",admin,dict(text="changed"),method="PUT")["entry"]
+        assert revised["attachments"]==[meta]
+        detached=api(notes+"/attachment",admin,dict(attachments=[]),method="PUT")["entry"]
+        assert detached["text"]=="changed" and not detached["attachments"]
+        assert api(file_url,method="DELETE")=={"ok":True}
+        api(notes+"/attachment",method="DELETE")
+        for idx in range(200):
+            api(notes,admin,dict(entryId=f"cap-{idx}",text="limit"))
+        assert api(notes,admin,dict(entryId="cap-0",text="retry"))["entry"]["text"]=="limit"
+        try:
+            api(notes,admin,dict(text="overflow"))
+            raise AssertionError("scratch overflow accepted")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409 and json.load(exc)["code"]=="scratchlist_at_cap"
+        for idx in range(200):
+            api(notes+f"/cap-{idx}",method="DELETE")
         note = dict(entryId="one",text="not sent")
         for _ in range(2):
             assert api(notes,admin,note)["entry"]["text"] == "not sent"

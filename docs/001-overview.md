@@ -20,7 +20,7 @@
 
 [活动记录和存储检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52211924450) 验证命名空间内的轮次和审批等待时间、31 天查询上限和默认空间以外的存储拒绝。[Web 富文本检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52212175990) 覆盖 Markdown、代码块、行内与块级公式、外部图片默认不加载。
 
-[草稿清单](https://github.com/farfarfun/funfleet-dev/actions/runs/52212479074) 验证添加纯文本、幂等、编辑、删除、跨空间不可见和删除会话后清理。未验证附件、容量边界和从草稿直接排队。
+[草稿清单](https://github.com/farfarfun/funfleet-dev/actions/runs/52212479074) 验证添加纯文本、幂等、编辑、删除、跨空间不可见和删除会话后清理。新增附件上传、下载、取消引用后删除和容量边界检查，待验证。每条最多 8 个、合计 1 MiB，每会话附件总计 16 MiB。附件保留到显式删除或会话被删除。Flutter 编辑和从草稿直接排队尚未验证。
 
 [Hub SSE 重放](https://github.com/farfarfun/funfleet-dev/actions/runs/52212790854/job/161460355243) 只重放快照失效通知，超过 256 个版本或进程重启时重新获取快照。上游细粒度消息事件尚未兼容。[队列检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52213292172/job/161461975122) 验证编辑、优先执行和拒绝修改运行中任务。
 
@@ -134,7 +134,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-079、118 新增 REST upload、upload/delete、仅附件发送和历史元数据，待 Actions 验证。每条消息至多 8 个附件，合计 1 MiB，限 UTF-8 纯文本、PNG 和 JPEG。暂存编号与会话绑定，30 分钟或 Hub 重启失效，单空间暂存上限 128 个、16 MiB。发送成功后编号失效，已投递的附件随会话保留。新增分块上传、完成、中止和错误码，分块上限 256 KiB，合计限制不变，待验证。暂不支持空文件、定时附件及转向附件。
+079、118 新增 REST upload、upload/delete、仅附件发送和历史元数据，通过 Actions 52263472250 冒烟检查。每条消息至多 8 个附件，合计 1 MiB，限 UTF-8 纯文本、PNG 和 JPEG。暂存编号与会话绑定，30 分钟或 Hub 重启失效，单空间暂存上限 128 个、16 MiB。发送成功后编号失效，已投递的附件随会话保留。新增分块上传、完成、中止和错误码，分块上限 256 KiB，合计限制不变，通过 Actions 52263873879 冒烟检查。暂不支持空文件、定时附件及转向附件。
 
 113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，Actions 52257941336 已通过冒烟验证。GET 消息历史新增时间和序号双游标、快照上界、待处理消息置顶与过期游标重置，通过 Actions 52258641894。使用任务时间与行号映射，输出变化会保守地重置历史。最新页包含当前回复或向前追至实际末尾时才返回可读修订，历史与部分追赶不返回，通过 Actions 52258854861。新增上下文定位，返回目标前后各 20 条和待处理本地消息，已通过 Actions 52260150772 的 smoke。新增 tool-call:ID 上下文定位和工具调用结果，工具内容沿用双端显式启用限制，已通过 Actions 52261190790。新增带 localId 的转向历史、排队消息转向、投递中取消保护与不确定投递显式重试，通过 Actions 52262276172 冒烟检查。转向仅支持 Codex。新增 Hub 分配未提供的 localId、标记 webapp 来源和接收时间，精度为秒，旧转向沿用本轮开始时间，已通过 Actions 52262768267 冒烟检查。大附件、SSE 消息逐条回传、原生游标一致性仍有缺口。
 
