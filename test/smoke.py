@@ -1840,6 +1840,27 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert chat_note() is None
         api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=leader))
         finish_note(leader,"needs_review")
+        attention=f"/api/sessions/{leader}"
+        dismiss=attention+"/blocked-ack"
+        before=api(attention,peers)["session"]
+        signal=before["lastNotify"]
+        assert signal["status"]=="needs_review" and signal["note"]=="None."
+        stamp=signal["at"]
+        seen=dict(reason="  已核实  ",observedAt=stamp,observedKey=f"notify:{stamp}")
+        for who,body,code in [(team,seen,404),(worker,seen,401),(peers,dict(seen,reason=" "),400),
+                (peers,dict(seen,reason="a"*501),400),(peers,dict(reason="no identity"),400),
+                (peers,dict(seen,observedAt=stamp-1),409),(peers,dict(seen,observedKey="request:other"),409)]:
+            try:
+                api(dismiss,who,body,"PUT")
+                raise AssertionError("invalid dismissal")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        ack=api(dismiss,peers,seen,"PUT")["blockedAck"]
+        assert ack==dict(reason="已核实",at=stamp,keys=[seen["observedKey"]])
+        for after in (api(attention,peers)["session"],next(s for s in api("/api/sessions",peers)["sessions"] if s["id"]==leader)):
+            assert after["lastNotify"]==signal and after["blockedAck"]==ack
+            assert after["notifyUpdatedAt"]>before["notifyUpdatedAt"]
+
         result = api(loops+"?limit=1&project=fleet",peers)
         assert result["counts"] == dict(total=2,waitingOnYou=1,halfFinished=1)
         assert len(result["openLoops"])==1 and result["openLoops"][0]["sessionId"]==leader
@@ -1849,6 +1870,14 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert not api(loops,team)["openLoops"]
         api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=leader))
         finish_note(leader,"done")
+        completed=api(attention,peers)["session"]
+        assert "blockedAck" not in completed and completed["lastNotify"]["status"]=="done"
+        assert completed["notifyUpdatedAt"]>after["notifyUpdatedAt"]
+        try:
+            api(dismiss,peers,seen,"PUT")
+            raise AssertionError("dismissed newer signal")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         assert api(loops,peers)["counts"] == dict(total=1,waitingOnYou=0,halfFinished=1)
         def denied(credential, name, code, **args):
             try:
