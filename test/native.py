@@ -830,6 +830,13 @@ context_window = 200000
                     if agent not in ("kimi","opencode"):
                         task.update(model="gpt-5.4" if agent == "codex" else "claude-sonnet-4-6", effort="xhigh" if agent=="codex" else "medium")
                     xhigh_observed.clear()
+                if agent=="pi" and expected=="history-ok":
+                    for path in ("machines/test","sessions/"+root):
+                        catalog=api("/api/"+path+"/pi-models")
+                        choices=catalog["availableModels"]
+                        assert catalog["success"] and any(m["provider"]=="anthropic" and m["modelId"]=="claude-sonnet-4-6" for m in choices)
+                        assert all(set(m)<={"provider","modelId","reasoning","contextWindow"} for m in choices)
+                    task["model"]="anthropic/claude-sonnet-4-6"
                 if agent=="claude" and expected=="history-ok":
                     claude_plan_observed.clear()
                     config_route=f"/api/sessions/{root}/permission-mode"
