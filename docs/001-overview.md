@@ -40,7 +40,7 @@
 
 [用量与存储](https://github.com/farfarfun/funfleet-dev/actions/runs/52217804496) 验证控制台按日、模型、Agent 查询，附加空间拒绝查询，三种 CLI 均有用量输出。该轮 Codex 第二轮返回累计值，[修正后](https://github.com/farfarfun/funfleet-dev/actions/runs/52218435251) 测得两轮均为 10 个输入、1 个输出。用量统计仅覆盖保留的会话，默认按 UTC 聚合，模型按请求参数归类。新增 IANA 时区选择，按当地日期聚合和确定 7 天、30 天起点。Actions 52340094528 的 smoke 核对上海、纽约和加德满都的日期及窗口起点，52340465042 的 Web 作业通过时区切换。52341081038 的 Rust 测试通过纽约夏令时开始和结束的日期边界。速率按全轮秒数计算，含等待时间。实时生成速率和上下文窗口占用未验证。尚未验证真实计费和在线账户配额。其他 Agent 的统计范围见下文。
 
-115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。新增已启用 Antigravity ACP 的机器并行调用 agy usage --json，仅读取五小时与周窗口，52364335282 的 smoke 已验证协议替身、异常值和凭据隔离。52375101333 的 smoke 和 Flutter 测试已验证 Codex 积分、免费重置次数、套餐、支出上限、未登录及 API 密钥状态。仅读取白名单字段，不发送邮箱。新增 Claude get_status 识别登录过期和自定义端点，不回传账号或端点，52385125898 的 smoke 已验证乱序响应、过期优先和隐私字段排除，Flutter 已通过自定义服务显示。新增执行机显示名及按 Agent 隔离查询失败，配额命令失败时返回 error，缓存 30 秒，可强制刷新，保留同批其他 Agent 窗口。待验。真实账户、其他 Agent 与自定义提供商的实际配额未验证。
+115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。新增已启用 Antigravity ACP 的机器并行调用 agy usage --json，仅读取五小时与周窗口，52364335282 的 smoke 已验证协议替身、异常值和凭据隔离。52375101333 的 smoke 和 Flutter 测试已验证 Codex 积分、免费重置次数、套餐、支出上限、未登录及 API 密钥状态。仅读取白名单字段，不发送邮箱。新增 Claude get_status 识别登录过期和自定义端点，不回传账号或端点，52385125898 的 smoke 已验证乱序响应、过期优先和隐私字段排除，Flutter 已通过自定义服务显示。新增执行机显示名及按 Agent 隔离查询失败，配额命令失败时返回 error，缓存 30 秒，可强制刷新，保留同批其他 Agent 窗口。52395750848 的冒烟和 Flutter 已通过失败隔离、缓存读取及界面检查。真实账户、其他 Agent 与自定义提供商的实际配额未验证。
 
 [已读回执](https://github.com/farfarfun/funfleet-dev/actions/runs/52218171135) 覆盖手动未读冲突、未来版本拒绝、旧回执保留新消息、Flutter 前台自动提交。回执按空间共享，仅在前台显示最新输出后自动提交。离线回执重试另见下文，多设备实测、旧版时间戳迁移尚未验证。
 
@@ -123,7 +123,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 007 增加 Linux x64 安装及升级，校验同一次主分支成功运行的构件摘要，Actions 52232354108 已通过真实构件安装，52232331927 安装测试覆盖重复执行、升级、摘要异常和非法路径。新增 macOS ARM64 和 Windows x64 安装，命令行和 Web 均从同一桌面工作流下载，Windows 需要创建目录符号链接权限。52341323081 已通过桌面构建、模拟升级及 Windows 中断恢复。52343282781 的 Windows、Linux 和 macOS ARM64 作业均已通过真实构件升级、旧目录和数据库保留、Web 入口与帮助命令。Windows 已修正输出编码与旧版 Web 路径分隔符。通过范围为主动运行安装脚本完成安装和升级。无人值守后台升级、签名发行未验证。
 
-008 增加显式启用的 Cloudflare 具名隧道托管，Actions 52232626358 回环进程替身已通过。未接入 HAPI 公共中继，真实公网、DNS、长连接与密钥轮换未验证。
+008 增加显式启用的 Cloudflare 具名隧道托管，Actions 52232626358 回环进程替身已通过。新增 FUNFLEET_TUNNEL_CONFIG 本地配置文件绝对路径及启动前入口校验，实际 cloudflared 离线校验待验。未接入 HAPI 公共中继，真实公网、DNS、长连接与密钥轮换未验证。
 
 036 新增 Codex app-server 单轮计划模式，禁止同时允许协作写入，旧 Runner 不领取计划任务。仅计划轮次协商 experimentalApi，模拟协议和真实 Codex CLI 回环验证已通过 Actions 52268495421。ACP 会话按声明的模型和思考级别进行设置，模型配置缺失时兼容旧 set_model；不支持的推理选项在提交提示前拒绝。协议替身已通过 Actions 52233053263，Codex 新增 xhigh 推理强度，其他 Agent 维持原范围。Actions 52312927117 已通过 exec、app-server 的回环请求校验和 Flutter 设置检查。新增按机器和活跃会话查询 Codex 模型名称、推理强度与服务等级，使用 Runner 启动时的目录，旧版仅有模型 ID。Actions 52324072904 的 smoke 验证隐藏模型过滤、服务等级和额外字段排除。Actions 52324626680 的 smoke 和 Web 作业验证按模型选取推理档位、minimal 传入计划模式以及未声明机器或模型拒绝额外档位。服务等级尚未接入完整账号能力判断，各厂商实际模式、权限切换及旧版本组合未验证。
 
@@ -139,7 +139,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 110 Telegram Mini App 身份绑定仅在 Hub 配置 TELEGRAM_BOT_TOKEN 后生效。Web 仅限同源 HTTPS 小程序，绑定前需核对 ID 并手动确认。Actions 52237756000 已验证签名、24 小时有效期、凭据换取和跨空间拒绝。Actions 52238333798 已验证 Chromium 启动参数清理。另配置 FUNFLEET_TELEGRAM_WEBAPP_URL（HTTPS 来源）及 FUNFLEET_TELEGRAM_WEBHOOK_SECRET（32–256 位字母数字、下划线或短横线）后，可使用 POST /api/telegram/webhook 接收私聊 /start 和 /app，核对 Telegram 密钥头并按更新编号去重 48 小时，仅通过应答返回打开小程序的按钮。52382105723 的 smoke 已验证密钥头错误、群聊、发送者不匹配、机器人消息、按钮回复及重启前后去重。真实 Telegram 客户端、机器人注册、推送和回调未验证。
 
-108 新增 Android text/plain 分享入口，限 16 KiB，登录前不显示正文，确认后仅添加到本地输入框。52385499158 的 Android 模拟器已通过冷启动、热启动、隐藏正文和忽略，52386005154 已通过 HTTPS 配对后预览、手动插入与未发起任务检查。新增单个 Android content URI 分享，只有用户确认后才读取有临时授权的 UTF-8 文本、PNG 或 JPEG，最多 1 MiB，只加入本地附件。只保留最后一个待确认分享，52393384169 的 Android 35 模拟器已通过 MediaStore PNG 分享、确认前无附件、手动加入及未自动发送。新增同类型多文件分享，合并 EXTRA_STREAM 与 ClipData 并去重，最多 8 个，合计 1 MiB，失败时不添加部分文件。测试 APK 通过测试代码把两条已授权 URI 组装为 Android 列表，模拟器多文件、JPEG、文本文件、第三方发送应用和真机待验。
+108 新增 Android text/plain 分享入口，限 16 KiB，登录前不显示正文，确认后仅添加到本地输入框。52385499158 的 Android 模拟器已通过冷启动、热启动、隐藏正文和忽略，52386005154 已通过 HTTPS 配对后预览、手动插入与未发起任务检查。新增单个 Android content URI 分享，只有用户确认后才读取有临时授权的 UTF-8 文本、PNG 或 JPEG，最多 1 MiB，只加入本地附件。只保留最后一个待确认分享，52393384169 的 Android 35 模拟器已通过 MediaStore PNG 分享、确认前无附件、手动加入及未自动发送。新增同类型多文件分享，合并 EXTRA_STREAM 与 ClipData 并去重，最多 8 个，合计 1 MiB，失败时不添加部分文件。测试 APK 通过测试代码把两条已授权 URI 组装为 Android 列表，52395238776 已验证 Android 模拟器显示两个 PNG、重复 URI 去重、确认后出现附件及未发起任务。JPEG、文本文件、第三方发送应用和真机待验。
 
 109 新增 phone、wear、ios 设备注册、按空间注销、推送密钥格式和偏好校验，公开稳定的 hubId。注册数据与推送密钥保存在空间的 SQLite 中，新建 Unix 数据库权限 0600，已有数据库和备份须单独保护。注册接口已通过 Actions 52238630229，未接入系统推送 SDK、FCM/APNs 投递、加密中继和原生通知操作。
 
@@ -167,7 +167,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 118 新增机器 list-directory，路径从登记的 Git 工作区别名开始，要求启用 FUNFLEET_PROJECT。默认隐藏点文件，仅列 Git 索引和未忽略的未跟踪路径，不含空目录，索引可能保留已删除路径。52390201786 的真实 Runner 已验证子目录、隐藏文件与越界拒绝。新增 paths/exists，限启用项目查询的新 Unix Runner，每批最多 1000 个路径，按工作区别名检查 Git 可见路径并拒绝跟随符号链接。空目录、忽略文件不可见，52390621787 的冒烟已验证旧 Runner 拒绝，52390621787 已通过真实 Runner 的文件、目录、忽略文件、删除文件和符号链接检查，52392816990 已通过空列表和去重。
 
-118 新增 POST /api/machines/{id}/spawn，省略 Agent 时使用 Hub 的默认 Agent 和模型，显式 Agent 不继承默认模型，只接受登记工作区别名和 remote 启动，创建后等待首条消息，不提前调用 Agent。支持工作树、父会话分组、Codex 计划模式与服务层级。拒绝 yolo、pty 和提升权限。52391299435 已运行通过首次派发、重复消息和续聊断言，后续冒烟因测试变量重名中断，52391845448 的冒烟已通过隔离变量后的复跑，新增拒绝夹带首条消息的 spawn_remit_not_supported 错误，52392816990 的冒烟已验证默认值、父会话分组和错误码。新增 HTTP 200 的 outside_workspace_roots、agent_unavailable 和 runner_upgrade_required 错误响应待验。其他模式、真实跨机器运行尚未对齐。
+118 新增 POST /api/machines/{id}/spawn，省略 Agent 时使用 Hub 的默认 Agent 和模型，显式 Agent 不继承默认模型，只接受登记工作区别名和 remote 启动，创建后等待首条消息，不提前调用 Agent。支持工作树、父会话分组、Codex 计划模式与服务层级。拒绝 yolo、pty 和提升权限。52391299435 已运行通过首次派发、重复消息和续聊断言，后续冒烟因测试变量重名中断，52391845448 的冒烟已通过隔离变量后的复跑，新增拒绝夹带首条消息的 spawn_remit_not_supported 错误，52392816990 的冒烟已验证默认值、父会话分组和错误码。新增 HTTP 200 的 outside_workspace_roots、agent_unavailable 和 runner_upgrade_required 错误响应，52395750848 的冒烟已通过。其他模式、真实跨机器运行尚未对齐。
 
 036、072、113、118、119 新增 Hub 设置 peerSpawnDefaults.permissionMode 的 default 与 plan，限 Claude、OpenCode 使用 plan。CLI 机器模式 spawn-peer 支持 --permission-mode，机器 spawn 在未指定 Agent 时继承设置。任务凭据仍受同组限制，不继承此默认值。ACP 设置和任务使用相同的 provider/model 校验。52394807827 的冒烟与 Flutter 已通过 CLI 默认和显式覆盖、Hub 保存、拒绝危险权限及界面设置，Cursor 自动恢复仍未实现。
 

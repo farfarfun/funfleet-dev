@@ -17,7 +17,12 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo build --locked --bin funfleet
       - run: PYTHONPATH=. python3 test/installer.py
-      - run: python3 test/relay.py
+      - name: Validate named tunnel ingress offline
+        run: |
+          curl -fsSL --retry 3 https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64 -o "$RUNNER_TEMP/cloudflared"
+          echo "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2  $RUNNER_TEMP/cloudflared" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cloudflared"
+          python3 test/relay.py
       - name: Ensure tmux is available for isolated terminal tests
         run: command -v tmux || (sudo apt-get update && sudo apt-get install -y tmux)
       - name: Verify Cursor ACP requires an authenticated session
