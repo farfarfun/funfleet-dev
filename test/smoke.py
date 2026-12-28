@@ -827,6 +827,21 @@ else:
                 for role,text in [("user","Q"),("assistant","A")]]
         imported=import_history(claude,"claude")["sessionId"]
         assert api("fleet?exact="+imported,peers)["sessions"][0]["archived"]==1
+        state=Path(directory)/"service-state"
+        def service(*args):
+            return subprocess.check_output([binary,"runner",*args],cwd=directory,text=True,timeout=25,
+                env={"FUNFLEET_RUNNER_TOKEN":worker,"PATH":directory,"FUNFLEET_STATE_DIR":str(state)}).strip()
+        try:
+            assert "started" in service("start",directory)
+            assert (state/"runner.ready").is_file()
+            assert service("logs")==str(state/"runner.log")
+            assert "started" in service("start",directory)
+            assert "stopped" in service("stop")
+            assert not (state/"runner.ready").exists()
+            log=(state/"runner.log").read_text()
+            assert log.count("runner ready")==2 and worker not in log
+        finally:
+            service("stop")
     finally:
         for process in reversed(processes):
             process.terminate()

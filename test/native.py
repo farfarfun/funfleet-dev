@@ -191,7 +191,7 @@ max_context_size = 200000
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
         FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node})))
-    runner = subprocess.Popen([binary, "runner", "start", tmp], cwd=tmp, env=env)
+    runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
     try:
         machine = wait_for(lambda: api("fleet")["machines"])[0]
         for view, expected in [
