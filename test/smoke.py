@@ -106,7 +106,7 @@ if sys.argv[1:] == ["app-server"]:
     emit(method="item/completed",params=dict(info,item=dict(type="commandExecution",id="cmd",aggregatedOutput="/fixture",durationMs=153,exitCode=0)))
     emit(method="item/commandExecution/outputDelta",params=dict(info,itemId="cmd",delta="too late"))
     optional=dict(type="agentMessage",id="optional",delivery="async",questions=[
-        dict(title="Secret",isSecret=True),dict(title="Material?",options=["Oak","Steel"]),dict(title="Skip?")])
+        dict(title="Secret",isSecret=True),dict(title="Material?",options=["Oak","Steel"],prefill="Steel",header="Finish",placeholder="Choose"),dict(title="Skip?")])
     for _ in range(2):
         emit(method="item/completed",params=dict(info,item=optional))
     emit(method="item/agentMessage/delta",params=dict(info,delta=" still running"))
@@ -1040,6 +1040,7 @@ print('visible text')
         until(lambda:optional_question("Material?") and api("fleet?thread="+question_id)["messages"][0]["output"]=="partial still running")
         choice=optional_question("Material?")
         assert json.loads(choice["details"])["isBlocking"] is False
+        assert json.loads(choice["details"])["prefill"]=="Steel"
         api(route,admin,dict(key=choice["key"],allow=True,answer="Oak"))
         until(lambda:optional_question("Skip?"))
         api(route,admin,dict(key=optional_question("Skip?")["key"],allow=False))
