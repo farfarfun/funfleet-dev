@@ -1363,7 +1363,42 @@ print('visible text')
             assert api(upload_url+"/delete",peers,dict(path=temporary["path"]))["success"]
         uploaded=api(upload_url,peers,payload)
         file_meta=dict(id="note",path=uploaded["path"],filename="note.txt",mimeType="text/plain",size=5)
-        message=dict(localId="file-1",attachments=[file_meta],deliveryMode="default")
+        chunks=upload_url+"s"
+        start=dict(filename="chunk.txt",mimeType="text/plain",size=5)
+        def upload_error(code,status,fn,*args):
+            try:
+                fn(*args)
+                raise AssertionError(f"expected {code}")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status and json.load(exc)["code"]==code
+        def chunk(url,index,data):
+            req=urllib.request.Request("http://127.0.0.1:7310"+url+f"/chunk?index={index}",data=data,
+                headers={"Authorization":"Bearer "+peers,"Content-Type":"application/octet-stream"})
+            with urllib.request.urlopen(req, timeout=3) as response:
+                return json.load(response)
+        upload_error("upload_too_large",413,api,chunks,peers,dict(start,size=1048577))
+        started=api(chunks,peers,start)
+        assert started["maxUploadBytes"]==1048576 and started["chunkSize"]==262144
+        stream_url=chunks+"/"+started["uploadId"]
+        upload_error("upload_invalid_chunk",400,chunk,stream_url,1,b"x")
+        upload_error("upload_chunk_too_large",413,chunk,stream_url,0,b"x"*262145)
+        upload_error("upload_not_found",404,chunk,stream_url.replace(leader,sibling),0,b"x")
+        assert chunk(stream_url,0,b"he")["receivedBytes"]==2
+        upload_error("upload_invalid_chunk",400,chunk,stream_url,0,b"he")
+        upload_error("upload_incomplete",409,api,stream_url+"/finalize",peers,{})
+        assert chunk(stream_url,1,b"llo")["receivedBytes"]==5
+        finished=api(stream_url+"/finalize",peers,{})
+        upload_error("upload_not_found",404,api,stream_url+"/finalize",peers,{})
+        for aborting in (True,False):
+            temporary_url=chunks+"/"+api(chunks,peers,start)["uploadId"]
+            if aborting:
+                for _ in range(2):
+                    assert api(temporary_url+"/abort",peers,{})["success"]
+            else:
+                upload_error("upload_size_mismatch",409,chunk,temporary_url,0,b"longer")
+            upload_error("upload_not_found",404,chunk,temporary_url,0,b"x")
+        chunk_meta=dict(start,id="second",path=finished["path"])
+        message=dict(localId="file-1",attachments=[file_meta,chunk_meta],deliveryMode="default")
         for endpoint,who,data,expected in [
             (upload_url,team,payload,404),
             (upload_url,peers,dict(payload,filename="../note"),400),
@@ -1384,7 +1419,7 @@ print('visible text')
         for _ in range(2):
             assert api(messages_url,peers,message)=={"ok":True}
         sent_file=next(m for m in api(messages_url,peers)["messages"] if m["localId"]=="file-1")
-        assert sent_file["content"]["content"]==dict(type="text",text="",attachments=[file_meta])
+        assert sent_file["content"]["content"]==dict(type="text",text="",attachments=[file_meta,chunk_meta])
         assert sent_file["content"]["meta"]["deliveryMode"]=="queue"
         try:
             api(messages_url,peers,dict(message,localId="file-2"))
@@ -1393,7 +1428,8 @@ print('visible text')
             assert exc.code==400
         with_file=api("poll",worker,poll)
         assert with_file["id"]==sent_file["id"] and with_file["files"]==[
-            dict(name="note.txt",mime="text/plain",data=payload["content"])]
+            dict(name="note.txt",mime="text/plain",data=payload["content"]),
+            dict(name="chunk.txt",mime="text/plain",data=payload["content"])]
         api("poll",worker,dict(poll,report=dict(first_report,id=with_file["id"])))
         assert api("poll",worker,poll) is None
         scheduled_ms=int(time.time()*1000)+60000
