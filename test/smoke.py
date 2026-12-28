@@ -80,6 +80,7 @@ if sys.argv[1:] == ["app-server"]:
     print(frame[10:],flush=True)
     emit(id=steer["id"],result=dict(turnId="turn"))
     emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",text="done blue")))
+    emit(method="item/completed",params=dict(info,item=dict(type="imageGeneration",result="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")))
     emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
     sys.exit()
 prompt = sys.stdin.read()
@@ -466,7 +467,7 @@ else:
             assert api(steer_url,admin,steering)["id"]==steering["id"]
         until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
         final=api("fleet?thread="+question_id)["messages"][0]
-        assert final["output"]=="done blue" and final["steering"]==[dict(steering,state="accepted")],final
+        assert final["output"].startswith("done blue\n\n![Agent 图片](data:image/png;base64,iVBOR") and final["steering"]==[dict(steering,state="accepted")],final
         try:
             api(steer_url,admin,dict(steering,id=str(uuid.uuid4())))
             raise AssertionError("accepted late steer")
