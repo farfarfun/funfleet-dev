@@ -409,6 +409,16 @@ max_context_size = 200000
                 raise AssertionError("unregistered worktree accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
+        branch=dict(requestId=str(uuid.uuid4()),agent="codex",workspace="current",instruction="use current tree")
+        route=f"/api/sessions/{peer}/branch"
+        child=api(route,branch)["sessionId"]
+        assert api(route,branch)["sessionId"]==child
+        inherited=wait_for(lambda:next((s for s in api("fleet")["sessions"]
+            if s["thread"]==child and s["state"] not in ("queued","running")),None))
+        assert inherited["worktree"]==isolated["worktree"] and inherited["state"]=="done",inherited
+        assert inherited["output"]=="ack-turn-one" and skill.read_text()=="not sent",inherited
+        assert api(f"/api/sessions/{child}/skills")==api(f"/api/sessions/{peer}/skills")
+        print("Portable branch reused the verified Git checkout",flush=True)
         verify_desktop(tmp, env)
         verify_opencode(tmp, env)
         failures=[]

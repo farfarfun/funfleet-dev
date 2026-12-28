@@ -1511,6 +1511,22 @@ print('visible text')
             return job["prompt"]
         check_branch(leader,400,messageLocalId=lost["id"])
         assert "unconfirmed" in check_branch(leader,messageLocalId="lost")
+        trees=dict(poll,parallel=2,worktrees=True)
+        assert api("poll",worker,trees) is None
+        tree_id=str(uuid.uuid4())
+        api("sessions",peers,dict(task,id=tree_id,worktreeName="shared"))
+        checkout=api("poll",worker,trees)
+        assert checkout["id"]==tree_id and not checkout["reuse_worktree"]
+        def finish_tree(task_id):
+            return api("poll",worker,dict(trees,report=dict(first_report,id=task_id,resume=str(uuid.uuid4()))))
+        assert finish_tree(tree_id) is None
+        children=[api(f"/api/sessions/{tree_id}/branch",peers,dict(requestId=str(uuid.uuid4()),
+            workspace="current",agent="codex",instruction="share tree"))["sessionId"] for _ in range(2)]
+        first=api("poll",worker,trees)
+        assert first["id"]==children[0] and first["reuse_worktree"] and first["worktree"]==checkout["worktree"]
+        assert api("poll",worker,trees) is None
+        assert finish_tree(first["id"])["id"]==children[1]
+        assert finish_tree(children[1]) is None
         def register_reply(local):
             return api(f"/api/sessions/{leader}/receipts",peers,
                 dict(parentSessionId=sibling,taskLocalId=local,kind="turn_end"))["receipt"]
