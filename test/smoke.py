@@ -842,7 +842,7 @@ else:
         another=dict(slow,id=str(uuid.uuid4()))
         api("sessions",admin,another)
         until(lambda: api(history)["messages"][0]["state"]=="running")
-        for who,method,endpoint,code in [(peers,"POST",rest_session+"/abort",404),(peers,"DELETE",rest_session,404),(team,"POST",rest_session+"/abort",409),
+        for who,method,endpoint,code in [(peers,"POST",rest_session+"/abort",404),(peers,"DELETE",rest_session,404),
                                          (node,"POST",rest_session+"/abort",401),(admin,"DELETE",rest_session,409)]:
             try:
                 api(endpoint,who,method=method)
@@ -852,6 +852,7 @@ else:
         later = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 3600)
         api("sessions", admin, later)
         assert api(rest_session+"/abort",admin,{})==dict(ok=True)
+        assert api(history,team)["messages"][0]["state"]=="running"
         assert [r["state"] for r in api(history)["messages"][:2]]==["queued","cancelled"]
         try:
             api(rest_session+"/abort",admin,{})
