@@ -29,6 +29,8 @@ for line in sys.stdin:
     elif method == "session/prompt":
         assert params["sessionId"] == session
         assert resumed == (params["prompt"][0]["text"] == "follow")
+        send(method="session/update",params=dict(sessionId=session,update=dict(
+            sessionUpdate="tool_call",toolCallId="7",title="read fixture",status="pending",rawInput={"private":"omit"})))
         send(id=7, method="session/request_permission", params=dict(
             sessionId=session, toolCall=dict(toolCallId="7", title="read fixture"),
             options=[dict(kind="allow_once", optionId="once", name="once")]))
@@ -38,6 +40,8 @@ for line in sys.stdin:
         assert choice == (dict(outcome="cancelled") if resumed else dict(outcome="selected", optionId="once"))
         send(method="session/update", params=dict(sessionId=session,
              update=dict(sessionUpdate="agent_message_chunk", content=dict(type="text", text=choice["outcome"]))))
+        send(method="session/update",params=dict(sessionId=session,update=dict(
+            sessionUpdate="tool_call_update",toolCallId="7",status="failed" if resumed else "completed")))
         result = dict(stopReason="end_turn")
     else:
         raise AssertionError(method)

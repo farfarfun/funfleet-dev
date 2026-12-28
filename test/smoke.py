@@ -63,10 +63,14 @@ if prompt == "second":
     assert sys.argv[-3:] == ["resume", key, "-"]
 if sys.argv[0].endswith("claude"):
     assert "--tools" in sys.argv
+    print(json.dumps(dict(type="assistant",message=dict(content=[dict(type="tool_use",id="a",name="Read")]))))
+    print(json.dumps(dict(type="user",message=dict(content=[dict(type="tool_result",tool_use_id="a",is_error=False)]))))
     print(json.dumps(dict(type="result", session_id=key, result=prompt, is_error=False, usage=dict(input_tokens=7, cache_read_input_tokens=3, output_tokens=2))))
 else:
     assert "read-only" in sys.argv
     print(json.dumps(dict(type="thread.started", thread_id=key)))
+    for phase in ("started","completed"):
+        print(json.dumps(dict(type="item."+phase,item=dict(type="command_execution",id="item_2",command="omit"))))
     print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=prompt))), flush=True)
     n = 2 if "resume" in sys.argv else 1
     print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=10*n,cached_input_tokens=3*n,output_tokens=2*n))))
@@ -142,6 +146,7 @@ else:
         sessions = api("fleet")["sessions"]
         assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
         assert sessions[1]["thread"] == "legacy"
+        assert api("fleet?thread="+task["id"])["messages"][0]["tools"] == [dict(id="item_2",title="command_execution",status="completed")]
         assert api("fleet?unread=true")["sessions"][0]["thread"] == task["id"]
         root = task["id"]
         path = "sessions/" + root
@@ -209,6 +214,8 @@ else:
         api("sessions", admin, later)
         api("sessions", admin, dict(task, id=str(uuid.uuid4()), agent="claude", prompt="claude reply"))
         until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
+        claude_id=api("fleet")["sessions"][0]["thread"]
+        assert api("fleet?thread="+claude_id)["messages"][0]["tools"]==[dict(id="a",title="Read",status="completed")]
         assert api(history)["messages"][0]["state"] == "queued"
         api("sessions/" + later["id"] + "/cancel", admin, {})
         api(path, admin, dict(archived=True))
@@ -223,6 +230,7 @@ else:
             api("sessions", admin, msg)
             until(lambda: api("fleet")["approvals"])
             request = api("fleet")["approvals"][0]
+            assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="pending")]
             assert request["task"] == msg["id"] and "read fixture" in request["details"]
             route = "sessions/" + msg["id"] + "/decision"
             decision = dict(key=request["key"], allow=allow)
@@ -235,6 +243,7 @@ else:
             api(route, admin, decision)
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
+            assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="completed" if allow else "failed")]
         def cli(*args, text=None):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN": admin}, input=text, text=True, timeout=10))
