@@ -399,6 +399,23 @@ else:
         assert cli("inspect-peer",peer)["session"]["attachedJob"] is None
         api(entry+"?expectedRunId="+generation,method="DELETE")
         assert not api(jobs)["jobs"]
+        created=cli("job","set",peer,"batch","--label","import","--progress","fraction","--done","1","--total","8")["job"]
+        run_id=created["runId"]
+        updated=cli("job","update",peer,"batch","--expected-run-id",run_id,"--done","3")["job"]
+        assert updated["done"]==3 and updated["total"]==8
+        stale_route=jobs+"/batch/clear-stale"
+        observed={k:updated[k] for k in ("startedAt","heartbeatAt","runId")}
+        try:
+            api(stale_route,admin,observed)
+            raise AssertionError("cleared fresh job")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:
+            db.execute("UPDATE session_jobs SET body=json_set(body,'$.heartbeatAt',1) WHERE thread=? AND name='batch'",(peer,))
+        assert api(jobs)["jobs"][0]["stale"]
+        assert api(stale_route,admin,dict(observed,heartbeatAt=1))["ok"]
+        cli("job","set",peer,"progress","--label","sync","--run-id","x")
+        assert cli("job","clear",peer,"progress","--expected-run-id","x")["ok"]
         for command,expected in [("/bin/true","completed"),("/bin/false","failed")]:
             job=subprocess.run([binary,"job","run",peer,"fixture","--label","runtime","--progress","unknown","--",command],
                 cwd=directory,env={"FUNFLEET_TOKEN":admin},timeout=10)
