@@ -1999,6 +1999,24 @@ print('visible text')
                  dict(type="message",id="b",parentId="a",message=dict(role="assistant",content="A"))]
         assert import_history(pi_rows,"pi")["status"]=="created"
         import_history(pi_rows+[dict(pi_rows[-1],id="c")],"pi",ok=False)
+        # Seed a long inactive transcript without executing thousands of CLI turns.
+        export_url="/api/sessions/export-0/export"
+        with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:
+            db.executemany("INSERT INTO sessions(id,thread,machine,agent,prompt,state) VALUES(?,'export-0','alpha','codex','x','done')",
+                           [(f"export-{i}",) for i in range(20001)])
+        warning=api(export_url,timeout=30)
+        assert warning["type"]=="warning" and warning["count"]==20001 and warning["limit"]==20000
+        forced=api(export_url+"?force=true",timeout=30)
+        assert len(forced["messages"])==20001 and forced["messages"][-1]["id"]=="export-20000"
+        with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:
+            db.execute("UPDATE sessions SET prompt=? WHERE thread='export-0'",("x"*5300,))
+        try:
+            api(export_url+"?force=true",timeout=60)
+            raise AssertionError("forced export exceeded size limit")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==413
+            result=json.load(exc)
+            assert result["code"]=="session_export_too_large" and result["estimatedBytes"]>result["maxBytes"]==104857600
         state=Path(directory)/"service-state"
         def service(*args):
             return subprocess.check_output([binary,"runner",*args],cwd=directory,text=True,timeout=25,
