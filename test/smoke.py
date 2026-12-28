@@ -1,5 +1,7 @@
 """Run on GitHub Actions with an isolated mock agent and temporary database."""
 import base64
+import hmac
+import urllib.parse
 import json
 import os
 import sqlite3
@@ -142,7 +144,9 @@ else:
             data=(b64(b'{"alg":"RS256","kid":"one"}')+"."+b64(json.dumps(claims).encode())).encode()
             sig=subprocess.check_output(["openssl","dgst","-sha256","-sign",keyfile],input=data)
             return data.decode()+"."+b64(sig)
+        bot_token="123:"+uuid.uuid4().hex
         processes.append(subprocess.Popen([binary, "hub"], cwd=directory, env={
+            "TELEGRAM_BOT_TOKEN":bot_token,
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
             "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
@@ -177,6 +181,32 @@ else:
                 assert res.headers["cache-control"]=="no-store"
                 return json.load(res)["token"]
         owner_jwt,team_jwt=exchange(admin),exchange(team)
+        def telegram_data(age=0):
+            fields=dict(auth_date=str(int(time.time())-age),query_id="test+space",user=json.dumps(dict(id=12345,first_name="Fixture")))
+            message="\n".join(f"{k}={v}" for k,v in sorted(fields.items()))
+            secret=hmac.digest(b"WebAppData",bot_token.encode(),"sha256")
+            fields["hash"]=hmac.digest(secret,message.encode(),"sha256").hex()
+            return urllib.parse.urlencode(fields)
+        launch=telegram_data()
+        for raw in (launch,telegram_data(86460),telegram_data(-600),launch+"&user=duplicate",launch.replace("12345","12346")):
+            try:
+                api("/api/auth",data=dict(initData=raw))
+                raise AssertionError("unbound or invalid Telegram identity accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==401
+                if raw==launch:
+                    assert json.load(exc)["error"]=="not_bound"
+                else:
+                    assert b"not_bound" not in exc.read()
+        for who,code in [(runner,401),(team,200),(team,200),(admin,409)]:
+            try:
+                bound=api("/api/bind",data=dict(initData=launch,accessToken=who))
+                assert code==200 and not api("fleet",bound["token"])["owner"]
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        signed=api("/api/auth",data=dict(initData=launch))
+        assert signed["user"]["firstName"]=="Fixture"
+        assert api("fleet",signed["token"])["readScope"]==api("fleet",team_jwt)["readScope"]
         for encoded,namespace in [(owner_jwt,"default"),(team_jwt,"team")]:
             claims=json.loads(base64.urlsafe_b64decode(encoded.split(".")[1]+"=="))
             assert claims["ns"]==namespace and claims["exp"]-claims["iat"]==14400
