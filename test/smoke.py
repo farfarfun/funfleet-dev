@@ -86,6 +86,7 @@ if sys.argv[1:] == ["app-server"]:
             defaultReasoningEffort="medium",credentials="private"),dict(model="invalid argument"),dict(model="hidden",hidden=True)]))
         sys.exit()
     if request["method"]=="thread/resume":
+        assert request["params"]["serviceTier"] is None
         assert "capabilities" not in init["params"]
         thread=request["params"]["threadId"]
         answer=dict(questionItemId=json.dumps(["request_user_input_async","native",0],separators=(",",":")),answer="other terminal")
@@ -891,7 +892,7 @@ else:
                 raise AssertionError("invalid collaboration change")
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
-        capable=dict(poll,codex_models=["gpt-5.4"],codex_plan=True)
+        capable=dict(poll,codex_models=["gpt-5.4"],codex_plan=True,codex_tiers=True)
         api("poll",other,capable)
         assert api(collab,admin,dict(mode="plan"))==dict(ok=True)
         assert api(base)["session"]["collaborationMode"]=="plan"
@@ -902,13 +903,15 @@ else:
             assert exc.code==400
         for who,route,body,code in [(node,"model",dict(model="fast"),401),(team,"model",dict(model="fast"),404),
                 (admin,"model",dict(model="--bad"),400),(admin,"model",dict(model="gpt-5.4",effort="high"),400),
-                (admin,"effort",dict(effort="low"),400),(admin,"model-reasoning-effort",dict(modelReasoningEffort="bad"),400)]:
+                (admin,"service-tier",dict(serviceTier=None),400),(admin,"effort",dict(effort="low"),400),(admin,"model-reasoning-effort",dict(modelReasoningEffort="bad"),400)]:
             try:
                 api(base+"/"+route,who,body)
                 raise AssertionError("invalid session configuration")
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
         assert api(base+"/model",admin,dict(model="gpt-5.4"))["ok"]
+        assert api(base+"/service-tier",admin,dict(serviceTier="fast"))["ok"]
+        assert api("fleet?thread="+copy)["serviceTier"]=="fast"
         reasoning=base+"/model-reasoning-effort"
         assert api(reasoning,admin,dict(modelReasoningEffort="xhigh"))["ok"]
         assert api(base)["session"]["modelReasoningEffort"]=="xhigh"
@@ -924,7 +927,9 @@ else:
         except urllib.error.HTTPError as exc:
             assert exc.code==409
         assert api("poll",other,poll) is None
+        assert api("poll",other,dict(capable,codex_tiers=False)) is None
         planned=api("poll",other,capable)
+        assert planned["fast"] and "standard_tier" not in planned
         assert planned["plan"] and planned["resume"]==native_id
         assert planned["model"]=="gpt-5.4" and planned["effort"]=="xhigh"
         api("poll",other,dict(capable,report=dict(report,id=planned["id"],codex_turn=str(uuid.uuid4()))))
@@ -1623,6 +1628,9 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             assert exc.code==409
         elsewhere=optional_question("Elsewhere?")
         assert elsewhere["afterTurn"]==1
+        tier=f"/api/sessions/{question_id}/service-tier"
+        assert api(tier,admin,dict(serviceTier="standard"))["ok"]
+        assert api(f"/api/sessions/{question_id}")["session"]["serviceTier"]=="standard"
         follow_id=str(uuid.uuid4())
         api("sessions",admin,dict(task,id=follow_id,thread=question_id,machine="beta"))
         until(lambda:api("fleet?thread="+question_id)["messages"][0]["output"]=="resumed")
