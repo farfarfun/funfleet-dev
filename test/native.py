@@ -61,6 +61,8 @@ class Model(BaseHTTPRequestHandler):
         if agent=="codex" and "prompt-turn-one" in text and "Plan Mode" in text:
             plan_observed.set()
         answer = "ack-turn-one"
+        if "native-image-required" in text and ("fixture-note" not in text or not has_image(json.loads(text))):
+            answer="missing attachment"
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
         if "prompt-turn-two" in text:
@@ -389,6 +391,10 @@ context_window = 200000
             root=str(uuid.uuid4())
             for prompt,expected in [("prompt-turn-one","ack-turn-one"),("prompt-turn-two","history-ok")]:
                 task=dict(id=root,machine="test",agent=acp_agent,prompt=prompt)
+                if acp_agent=="kimi" and prompt=="prompt-turn-one":
+                    task.update(prompt=prompt+" native-image-required",files=[
+                        dict(name="note.txt",mime="text/plain",data="Zml4dHVyZS1ub3Rl"),
+                        dict(name="dot.png",mime="image/png",data=sample_png())])
                 if acp_agent=="cursor":
                     task["model"]="auto"
                 if acp_agent=="copilot":

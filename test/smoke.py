@@ -613,6 +613,11 @@ else:
                 raise AssertionError("unsafe ACP model accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
+        png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        unsupported=str(uuid.uuid4())
+        api("sessions",admin,dict(task,id=unsupported,agent="opencode",files=[dict(name="photo.png",mime="image/png",data=png)]))
+        until(lambda:api("fleet?thread="+unsupported)["messages"][0]["state"]=="failed")
+        assert "does not advertise image prompts" in api("fleet?thread="+unsupported)["messages"][0]["output"]
         acp_root = str(uuid.uuid4())
         for allow in [True, False]:
             msg = dict(task,id=acp_root,agent="opencode",model="fixture/test-v2",effort="medium")
@@ -1863,7 +1868,6 @@ print('visible text')
         import_history(identities+pair("wrong","workspace"),alias="docs",ok=False)
         exact=api("fleet?exact="+imported_docs["sessionId"],peers)["sessions"][0]
         assert exact["workspace"]=="docs"
-        png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
         image_identity=dict(type="session_meta",payload=dict(id=str(uuid.uuid4()),cwd=directory))
         image_rows=pair("look","visible")
         picture=dict(type="input_image",image_url="data:image/png;base64,"+png)
