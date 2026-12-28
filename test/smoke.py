@@ -797,6 +797,7 @@ else:
             assert summary["pendingRequests"][0]["id"]==request["key"]
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="pending")]
             assert request["task"] == msg["id"] and "read fixture" in request["details"]
+            set_mode("default",4)
             for token,mode,status in [(admin,"default",409),(admin,"yolo",400),(team,"plan",404),(node,"plan",401)]:
                 try:
                     api(mode_route,token,dict(mode=mode))
@@ -1374,7 +1375,7 @@ print('visible text')
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN":team}, timeout=10))
         ambiguous=subprocess.run([binary,"inspect-peer","00000000"],env={"FUNFLEET_TOKEN":team},capture_output=True,timeout=10)
-        assert ambiguous.returncode!=0 and b"ambiguous" in ambiguous.stderr and not ambiguous.stdout
+        assert ambiguous.returncode==2 and b"ambiguous" in ambiguous.stderr and not ambiguous.stdout
         assert len(team_cli("search-peers","new ")) == 30
         assert len(team_cli("search-peers","--limit","41","--","new ")) == 41
         assert team_cli("search-peers","--","-missing-fixture") == []
@@ -1612,17 +1613,17 @@ print('visible text')
         assert not api(refs,peers,dict(externalRefs=[]),method="PUT")["externalRefs"]
         api(settings,admin,dict(githubPrAwareness=False),method="PUT")
         peer_cli("ping-peer",leader[:8],"hello",code=5)
-        peer_cli("inspect-peer",f"/sessions/{leader} /sessions/{sibling}",code=1)
+        peer_cli("inspect-peer",f"/sessions/{leader} /sessions/{sibling}",code=2)
         hint=". HAPI hub peer - call inspect_peer with that session id; do not Grep/Glob/Read /sessions/ as a local file."
         copied=f'See session "/sessions/{outsider}" (/sessions/{leader}) for context'
         assert peer_cli("inspect-peer",copied+hint)["id"]==leader
         assert peer_cli("inspect-peer",f"/sessions/{leader.replace('-', '%2D')}. /sessions/{leader}")["id"]==leader
-        peer_cli("inspect-peer",copied+f" and /sessions/{sibling}",code=1)
-        peer_cli("inspect-peer",f"/sessions/{leader}%2Fbad",code=1)
-        peer_cli("inspect-peer",outsider[:8],code=1)
+        peer_cli("inspect-peer",copied+f" and /sessions/{sibling}",code=2)
+        peer_cli("inspect-peer",f"/sessions/{leader}%2Fbad",code=2)
+        peer_cli("inspect-peer",outsider[:8],code=2)
         assert peer_cli("inspect-peer",f'See session "x" (/sessions/{leader[:8]}) for context')["id"]==leader
-        peer_cli("inspect-peer",outsider,code=1)
-        peer_cli("inspect-peer",leader,"--limit","0",code=1)
+        peer_cli("inspect-peer",outsider,code=2)
+        peer_cli("inspect-peer",leader,"--limit","0",code=2)
         assert peer_cli("inspect-peer",leader,"--limit","100")["session"]["id"]==leader
         denied(grant,"list_peers",400,limit=101)
         denied(grant,"inspect_peer",400,sessionId=leader,limit=-1)
@@ -1783,7 +1784,7 @@ print('visible text')
             incoming = api("poll", worker, running)["steer"]
             assert incoming == dict(id=sent["id"],text=f"From: /sessions/{sibling}\n\nsteer fixture")
             assert api("poll", worker, dict(running,steer_ack=dict(id=sent["id"],accepted=True))) is None
-        peer_cli("ping-peer",leader,"msg","--delivery-mode","unknown",credential=writer,code=1)
+        peer_cli("ping-peer",leader,"msg","--delivery-mode","unknown",credential=writer,code=2)
         queued = peer_cli("ping-peer",leader,ping["message"],"--receipt","hub","--delivery-mode","queue",credential=writer)
         assert queued["receipt"]["parentSessionId"] == sibling
         assert queued["deliveryMode"] == "queue" and api("poll",worker,running) is None
