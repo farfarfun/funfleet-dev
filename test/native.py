@@ -130,7 +130,7 @@ class Model(BaseHTTPRequestHandler):
             usage = dict(input_tokens=10, output_tokens=1)
             event("message_start", message=dict(id="msg_1", type="message", role="assistant",
                   model="claude-sonnet-4-6", content=[], usage=usage, stop_reason=None))
-            if "native-opencode-permission" in text:
+            if "native-opencode-permission" in text and json.loads(text).get("tools"):
                 if "toolu_read" not in text:
                     assert any(t["name"]=="read" for t in json.loads(text)["tools"])
                     event("content_block_start",index=0,content_block=dict(type="tool_use",id="toolu_read",name="read",input={}))
@@ -381,7 +381,9 @@ max_context_size = 200000
             if allow is not None:
                 assert len(page["approvals"])==1,page["messages"][0]
                 approval=page["approvals"][0]
-                assert approval["task"]==task_id and not approval["question"] and "example.txt" in approval["details"],approval
+                details=json.loads(approval["details"])
+                assert approval["task"]==task_id and not approval["question"] and details["kind"]=="read",approval
+                assert details["toolCallId"]=="toolu_read" and ("example.txt" in approval["details"] or details["targetUnspecified"]),details
                 api("sessions/"+task_id+"/decision",dict(key=approval["key"],allow=allow))
                 page=wait_for(observe_read)
             assert not page["approvals"]
