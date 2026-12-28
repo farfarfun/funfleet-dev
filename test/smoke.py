@@ -198,6 +198,7 @@ else:
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
         until(lambda: cli("inspect-peer", peer)["session"]["state"] == "done")
         assert not cli("ping-peer","--list")
+        assert not api("fleet?active=true")["sessions"]
         assert cli("ping-peer","--list","--all")[0]["thread"] == peer
         message_file = Path(directory) / "msg.txt"
         message_file.write_text("second")
@@ -247,6 +248,7 @@ else:
         turns = first["messages"] + more["messages"]
         assert len(threads) == len({x["thread"] for x in threads}) == 42
         assert len(turns) == len({x["id"] for x in turns}) == 43
+        assert len(api("fleet?active=true", team)["sessions"]) == 40
         priority = turns[0]["id"]
         api("sessions/" + priority + "/queue",team,dict(prompt="new prompt",first=True))
         api("poll",runner,dict(poll,report=dict(id=scheduled["id"],success=True,output="complete")))

@@ -1,0 +1,59 @@
+name: FunFleet mobile previews
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: android
+            artifact: funfleet-android-debug
+            file: build/app/outputs/flutter-apk/app-debug.apk
+          - os: macos-15
+            platform: ios
+            artifact: funfleet-ios-unsigned
+            file: Runner.app.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - name: Generate platform host and use the pinned client
+        run: |
+          flutter create --no-pub --empty --org com.farfarfun --project-name funfleet_client --platforms=${{ matrix.platform }} mobile
+          cd mobile
+          rm -rf lib test
+          cp -R ../apps/funfleet-client/{lib,test,pubspec.yaml} .
+          flutter pub get
+          flutter test
+      - name: Build Android development APK
+        if: matrix.platform == 'android'
+        working-directory: mobile
+        run: |
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+          flutter build apk --debug
+      - name: Build unsigned iOS application
+        if: matrix.platform == 'ios'
+        working-directory: mobile
+        run: |
+          flutter build ios --release --no-codesign
+          ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.artifact }}
+          path: mobile/${{ matrix.file }}
+          if-no-files-found: error
