@@ -115,6 +115,15 @@ class Model(BaseHTTPRequestHandler):
             item = dict(id="msg_1", type="message", role="assistant", content=[
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
+            if "native-codex-form" in text:
+                answers=[entry for entry in json.loads(text)["input"] if entry.get("type")=="function_call_output" and entry.get("call_id")=="color"]
+                if answers:
+                    item["content"][0]["text"]="blue observed" if "BLUE" in str(answers) else "missing choice"
+                else:
+                    question=dict(id="color",header="Color",question="Choose a test color",options=[
+                        dict(label="RED",description="Warm"),dict(label="BLUE",description="Cool")])
+                    item=dict(type="function_call",id="fc_color",call_id="color",name="request_user_input",
+                              arguments=json.dumps(dict(questions=[question])),status="completed")
             spawning = "native-peer-spawn" in text and "Peer reply from /sessions/" not in text
             if spawning or any(marker in text for marker in ("native-peer-check","native-peer-write","native-mention-check")):
                 inspecting = "native-mention-check" in text
@@ -255,7 +264,7 @@ def wait_for(check):
 
 def verify_form(agent,prompt):
     form_id=str(uuid.uuid4())
-    api("sessions",dict(id=form_id,machine="test",agent=agent,prompt=prompt))
+    api("sessions",dict(id=form_id,machine="test",agent=agent,prompt=prompt,planMode=agent=="codex"))
     def form_status():
         row=api("fleet?thread="+form_id)
         return row if row["approvals"] or row["messages"][0]["state"] in ("done","failed") else None
@@ -267,7 +276,7 @@ def verify_form(agent,prompt):
     wait_for(lambda:api("fleet?thread="+form_id)["messages"][0]["state"] in ("done","failed"))
     result=api("fleet?thread="+form_id)["messages"][0]
     assert result["state"]=="done" and result["output"]=="blue observed",result
-    print(agent,"ACP form choice returned to model",flush=True)
+    print(agent,"form choice returned to model",flush=True)
 
 
 def verify_permissions(repo):
@@ -798,7 +807,7 @@ context_window = 200000
         child=reply["prompt"].split("/sessions/",1)[1].split()[0]
         assert str(uuid.UUID(child))==child
         child_turn=api("fleet?thread="+child)["messages"][0]
-        assert child_turn["prompt"]=="fixture child request" and child_turn["state"]=="done"
+        assert child_turn["prompt"]==f"## Parent\n[Parent](/sessions/{sender})\n\nfixture child request" and child_turn["state"]=="done",child_turn
         print("Codex MCP spawned a child and resumed on the Hub receipt",flush=True)
         active=str(uuid.uuid4())
 
@@ -867,6 +876,7 @@ context_window = 200000
         wait_for(lambda:current()["state"] in ("done","failed"))
         assert current()["output"]=="reply observed",current()
         print("Claude forwarded the operator answer",flush=True)
+        verify_form("codex","native-codex-form")
         before=set((home/"sessions").rglob("*.jsonl"))
         subprocess.run(["codex","exec","--sandbox","read-only","-"],cwd=tmp,
             env={k:v for k,v in env.items() if not k.startswith("FUNFLEET_")},
