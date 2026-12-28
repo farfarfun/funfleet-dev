@@ -47,6 +47,15 @@ jobs:
         working-directory: mobile
         run: |
           sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+          sed -i '/<\/activity>/i\
+                    <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />\
+                    <intent-filter>\
+                      <action android:name="android.intent.action.VIEW" />\
+                      <category android:name="android.intent.category.DEFAULT" />\
+                      <category android:name="android.intent.category.BROWSABLE" />\
+                      <data android:scheme="funfleet" android:host="bind" />\
+                    </intent-filter>' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:scheme="funfleet"' android/app/src/main/AndroidManifest.xml
           set -o pipefail
           for delay in 30 90 0; do
             if flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/android-build.log"; then
@@ -62,6 +71,10 @@ jobs:
         working-directory: mobile
         run: |
           /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string 扫描用户选择的配对二维码，填入可信的 Hub 地址与配对码。' ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c 'Add :FlutterDeepLinkingEnabled bool false' \
+            -c 'Add :CFBundleURLTypes array' -c 'Add :CFBundleURLTypes:0 dict' \
+            -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
+            -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string funfleet' ios/Runner/Info.plist
           flutter build ios --release --no-codesign
           ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
       - uses: actions/upload-artifact@v6
