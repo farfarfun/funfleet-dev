@@ -48,6 +48,22 @@ appId: $package
 - assertVisible: "连接 Hub"
 EOF
 "$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/denied.yaml"
+adb shell am force-stop "$package"
+for launch in cold warm; do
+  adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "share-$launch" -p "$package" | grep -F "Activity: $package/"
+  cat > "$RUNNER_TEMP/share.yaml" <<EOF_FLOW
+appId: $package
+---
+- extendedWaitUntil:
+    visible: "(?s).*已收到分享.*"
+    timeout: 30000
+- assertNotVisible: "(?s).*share-$launch.*"
+- tapOn: "(?s).*点击忽略.*"
+- assertNotVisible: "(?s).*已收到分享.*"
+- assertVisible: "连接 Hub"
+EOF_FLOW
+  "$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/share.yaml"
+done
 
 # The preview APK was already uploaded. Only this disposable build trusts the test CA.
 (source test/pairing-ca.sh)
