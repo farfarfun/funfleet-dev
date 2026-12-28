@@ -33,6 +33,7 @@ def has_image(request):
     return False
 
 
+plan_observed = threading.Event()
 peer_observed = threading.Event()
 ping_observed = threading.Event()
 mention_observed = threading.Event()
@@ -53,6 +54,8 @@ class Model(BaseHTTPRequestHandler):
             return
         assert self.headers.get("Content-Encoding", "identity") == "identity"
         text = body.decode()
+        if agent=="codex" and "prompt-turn-one" in text and "Plan Mode" in text:
+            plan_observed.set()
         answer = "ack-turn-one"
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
@@ -291,7 +294,8 @@ max_context_size = 200000
                 if mode=="codex" and expected=="ack-turn-one":
                     task.update(worktreeName="isolated")
                 if mode=="app-server" and expected=="ack-turn-one":
-                    task.update(fast=True)
+                    plan_observed.clear()
+                    task.update(fast=True,planMode=True)
                 if expected == "ack-turn-one" and agent in ("codex", "claude", "pi"):
                     task["files"] = [
                         dict(name="note.txt",mime="text/plain",data="Zml4dHVyZS1ub3Rl"),
@@ -313,6 +317,8 @@ max_context_size = 200000
                 if result["state"] != "done" or result["output"] != expected or not result["resumable"]:
                     failures.append(result)
                     break
+                if mode=="app-server" and expected=="ack-turn-one":
+                    assert plan_observed.is_set(), "missing plan instructions on Responses request"
                 if mode=="codex":
                     worktree=Path(pool)/result["worktree"]
                     assert worktree.name=="isolated-"+root.replace("-","")

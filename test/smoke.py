@@ -63,8 +63,10 @@ if sys.argv[1:] == ["app-server"]:
     assert request["params"]["serviceTier"]=="fast"
     assert request["params"]["sandbox"]=="read-only" and request["params"]["approvalPolicy"]=="never"
     thread="12345678-1234-1234-1234-123456789abc"
-    emit(id=2,result=dict(thread=dict(id=thread)))
-    assert read()["method"]=="turn/start"
+    emit(id=2,result=dict(thread=dict(id=thread),model="gpt-5.4"))
+    start=read()
+    assert start["method"]=="turn/start"
+    assert start["params"]["collaborationMode"]==dict(mode="plan",settings=dict(model="gpt-5.4",reasoning_effort="medium",developer_instructions=None))
     emit(id=3,result=dict(turn=dict(id="turn")))
     info=dict(threadId=thread,turnId="turn")
     emit(method="item/agentMessage/delta",params=dict(info,delta="partial"))
@@ -96,7 +98,7 @@ if sys.argv[1:] == ["app-server"]:
     print(frame[10:],flush=True)
     emit(id=steer["id"],result=dict(turnId="turn"))
     emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",id="late",delivery="async",questions=[dict(title="Ask later?")])))
-    emit(method="item/completed",params=dict(info,item=dict(type="agentMessage",text="done blue")))
+    emit(method="item/completed",params=dict(info,item=dict(type="plan",text="done blue")))
     emit(method="item/completed",params=dict(info,item=dict(type="imageGeneration",result="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")))
     emit(method="turn/completed",params=dict(threadId=thread,turn=dict(id="turn",status="completed")))
     sys.exit()
@@ -955,7 +957,13 @@ print('visible text')
             cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
         question_id=str(uuid.uuid4())
-        api("sessions",admin,dict(task,machine="beta",id=question_id,fast=True))
+        for extra,status in [(dict(machine="alpha"),409),(dict(machine="beta",allowPeerWrites=True),400),(dict(agent="claude"),400)]:
+            try:
+                api("sessions",admin,dict(task,id=question_id,planMode=True,**extra))
+                raise AssertionError("unsupported plan accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        api("sessions",admin,dict(task,machine="beta",id=question_id,fast=True,planMode=True,effort="medium"))
         until(lambda:api("fleet")["approvals"])
         q=api("fleet")["approvals"][0]
         assert q["task"]==question_id and q["question"]==1 and "Choose a color" in q["details"]
@@ -981,6 +989,7 @@ print('visible text')
             assert api(steer_url,admin,steering)["id"]==steering["id"]
         until(lambda:api("fleet?thread="+question_id)["messages"][0]["state"]=="done")
         final=api("fleet?thread="+question_id)["messages"][0]
+        assert final["planMode"]
         assert final["tools"]==[dict(id="cmd",title="commandExecution",status="completed",durationMs=153,exitCode=0,command="pwd",output="/fixture")]
         details=api(f"/api/sessions/{question_id}/messages/tool-call:cmd/context")
         assert details["messages"][1]["content"]["content"]["data"]["input"]["command"]=="pwd"
