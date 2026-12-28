@@ -246,6 +246,7 @@ else:
         sessions = api("fleet")["sessions"]
         assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
         assert sessions[1]["thread"] == "legacy"
+        assert sessions[1]["contentRevision"]==0 and not sessions[1]["unread"]
         assert api("fleet?thread="+task["id"])["messages"][0]["tools"] == [dict(id="item_2",title="command_execution",status="completed")]
         assert api("fleet?unread=true")["sessions"][0]["thread"] == task["id"]
         root = task["id"]
@@ -258,7 +259,22 @@ else:
         def mark(body):
             return api(receipt,admin,body,method="PUT")
         manual=dict(type="unread",expectedVersion=0)
-        assert mark(manual)["readState"]["manualUnread"]
+        from concurrent.futures import ThreadPoolExecutor
+        def device(token):
+            try:
+                return 200, api(receipt,token,manual,method="PUT")
+            except urllib.error.HTTPError as exc:
+                return exc.code,json.load(exc)
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results=sorted(executor.map(device,[owner_jwt,exchange(admin)]), key=lambda r:r[0])
+        assert [code for code,_ in results]==[200,409]
+        assert results[0][1]["readState"]==results[1][1]["readState"]
+        assert results[0][1]["readState"]["manualUnread"]
+        try:
+            api(receipt,team_jwt,manual,method="PUT")
+            raise AssertionError("cross-namespace acknowledgement")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==404
         for body,code in [(manual,409),(dict(type="read",readRevision=rev+1,expectedVersion=1),400)]:
             try:
                 mark(body)
