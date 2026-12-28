@@ -12,7 +12,7 @@ jobs:
             platform: android
             artifact: funfleet-android-debug
             file: build/app/outputs/flutter-apk/app-debug.apk
-          - os: macos-15
+          - os: macos-26
             platform: ios
             artifact: funfleet-ios-unsigned
             file: Runner.app.zip
@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.platform == 'android'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
@@ -45,7 +47,16 @@ jobs:
         working-directory: mobile
         run: |
           sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
-          flutter build apk --debug
+          set -o pipefail
+          for delay in 30 90 0; do
+            if flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/android-build.log"; then
+              exit 0
+            fi
+            if [[ "$delay" == 0 ]] || ! grep -q '429.*Too Many Requests' "$RUNNER_TEMP/android-build.log"; then
+              exit 1
+            fi
+            sleep "$delay"
+          done
       - name: Build unsigned iOS application
         if: matrix.platform == 'ios'
         working-directory: mobile
