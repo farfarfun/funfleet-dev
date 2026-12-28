@@ -416,6 +416,25 @@ context_window = 200000
                     break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
+            for path in (".agents/skills/shared/SKILL.md",".grok/skills/grok/SKILL.md",
+                         ".grok/commands/test.md",".github/skills/github/SKILL.md",
+                         ".copilot/skills/copilot/SKILL.md",".github/prompts/issue.prompt.md",
+                         "_agents/skills/agy/SKILL.md",".dsh/skills/deep/SKILL.md"):
+                entry=repo/path
+                entry.parent.mkdir(parents=True,exist_ok=True)
+                entry.write_text("project body not sent")
+            for path in (".grok/skills/mine/SKILL.md",".agents/commands/private.md",
+                         ".copilot/skills/mine/SKILL.md",".dsh/skills/mine/SKILL.md",
+                         ".gemini/antigravity-cli/skills/mine/SKILL.md"):
+                entry=Path(tmp)/path
+                entry.parent.mkdir(parents=True,exist_ok=True)
+                entry.write_text("user body not sent")
+            (repo/".agents/skills/link").symlink_to(repo/".agents/skills/shared")
+            expected={"grok":["$grok","$mine","/private","/test"],
+                      "dsh":["$deep","$mine"],"antigravity":["$agy","$mine"],
+                      "copilot":["$copilot","$github","$mine","/issue"]}.get(acp_agent,[])
+            choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=acp_agent))
+            assert choices["success"] and choices["output"].split("\0")==sorted(["$shared",*expected]),choices
             raise SystemExit(0)
         if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
             verify_permissions(repo)
@@ -461,7 +480,7 @@ context_window = 200000
             file.write_text("private contents")
         (Path(tmp)/".claude/commands/linked").symlink_to(repo/".claude/commands")
         (home/"skills/link").symlink_to(home/"skills/private-skill")
-        for name,choice in [("codex","$format\0$private-skill"),("claude","/build\0/personal:check\0/qa:test\0/review\0/review:pr:start")]:
+        for name,choice in [("codex","$format\0$private-skill"),("claude","/build\0/format\0/personal:check\0/qa:test\0/review\0/review:pr:start")]:
             choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
             assert choices["success"] and choices["output"]==choice,choices
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
@@ -547,10 +566,10 @@ context_window = 200000
                 if mode=="app-server" and expected=="ack-turn-one":
                     assert plan_observed.is_set(), "missing plan instructions on Responses request"
                 if mode=="claude" and expected=="ack-turn-one":
-                    assert api(f"/api/sessions/{root}/skills")==dict(success=True,skills=[dict(name="review")])
+                    assert api(f"/api/sessions/{root}/skills")==dict(success=True,skills=[dict(name="format"),dict(name="review")])
                     commands=api(f"/api/sessions/{root}/slash-commands")
                     assert commands==dict(success=True,commands=[dict(name=name,source=source) for name,source in [
-                        ("build","project"),("personal:check","user"),("qa:test","project"),
+                        ("build","project"),("format","project"),("personal:check","user"),("qa:test","project"),
                         ("review","user"),("review:pr:start","project")]]),commands
                 if mode=="codex":
                     worktree=Path(pool)/result["worktree"]
