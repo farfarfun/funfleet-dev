@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
 const {chromium} = require('playwright-core');
 const {spawn} = require('node:child_process');
-const {randomUUID} = require('node:crypto');
+const {randomUUID,randomBytes,createHash} = require('node:crypto');
 const {mkdtempSync,rmSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join,resolve} = require('node:path');
@@ -108,6 +108,47 @@ const {join,resolve} = require('node:path');
     await api('auth','POST',null,{passkeySession:active.passkeySession},401);
     await api(local+'login/finish','POST',null,pending,401);
     await api(local+'login/start','POST',null,null,401);
+    const bridge='passkey/browser/';
+    const random=()=>randomBytes(32).toString('base64url');
+    const verifier=random();
+    const binding={callbackOrigin:origin,state:random(),codeChallenge:createHash('sha256').update(verifier).digest('base64url')};
+    await api(bridge+'register/start','POST',user,{...binding,callbackOrigin:'https://other.example'},400);
+    await api(bridge+'register/start','POST',user,{...binding,state:'bad'},400);
+    async function authorize(operation){
+      const register=operation==='register';
+      const {url}=await api(bridge+operation+'/start','POST',register?user:null,binding);
+      const target=new URL(url);
+      assert.equal(target.origin+target.pathname,origin+'/passkey/prompt');
+      const {options}=JSON.parse(decodeURIComponent(target.hash.slice(1)));
+      const response=await page.evaluate(({register,options})=>
+        window.funfleetCredential(register,JSON.stringify({publicKey:options})),{register,options});
+      const complete=()=>fetch('http://127.0.0.1:7310/api/'+bridge+'complete',{
+        method:'POST',headers:{origin},redirect:'manual',body:new URLSearchParams({challenge:options.challenge,response})
+      });
+      const callback=await complete();
+      assert.equal(callback.status,303);
+      assert.equal((await complete()).status,401);
+      const location=new URL(callback.headers.get('location'));
+      assert.equal(location.origin+location.pathname,origin+'/passkey/callback');
+      const fragment=new URLSearchParams(location.hash.slice(1));
+      assert.equal(fragment.get('state'),binding.state);
+      const code=fragment.get('code');
+      assert.ok(code);
+      await api(bridge+'exchange','POST',null,{code,verifier:random()},401);
+      await api(bridge+'exchange','POST',null,{code,verifier},403,'https://other.example');
+      return {code,verifier};
+    }
+    const registration=await authorize('register');
+    assert.deepEqual(await api(bridge+'exchange','POST',null,registration),{operation:'register'});
+    const login=await authorize('login');
+    const accepted=await api(bridge+'exchange','POST',null,login);
+    assert.equal(accepted.operation,'login');
+    assert.equal((await api('v1/fleet','GET',accepted.token)).owner,false);
+    await api(bridge+'exchange','POST',null,login,401);
+    const revoked=await authorize('login');
+    const latest=(await api('passkeys','GET',user)).passkeys[0];
+    await api('passkeys/'+latest.id,'DELETE',user);
+    await api(bridge+'exchange','POST',null,revoked,401);
   }finally{
     if(browser)await browser.close();
     hub.kill();
