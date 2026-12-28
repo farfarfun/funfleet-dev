@@ -144,6 +144,25 @@ else:
         assert api("fleet?unread=true")["sessions"][0]["thread"] == task["id"]
         root = task["id"]
         path = "sessions/" + root
+        receipt=f"/api/sessions/{root}/read-state"
+        page=api("fleet?thread="+root)["page"]
+        rev=page["readThroughRevision"]
+        assert rev>=1 and page["version"]==0
+        assert api("fleet?thread="+root+"&before=999")["page"] is None
+        def mark(body):
+            return api(receipt,admin,body,method="PUT")
+        manual=dict(type="unread",expectedVersion=0)
+        assert mark(manual)["readState"]["manualUnread"]
+        for body,code in [(manual,409),(dict(type="read",readRevision=rev+1,expectedVersion=1),400)]:
+            try:
+                mark(body)
+                raise AssertionError("invalid read accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        stale=mark(dict(type="read",readRevision=rev,expectedVersion=0))
+        assert stale["readState"]["manualUnread"] and stale["readState"]["readRevision"]==rev
+        assert not mark(dict(type="read",readRevision=rev,expectedVersion=stale["readState"]["version"]))["readState"]["manualUnread"]
+        assert not api("fleet?unread=true")["sessions"]
         notes = f"/api/sessions/{root}/scratchlist"
         note = dict(entryId="one",text="not sent")
         for _ in range(2):
@@ -172,6 +191,8 @@ else:
         api("sessions", admin, second)
         until(lambda: api(history)["messages"][0]["state"] == "done")
         assert [m["output"] for m in api(history)["messages"]] == ["second", task["prompt"]]
+        late=mark(dict(type="read",readRevision=rev,expectedVersion=0))
+        assert late["contentRevision"]>rev and api("fleet?unread=true")["sessions"]
         api(path, admin, dict(title="Rename", pinned=True))
         assert api("fleet?q=rename")["sessions"][0]["pinned"] == 1
         api(path, admin, dict(archived=True))
