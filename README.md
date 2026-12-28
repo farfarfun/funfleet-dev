@@ -155,3 +155,7 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 ### 自托管远程访问
 
 Hub 默认只监听 127.0.0.1:7310。已配置 Cloudflare 具名隧道的操作员可将其 HTTPS 域名入口指向 http://127.0.0.1:7310，在受信任的 PATH 提供 cloudflared，并使用 `FUNFLEET_TUNNEL=隧道名 funfleet hub --relay`。这会按本机 cloudflared 配置开放远程访问，请先核对域名、入口和访问策略。隧道子进程使用 HTTP/2，不继承 Hub 和 Runner 令牌。隧道退出后 Hub 也会退出。关闭中继可使用 --no-relay。此模式不使用 HAPI 公共中继或临时隧道。
+
+### 本机听写
+
+受支持的桌面浏览器在 HTTPS 或本机安全页面显示麦克风按钮。点击或按 Ctrl/Cmd+Shift+D 开始和停止，使用浏览器当前语言的本地语言包，切到后台或切换会话时取消。没有语言包时不会转用云服务。结果仅插入草稿，请核对后再发送。
