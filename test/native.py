@@ -24,6 +24,8 @@ class Model(BaseHTTPRequestHandler):
         assert self.headers.get("Content-Encoding", "identity") == "identity"
         text = body.decode()
         answer = "ack-turn-one"
+        if "fixture-note" in text and "iVBOR" not in text:
+            answer = "missing image"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
         self.send_response(200)
@@ -142,6 +144,11 @@ max_context_size = 200000
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
+                if expected == "ack-turn-one" and agent in ("codex", "claude", "pi"):
+                    task["files"] = [
+                        dict(name="note.txt",mime="text/plain",data="Zml4dHVyZS1ub3Rl"),
+                        dict(name="dot.png",mime="image/png",data="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="),
+                    ]
                 if expected == "history-ok":
                     task.update(thread=root, id=str(uuid.uuid4()))
                     if agent not in ("kimi","opencode"):

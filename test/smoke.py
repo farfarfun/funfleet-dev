@@ -96,6 +96,14 @@ else:
             assert first != second_event
         events.add_header("Last-Event-ID", first.decode().split(": ", 1)[1])
         task = dict(id=str(uuid.uuid4()), machine="alpha", agent="codex", prompt="hello 智舰")
+        file = dict(name="example.txt",mime="text/plain",data="YQ==")
+        for invalid in [dict(files=[dict(file,name="../secret")]),dict(files=[dict(file,data="bad!")]),
+                        dict(files=[file],scheduled=1),dict(files=[file]*9)]:
+            try:
+                api("sessions",admin,dict(task,**invalid))
+                raise AssertionError("invalid upload accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         for _ in range(2):
             assert api("sessions", admin, task)["id"] == task["id"]
         assert api("poll", other, poll) is None

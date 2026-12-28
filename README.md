@@ -70,3 +70,11 @@ Codex 使用只读沙箱，Claude Code 不启用内置工具，Pi 禁用工具�
 点击会话顶部的草稿按钮可管理随会话同步的文本，加入输入框后再发送。Ctrl 或 Cmd 加 Shift 和 S 切换草稿，Ctrl 或 Cmd 加 Enter 或 Alt 加 S 提交当前输入框。消息与草稿分开提交。未添加到清单的临时输入仅保留在当前页面内。
 
 使用 funfleet usage --since 7d --json 查询当前空间内的活动记录。支持分钟、小时、天和毫秒时间戳，默认查询过去 24 小时，最多 31 天。时间以任务领取和结束为准，可能包含等待模型或工具审批的时间。升级前已结束且缺少结束时间的历史任务不计入。
+
+## 平台预览构件
+
+[桌面工作流](https://github.com/farfarfun/funfleet-dev/actions/workflows/desktop.yml) 生成 macOS ARM64 和 Windows x64 的命令行程序。Web 目录仍需从相同版本的集成工作流获取。[移动工作流](https://github.com/farfarfun/funfleet-dev/actions/workflows/mobile.yml) 用于 Android 调试 APK 和未签名的 iOS 预览，iOS 真机需自行签名。移动登录请使用可信的 HTTPS Hub 地址，不要附带路径、凭据或查询参数。所有平台的验证状态以验收表为准。
+
+## 附件
+
+输入区可选择 UTF-8 文本、PNG 或 JPEG，最多 8 个，合计 1 MiB。附件与提示一起存入当前空间数据库，图片由支持的 Agent 发送给模型，文本追加到提示。Codex 在执行机使用临时文件，正常结束后清理。不要上传凭据或其他不应交给模型的文件。含附件的消息不支持定时。
