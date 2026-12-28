@@ -68,6 +68,8 @@ class Model(BaseHTTPRequestHandler):
             answer="missing attachment"
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
+        if "native-command-arg" in text or "native-skill-arg" in text:
+            print("Selection markers",agent,[m for m in ("/build", "Build project", "command-body-marker", "$ARGUMENTS", "$format", "Format sources", "skill-body-marker") if m in text],flush=True)
         if "native-command-arg" in text:
             answer="command expanded" if "command-body-marker native-command-arg" in text else "unexpanded command"
         if "native-skill-arg" in text:
@@ -512,6 +514,10 @@ context_window = 200000
         index.unlink()
         (repo/".claude/commands/build.md").write_text("---\ndescription: Build project\n---\ncommand-body-marker $ARGUMENTS\n")
         (repo/".agents/skills/format/SKILL.md").write_text("---\nname: format\ndescription: Format sources\n---\nskill-body-marker\n")
+        failures=[]
+        (Path(tmp)/".claude.json").write_text(json.dumps(dict(projects={str(repo):dict(hasTrustDialogAccepted=True)})))
+        with (home/"config.toml").open("a") as config_file:
+            config_file.write(f'\n[projects."{repo}"]\ntrust_level = "trusted"\n')
         for flavor,prompt,expected in [("claude","/build native-command-arg","command expanded"),
                                        ("codex","$format native-skill-arg","skill expanded")]:
             selection=str(uuid.uuid4())
@@ -521,7 +527,8 @@ context_window = 200000
                 return row if row["state"] in ("done","failed") else None
             row=wait_for(selection_result)
             print("Native selection",flavor,row["state"],row["output"][:100],flush=True)
-            assert row["state"]=="done" and row["output"]==expected,row
+            if row["state"]!="done" or row["output"]!=expected:
+                failures.append((flavor,expected,row["state"],row["output"][:100]))
         (repo/".agents/skills/format/SKILL.md").write_text("not sent")
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
             "--name","isolated CLI","--session-type","worktree","--dir","default","prompt-turn-one"],
@@ -578,7 +585,6 @@ context_window = 200000
         print("Portable branch reused the verified Git checkout",flush=True)
         verify_desktop(tmp, env)
         verify_opencode(tmp, env)
-        failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
             if mode=="app-server":
