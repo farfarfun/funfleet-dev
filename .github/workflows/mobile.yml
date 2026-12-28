@@ -55,6 +55,7 @@ jobs:
                     <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />\
                     <intent-filter>\
                       <action android:name="android.intent.action.SEND" />\
+                      <action android:name="android.intent.action.SEND_MULTIPLE" />\
                       <category android:name="android.intent.category.DEFAULT" />\
                       <data android:mimeType="text/plain" />\
                       <data android:mimeType="image/png" />\
