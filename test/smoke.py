@@ -2315,6 +2315,14 @@ print('visible text')
         assert ongoing["resume"]==identities[0]["payload"]["id"]
         agents=dict(poll,agents=["codex","claude","pi"])
         api("poll",worker,dict(agents,report=dict(first_report,id=ongoing["id"],resume=ongoing["resume"])))
+        isolated_id=str(uuid.uuid4())
+        for expected in (True,False):
+            api("sessions",peers,dict(task,id=str(uuid.uuid4()),thread=thread))
+            job=api("poll",worker,dict(agents,codex_fork=True))
+            assert job.get("codex_fork",False)==expected,job
+            assert job["resume"]==(ongoing["resume"] if expected else isolated_id)
+            api("poll",worker,dict(agents,report=dict(first_report,id=job["id"],resume=isolated_id)))
+        import_history([dict(type="session_meta",payload=dict(id=isolated_id,cwd=directory))]+pair("fork","collision"),ok=False)
         native=str(uuid.uuid4())
         claude=[dict(sessionId=native,cwd=directory,type=role,message=dict(content=text))
                 for role,text in [("user","Q"),("assistant","A")]]

@@ -1042,6 +1042,13 @@ context_window = 200000
             api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
             wait_for(lambda:current()["state"] in ("done","failed"))
             assert current()["output"]=="history-ok",agent
+            if agent=="codex":
+                assert "prompt-turn-two" not in files[0].read_text()
+                api("sessions",dict(id=str(uuid.uuid4()),thread=active,machine="test",agent=agent,prompt="prompt-turn-two"))
+                wait_for(lambda:current()["state"] in ("done","failed"))
+                assert current()["output"]=="history-ok" and "prompt-turn-two" not in files[0].read_text()
+                forks=[p for p in set(folder.rglob("*.jsonl"))-before if "prompt-turn-two" in p.read_text()]
+                assert len(forks)==1,len(forks)
             print(agent,"imported and resumed local transcript",flush=True)
     finally:
         for process in [runner, hub]:
