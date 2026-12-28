@@ -841,7 +841,7 @@ context_window = 200000
         api("sessions",dict(id=source,machine="test",agent="codex",prompt="native-fork-source"))
         wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
         for path,body,code in [
-            ("machines/test/project",dict(action="forksnapshot",workspace="default",native=source),403),
+            ("machines/test/project",dict(action="forksnapshot",workspace="default",native=source,turn=str(uuid.uuid4())),403),
             (f"/api/sessions/{source}/fork",dict(latestCompleted=False),400),
             (f"/api/sessions/{root}/fork",dict(latestCompleted=True),409),
         ]:
@@ -849,7 +849,7 @@ context_window = 200000
                 api(path,body)
                 raise AssertionError("invalid fork accepted")
             except urllib.error.HTTPError as exc:
-                assert exc.code==code,exc.code
+                assert exc.code==code,(path,exc.code)
         assert api("fleet?thread="+source)["messages"][0]["canForkLatest"]
         assert "canForkLatest" not in api("fleet?thread="+root)["messages"][0]
         route=f"/api/sessions/{source}/fork"
@@ -900,7 +900,7 @@ context_window = 200000
                 api(undo,data)
                 raise AssertionError("unconfirmed rewind accepted")
             except urllib.error.HTTPError as exc:
-                assert exc.code==code,exc.code
+                assert exc.code==code,(undo,exc.code)
         preview=api(route+"-preview",dict(intent="rewind",messageLocalId=local))
         assert preview["mode"]=="rewind" and len(preview["excluded"])==2
         assert api(undo,dict(messageLocalId=local,boundary=preview["boundary"]))==dict(success=True)
