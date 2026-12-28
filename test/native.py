@@ -955,7 +955,28 @@ context_window = 200000
         assert current()["output"].strip()=="ack-turn-one"
         assert api(listing)["sessions"][0]["hapiSessionId"]==active
         assert api(route,request)["results"][0]["action"]=="unchanged"
-        print("Codex sync-session deduplicated remote selection",flush=True)
+        assert "native-codex-shared" in row["lastUserMessage"],row
+        parent_id,child_id=str(uuid.uuid4()),str(uuid.uuid4())
+        def rollout_header(native,ordinal,**fields):
+            return dict(type="session_meta",ordinal=ordinal,payload=dict(id=native,cwd=str(Path(tmp).resolve()),history_mode="paginated",**fields))
+        def rollout_turn(n,text):
+            return [dict(type="response_item",ordinal=n+i,payload=dict(type="message",role=role,content=text+role))
+                    for i,role in enumerate(("user","assistant"))]
+        def encode_rollout(rows):
+            return "".join(json.dumps(record,ensure_ascii=False)+"\n" for record in rows).encode()
+        parent=encode_rollout([rollout_header(parent_id,0),*rollout_turn(1,"共享")])
+        (Path(pool)/"codex"/"parent.jsonl").write_bytes(parent+encode_rollout(rollout_turn(3,"excluded")))
+        child=Path(pool)/"codex"/"child.jsonl"
+        for offset in (len(parent)-1,len(parent)):
+            boundary=dict(thread_id=parent_id,end_byte_offset=offset,end_ordinal_exclusive=3)
+            child.write_bytes(encode_rollout([rollout_header(child_id,3,forked_from_id=parent_id,history_base=boundary),*rollout_turn(4,"child")]))
+            assert any(item["id"]==child_id for item in api(listing)["sessions"])==(offset==len(parent))
+        for action in ("created","unchanged"):
+            synced,=api(route,dict(sessionIds=[child_id]))["results"]
+            assert synced["action"]==action,synced
+        messages=api("fleet?thread="+synced["hapiSessionId"])["messages"]
+        assert sorted(m["prompt"] for m in messages)==["childuser","共享user"],messages
+        print("Codex sync-session deduplicated remote selection and bounded fork history",flush=True)
         picture=Path(tmp)/"history-image.png"
         picture.write_bytes(base64.b64decode(sample_png()))
         for agent,folder,command in [
@@ -990,7 +1011,7 @@ context_window = 200000
                 (shared/"shared.jsonl").write_bytes(files[0].read_bytes())
                 assert not api(listing.replace("default","docs"))["sessions"]
                 row,=api(listing)["sessions"]
-                assert row["hapiSessionId"]==active and "native-import-marker" in row["title"],row
+                assert row["hapiSessionId"]==active and "native-import-marker" in row["lastUserMessage"],row
                 assert row["messageCount"]==2,row
                 assert api(f"/api/{agent}/sessions?cwd=default")["machineId"]=="test"
                 request=dict(machineId="test",sessionIds=[row["id"]])
