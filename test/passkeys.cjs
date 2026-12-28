@@ -42,11 +42,23 @@ const {join,resolve} = require('node:path');
         'content-type':'application/json',origin:source,...(auth?{authorization:'Bearer '+auth}:{})
       },body:body&&JSON.stringify(body)});
       assert.equal(res.status,code,path);
+      if(path.startsWith('passkey') || path==='auth'){
+        assert.equal(res.headers.get('cache-control'),'no-store');
+        assert.equal(res.headers.get('referrer-policy'),'no-referrer');
+        assert.equal(res.headers.get('x-content-type-options'),'nosniff');
+      }
       return code===200?res.json():null;
     }
     const local='passkey/local/';
     const user=(await api('auth','POST',null,{accessToken:member})).token;
     await api(local+'register/start','POST',user,{},403,'https://other.example');
+    await api(local+'register/start','POST',user,{name:'x'.repeat(131072)},413);
+    const oversized=await fetch('http://127.0.0.1:7310/api/'+local+'login/start',{
+      method:'POST',headers:{origin},duplex:'half',
+      body:(async function*(){yield 'x'.repeat(65536);yield 'x'.repeat(65537);})()
+    });
+    assert.equal(oversized.status,413);
+    assert.equal(oversized.headers.get('cache-control'),'no-store');
     const register=await api(local+'register/start','POST',user,{name:'Laptop'});
     const proof=JSON.parse(await page.evaluate(options=>
       window.funfleetCredential(true,JSON.stringify(options)),register.options));
