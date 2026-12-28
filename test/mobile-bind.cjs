@@ -7,7 +7,8 @@ const https = require('node:https');
 const assert = require('node:assert/strict');
 const [device,bundle,maestro,binary] = process.argv.slice(2);
 const token = randomUUID();
-const hub = spawn(binary,['hub'],{env:{FUNFLEET_TOKEN:token,FUNFLEET_RUNNERS:JSON.stringify({fixture:randomUUID()})},stdio:'inherit'});
+const runner = randomUUID();
+const hub = spawn(binary,['hub'],{env:{FUNFLEET_TOKEN:token,FUNFLEET_RUNNERS:JSON.stringify({fixture:runner})},stdio:'inherit'});
 const base = 'http://127.0.0.1:7310';
 let connected = false;
 let submitted = false;
@@ -152,6 +153,51 @@ async function bind() {
         await shareFile('txt','text/plain');
         assert.equal(submitted,false,'Android file shares must remain local attachments');
     }
+    const poll=async report=>{
+        const response=await fetch(base+'/api/v1/poll',{
+            method:'POST',headers:{Authorization:'Bearer '+runner,'Content-Type':'application/json'},
+            body:JSON.stringify({agents:['codex'],busy:false,report})
+        });
+        assert.equal(response.status,200);
+        return response.json();
+    };
+    assert.equal(await poll(),null);
+    writeFileSync('send.yaml',`appId: ${bundle}
+---
+- extendedWaitUntil:
+    visible: "(?s).*codex.*"
+    timeout: 30000
+${android?'':`- tapOn: "(?s).*输入消息.*"
+- inputText: "mobile123"
+- hideKeyboard
+`}- tapOn: "发送"
+- extendedWaitUntil:
+    visible: "(?s).*mobile-response-ok.*"
+    timeout: 30000
+`);
+    let completed=false, flowError;
+    const flow=runFlow('send.yaml').catch(err=>{flowError=err;}).finally(()=>{completed=true;});
+    try {
+        while(!completed) {
+            const task=await poll();
+            if(task) {
+                assert.ok(submitted);
+                assert.equal(task.prompt,android?'manual-share-123':'mobile123');
+                if(android) {
+                    assert.deepEqual(task.files.map(f=>f.name),['shared.png','shared-1.png','shared-2.png','shared.jpg','shared.txt']);
+                    assert.deepEqual(Buffer.from(task.files[3].data,'base64'),readFileSync('sample.jpg'));
+                    assert.equal(Buffer.from(task.files[4].data,'base64').toString(),'仅本地文本附件');
+                }
+                assert.equal(await poll({id:task.id,success:true,resume:randomUUID(),output:'mobile-response-ok'}),null);
+                break;
+            }
+            await new Promise(resolve=>setTimeout(resolve,500));
+        }
+    } finally {
+        await flow;
+    }
+    if(flowError) throw flowError;
+    assert.ok(submitted);
     console.log('Mobile client exchanged a single-use pairing code and loaded the Rust Hub');
 }
 bind().finally(()=>{tls.close();tls.closeAllConnections();hub.kill();});
