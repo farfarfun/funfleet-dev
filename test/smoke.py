@@ -1332,7 +1332,7 @@ print('visible text')
         assert api(stale_route,admin,dict(observed,heartbeatAt=1))["ok"]
         cli("job","set",peer,"progress","--label","sync","--run-id","x")
         assert cli("job","clear",peer,"progress","--expected-run-id","x")["ok"]
-        subprocess.run([binary,"job","run",peer,"fixture","--label","key isolation","--","/usr/bin/python3","-c",
+        subprocess.run([binary,"job","run",peer,"fixture","--label","key isolation","--progress","unknown","--","/usr/bin/python3","-c",
             'import os; assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY")) for k in os.environ)'],
             cwd=directory,env={**service_keys,"FUNFLEET_TOKEN":admin},check=True,timeout=10)
         for command,expected in [("/bin/true","completed"),("/bin/false","failed")]:

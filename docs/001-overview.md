@@ -127,7 +127,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036 新增 Codex app-server 单轮计划模式，禁止同时允许协作写入，旧 Runner 不领取计划任务。仅计划轮次协商 experimentalApi，模拟协议和真实 Codex CLI 回环验证已通过 Actions 52268495421。ACP 会话按声明的模型和思考级别进行设置，模型配置缺失时兼容旧 set_model；不支持的推理选项在提交提示前拒绝。协议替身已通过 Actions 52233053263，Codex 新增 xhigh 推理强度，其他 Agent 维持原范围。Actions 52312927117 已通过 exec、app-server 的回环请求校验和 Flutter 设置检查。新增按机器和活跃会话查询 Codex 模型名称、推理强度与服务等级，使用 Runner 启动时的目录，旧版仅有模型 ID。Actions 52324072904 的 smoke 验证隐藏模型过滤、服务等级和额外字段排除。Actions 52324626680 的 smoke 和 Web 作业验证按模型选取推理档位、minimal 传入计划模式以及未声明机器或模型拒绝额外档位。服务等级尚未接入完整账号能力判断，各厂商实际模式、权限切换及旧版本组合未验证。
 
-112 桌面浏览器本机听写仅在支持本地识别且语言包可用时启动，只插入草稿。Chromium 替身已通过 Actions 52233359430，新增默认空间所有者标准音频转写，默认不启用。Hub 设置 FUNFLEET_TRANSCRIPTION_URL（完整 HTTPS 转写端点，回环仅允许 http://127.0.0.1）、FUNFLEET_TRANSCRIPTION_KEY 和 FUNFLEET_TRANSCRIPTION_MODEL 后启用 OpenAI 兼容转写。音频最多 25 MiB，支持 WAV、MP3、M4A、OGG、FLAC 和 WebM。上传后将音频转发给所选服务，可能收费，仅插入草稿。52379239780 的 smoke 已验证接口、权限、语言及类型拒绝和文件名隔离，52379630359 的 Flutter 测试已验证取消与插入。新增将变量前缀改为 FUNFLEET_OPENAI_TRANSCRIPTION、FUNFLEET_GROQ_TRANSCRIPTION、FUNFLEET_ELEVENLABS_TRANSCRIPTION 或 FUNFLEET_DEEPGRAM_TRANSCRIPTION 分别配置各服务，协议与选择待验。真实麦克风、原生听写、在线服务和语音助手未验证。
+112 桌面浏览器本机听写仅在支持本地识别且语言包可用时启动，只插入草稿。Chromium 替身已通过 Actions 52233359430，新增默认空间所有者标准音频转写，默认不启用。Hub 设置 FUNFLEET_TRANSCRIPTION_URL（完整 HTTPS 转写端点，回环仅允许 http://127.0.0.1）、FUNFLEET_TRANSCRIPTION_KEY 和 FUNFLEET_TRANSCRIPTION_MODEL 后启用 OpenAI 兼容转写。音频最多 25 MiB，支持 WAV、MP3、M4A、OGG、FLAC 和 WebM。上传后将音频转发给所选服务，可能收费，仅插入草稿。52379239780 的 smoke 已验证接口、权限、语言及类型拒绝和文件名隔离，52379630359 的 Flutter 测试已验证取消与插入。新增将变量前缀改为 FUNFLEET_OPENAI_TRANSCRIPTION、FUNFLEET_GROQ_TRANSCRIPTION、FUNFLEET_ELEVENLABS_TRANSCRIPTION 或 FUNFLEET_DEEPGRAM_TRANSCRIPTION 分别配置各服务，52380086887 的 smoke 已验证五种回环协议，52380458799 的 Web 作业已验证服务选择。真实麦克风、原生听写、在线服务和语音助手未验证。
 
 111 网页后台通知需每次登录主动开启。页面隐藏时仅通知新增审批或问答数量及当前列表可见的会话结束数量。Chromium 替身已通过 Actions 52233862053 的 Web 作业，页面关闭、过滤掉的会话、跨设备推送、原生通知和真机点击未验证。
 
@@ -137,7 +137,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 103 默认空间所有者可管理 GitHub 凭据。Hub 单独配置 FUNFLEET_GITHUB_KEY（随机 32 字节的标准 Base64 编码，须独立备份）后方可保存，SQLite 仅保留 AES-256-GCM 密文及状态摘要。默认仅主动保存和复查时向 api.github.com 请求身份和仓库列表。显式设置 FUNFLEET_GITHUB_RECHECK=1 后每六小时复查，启动补检与到期后复查在请求前记录尝试时间，避免反复重启触发请求。缺少密钥不发请求，密钥丢失无法恢复旧令牌。Flutter Hub 设置支持保存、复查、移除和冲突刷新。Actions 52236095010 验证权限、版本冲突和密文存取，52236268694 的 Web 作业覆盖客户端，新增读取令牌到期时间，区分 GitHub 确认过期、按上次验证日期推测过期、提前失效和请求限流，Actions 52245549291 通过本地数据用例。Actions 52245731675 通过定时复查领取与重启限频测试。新增按名称排序读取首批 100 个仓库，展示前 20 个，区分限流、读取失败与零仓库。已验证身份的令牌超过记录日期会提示复查。Actions 52275735022 已验证仓库分页、限流响应替身和 Flutter 提示。真实 GitHub、长时运行、移动端尚未验证。
 
-110 Telegram Mini App 身份绑定仅在 Hub 配置 TELEGRAM_BOT_TOKEN 后生效。Web 仅限同源 HTTPS 小程序，绑定前需核对 ID 并手动确认。Actions 52237756000 已验证签名、24 小时有效期、凭据换取和跨空间拒绝。Actions 52238333798 已验证 Chromium 启动参数清理。真实 Telegram 客户端、机器人命令、推送和回调未验证。
+110 Telegram Mini App 身份绑定仅在 Hub 配置 TELEGRAM_BOT_TOKEN 后生效。Web 仅限同源 HTTPS 小程序，绑定前需核对 ID 并手动确认。Actions 52237756000 已验证签名、24 小时有效期、凭据换取和跨空间拒绝。Actions 52238333798 已验证 Chromium 启动参数清理。另配置 FUNFLEET_TELEGRAM_WEBAPP_URL（HTTPS 来源）及 FUNFLEET_TELEGRAM_WEBHOOK_SECRET（32–256 位字母数字、下划线或短横线）后，可使用 POST /api/telegram/webhook 接收私聊 /start 和 /app，核对 Telegram 密钥头并按更新编号去重 48 小时，仅通过应答返回打开小程序的按钮。重启去重待验。真实 Telegram 客户端、机器人注册、推送和回调未验证。
 
 109 新增 phone、wear、ios 设备注册、按空间注销、推送密钥格式和偏好校验，公开稳定的 hubId。注册数据与推送密钥保存在空间的 SQLite 中，新建 Unix 数据库权限 0600，已有数据库和备份须单独保护。注册接口已通过 Actions 52238630229，未接入系统推送 SDK、FCM/APNs 投递、加密中继和原生通知操作。
 
@@ -155,7 +155,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其他模式与 Agent 尚未支持。新增运行器在线及能力检查和 Flutter 切换菜单，52361258063 的 Flutter 测试通过菜单与切换结果，52360828919 的 smoke 通过 CLI 前缀、ACP 模式设置与拒绝运行中切换，同次真实 OpenCode 恢复会话通过 plan 切换。52363275957 的 smoke 通过恢复 default 后 ACP build 派发及工具拒绝。
 
-119 inspect-peer、ping-peer 和 set-mode 支持唯一会话前缀、单条 /sessions/ 引用及 Markdown 引用，任务凭据限同组，52362335842 的 smoke 已验证前缀、歧义和组隔离。52363275957 的 smoke 已验证复制引用中的标题干扰、编码路径、重复编号与歧义拒绝。新增参数、歧义及权限错误退出码 2、模式应用失败退出码 4，保留非活动退出码 5，52363664368 的 smoke 已通过。新增 ping-peer --wake 唤醒非活动会话时，Hub 拒绝入队返回退出码 3，52372794916 的 smoke 已通过控制台与任务凭据两种入口，确认未入队。后续 npm 安装失败。
+119 inspect-peer、ping-peer 和 set-mode 支持唯一会话前缀、单条 /sessions/ 引用及 Markdown 引用，任务凭据限同组，52362335842 的 smoke 已验证前缀、歧义和组隔离。52363275957 的 smoke 已验证复制引用中的标题干扰、编码路径、重复编号与歧义拒绝。新增参数、歧义及权限错误退出码 2、模式应用失败退出码 4，保留非活动退出码 5，52363664368 的 smoke 已通过。新增 ping-peer --wake 唤醒非活动会话时，Hub 拒绝入队返回退出码 3，52372794916 的 smoke 已通过控制台与任务凭据两种入口，确认未入队。后续 npm 安装失败。52380906295 的 smoke 已验证帮助、选项前置、等号参数、搜索字面量及未知选项拒绝。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 
