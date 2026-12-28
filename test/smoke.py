@@ -1465,6 +1465,11 @@ print('visible text')
                 assert exc.code==400
         api(screen,admin,legacy,"PUT",headers=auth)
         assert api(screen)==dict(readOnly=True,text="legacy")
+        try:
+            api(screen+"/input",admin,dict(code=legacy["share"],challenge="guess",input=dict(key="Enter")))
+            raise AssertionError("read-only input accepted")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==403
         api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
         # Keep the real server separate from any existing tmux server on the runner.
         tmux_env=dict(PATH="/usr/bin:/bin",HOME=directory,TMUX_TMPDIR=directory,LANG="C.UTF-8")
@@ -1493,6 +1498,42 @@ print('visible text')
                     assert exc.code==404
                     return True
                 return False
+            until(frame_expired)
+            sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target,"--allow-input"],
+                env=dict(tmux_env,**local_env),stderr=subprocess.PIPE,text=True)
+            for _ in range(3):
+                line=sharing.stderr.readline()
+                if line.startswith("Input code: "):
+                    break
+            assert line.startswith("Input code: "),line
+            code=line.split()[-1]
+            def interactive_frame():
+                frame=api(screen,owner_jwt)
+                assert not frame["readOnly"] and code not in str(frame)
+                return frame
+            until(interactive_frame)
+            challenge=interactive_frame()["challenge"]
+            request=dict(code=code,challenge=challenge,input=dict(text="interactive-中文"))
+            for who,patch,status in [(team,{},404),(node,{},401),(admin,dict(code="wrong"),403),
+                                     (admin,dict(input=dict(text="bad\n")),400),
+                                     (admin,dict(input=dict(key="unknown")),400)]:
+                try:
+                    api(screen+"/input",who,dict(request,**patch))
+                    raise AssertionError("unauthorized or unsafe terminal input")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==status,exc
+            assert api(screen+"/input",owner_jwt,request)==dict(queued=True)
+            try:
+                api(screen+"/input",owner_jwt,request)
+                raise AssertionError("input replay")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+            until(lambda:"interactive-中文" in interactive_frame()["text"])
+            request.update(challenge=interactive_frame()["challenge"],input=dict(key="Enter"))
+            assert api(screen+"/input",admin,request)["queued"]
+            until(lambda:interactive_frame()["text"].count("interactive-中文")==2)
+            subprocess.run(["tmux","set-window-option","synchronize-panes","on"],env=tmux_env,check=True,timeout=5)
+            assert sharing.wait(timeout=8)!=0
             until(frame_expired)
         finally:
             if sharing.poll() is None:
