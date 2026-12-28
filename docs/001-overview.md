@@ -32,7 +32,7 @@
 
 [移动平台构件](https://github.com/farfarfun/funfleet-dev/actions/runs/52214952885) 已生成 Android 调试 APK 和未签名 iOS 应用，真机和商店签名未验证。[Chromium 分享](https://github.com/farfarfun/funfleet-dev/actions/runs/52216134905/job/161471042453) 验证分享表单、中文和特殊字符、清除地址栏和大小限制。
 
-[图片附件](https://github.com/farfarfun/funfleet-dev/actions/runs/52216663511) 使用真实 Codex、Claude 和 Pi 检查模拟模型收到图片。只支持文本、PNG 和 JPEG，最多 8 件、共 1 MiB。未覆盖大文件分片、相机、拖放和重排。
+[图片附件](https://github.com/farfarfun/funfleet-dev/actions/runs/52216663511) 使用真实 Codex、Claude 和 Pi 检查模拟模型收到图片。只支持文本、PNG 和 JPEG，最多 8 件、共 1 MiB。新增长按拖动、前移和后移按钮，按附件实例排序与删除，支持同名文件。跨空间切换时丢弃过期的选取结果。等待 Actions 验证。尚未验证大文件分片、相机、系统外部拖放与真机触摸。
 
 [双目录并行](https://github.com/farfarfun/funfleet-dev/actions/runs/52216904054/job/161473522362) 验证同机两个工作目录同时运行及同一会话串行。[Flutter 测试](https://github.com/farfarfun/funfleet-dev/actions/runs/52216904054/job/161473522685) 验证项目分组与提交目录，此次后续 Chromium 检查因隐身模式失败。
 
@@ -92,7 +92,7 @@ Actions 52224882658 和 52225088544 已通过分支、项目命令及技能提�
 
 085 在 Actions 52227866937 通过 Enter 发送偏好和 Ctrl+Enter 回归。新增 Esc 停止、Codex 模型循环、Alt+S 发送、输入法组词保护用例，Actions 52244589876 通过。跨浏览器冲突、听写和权限切换尚未验证。Actions 52231927696 已验证方向键和 Tab，Enter 导航未单独验证。
 
-086 Claude 读取 API 毫秒数和轮数，Codex app-server 用单调时钟扣除工具调用和问答等待，仍包含网络耗时。Actions 52228098349 验证计时及上下文详情，新补 70% 和 90% 边界、缺少窗口时的模型估算与明确标注、互补百分比，Actions 52245020273 通过。Codex exec 复用工具暂停计时，Pi 使用最后一条助手消息的起止事件，待 Actions 验证。ACP 试验性 token_usage 按次相加，usage_update 仅取上下文，不重复计算累计值。没有完整分项时不展示推算的消耗。协议替身与真实 Agent 支持情况待验证。没有生成耗时的记录仍显示全轮平均，厂商实际生成耗时未验证。
+086 Claude 读取 API 毫秒数和轮数，Codex app-server 用单调时钟扣除工具调用和问答等待，仍包含网络耗时。Actions 52228098349 验证计时及上下文详情，新补 70% 和 90% 边界、缺少窗口时的模型估算与明确标注、互补百分比，Actions 52245020273 通过。Codex exec 复用工具暂停计时，Pi 使用最后一条助手消息的起止事件，Actions 52252883696 已验证 CLI 与回环模型。ACP 试验性 token_usage 按次相加，usage_update 仅取上下文，不重复计算累计值。没有完整分项时不展示推算的消耗。协议替身通过 Actions 52253423087 的 smoke，真实 Agent 上报待验证。没有生成耗时的记录仍显示全轮平均，厂商实际生成耗时未验证。
 
 [Actions 52228840436](https://github.com/farfarfun/funfleet-dev/actions/runs/52228840436) 的 Linux smoke 与 Flutter 测试覆盖 114 SQLite 路径、主库、预写日志和共享内存占比、刷新及所有者权限，覆盖 094 单轮授权、组长与直接父会话关联、越组拒绝、非递归和发送上限。存储管理按上游只读统计与刷新验收，不清理用户数据。协作仅限同组同机同目录配置同 Agent，写入授权不继承。
 
@@ -134,9 +134,9 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，CLI 工作树成功创建待验证。
+119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 
-014 原生手动粘贴支持 hapicompanion://bind 与 HTTPS 网页配对格式。只预填 HTTPS 来源与不透明令牌，需核对后点击连接。Web 仅接受同源配对，片段优先，旧查询参数会在加载后清理，但仍可能进入服务器日志。Actions 52250115470 已通过 Web 端测试。新增 Android 和 iOS 主动扫码，只接受单个有效配对码。新增 HTTPS 令牌登录后在 Hub 设置手动显示本地生成的配对二维码，含长期凭据，请勿分享。Actions 52250114368 通过扫码前版本的移动构建，52250679967 的 Android 依赖下载被 Maven 限流，扫码版 Web 通过 52250681028。生成码时弹窗布局问题已修复，52251517542 已通过集成验证，52251516210 的 Android 调试构建已通过，iOS 排队中。相机权限、系统唤起、真机绑定未验证。
+014 原生手动粘贴支持 hapicompanion://bind 与 HTTPS 网页配对格式。只预填 HTTPS 来源与不透明令牌，需核对后点击连接。Web 仅接受同源配对，片段优先，旧查询参数会在加载后清理，但仍可能进入服务器日志。Actions 52250115470 已通过 Web 端测试。新增 Android 和 iOS 主动扫码，只接受单个有效配对码。新增 HTTPS 令牌登录后在 Hub 设置手动显示本地生成的配对二维码，含长期凭据，请勿分享。Actions 52250114368 通过扫码前版本的移动构建，52250679967 的 Android 依赖下载被 Maven 限流，扫码版 Web 通过 52250681028。生成码时弹窗布局问题已修复，52251517542 已通过集成验证，52251516210 的 Android 调试构建已通过，iOS 排队取消后重试中。相机权限、系统唤起、真机绑定未验证。
 
 015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、原生系统登录或真机。新增同源 30 天 passkeySession，仅保存摘要，令牌轮换、凭据删除、退出或到期后无法刷新。已签发的 JWT 仍受四小时有效期约束。Flutter 仅在页面内存保存刷新凭据，不跨浏览器重启恢复。Actions 52249452646 已通过虚拟认证器的刷新、过期与撤销验证。
 
