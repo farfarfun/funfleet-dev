@@ -1059,20 +1059,28 @@ print('visible text')
                 raise AssertionError("invalid pane size")
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
+        for run in [dict(text="different",bold=True),dict(text="legacy",fg=16777216,bold=False)]:
+            try:
+                api(screen,admin,dict(legacy,runs=[run]),"PUT",headers=auth)
+                raise AssertionError("invalid screen styling")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         api(screen,admin,legacy,"PUT",headers=auth)
         assert api(screen)==dict(readOnly=True,text="legacy")
         api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
         # Keep the real server separate from any existing tmux server on the runner.
         tmux_env=dict(PATH="/usr/bin:/bin",HOME=directory,TMUX_TMPDIR=directory,LANG="C.UTF-8")
         target=subprocess.check_output(["tmux","-f","/dev/null","new-session","-d","-P","-F","#{pane_id}",
-            "-x","80","-y","10","printf 'old-history\\n'; seq 1 20; echo 'visible-终端'; exec cat"],
+            "-x","80","-y","10","printf 'old-history\\n'; seq 1 20; printf '\\033[1;31mvisible-终端\\033[0m\\n'; exec cat"],
             env=tmux_env,text=True,timeout=8).strip()
-        sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target],env=dict(tmux_env,**local_env))
+        sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target,"--color"],env=dict(tmux_env,**local_env))
         try:
             until(lambda:"visible-终端" in api(screen,owner_jwt)["text"])
             frame=api(screen,owner_jwt)
             assert frame["readOnly"] and "old-history" not in frame["text"]
             assert (frame["cols"],frame["rows"])==(80,10)
+            assert "\x1b" not in frame["text"] and "".join(r["text"] for r in frame["runs"])==frame["text"]
+            assert any("visible-终端" in r["text"] and r["fg"]==0x800000 and r["bold"] for r in frame["runs"])
             subprocess.run(["tmux","resize-window","-x","92","-y","12"],env=tmux_env,check=True,timeout=5)
             subprocess.run(["tmux","send-keys","-t",target,"refresh-line","Enter"],env=tmux_env,check=True,timeout=5)
             until(lambda:"refresh-line" in api(screen,owner_jwt)["text"])
