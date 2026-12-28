@@ -467,9 +467,15 @@ else:
             assert archive["schemaVersion"]==2 and archive["session"]==session
             assert archive["messages"]==api(transcript)["messages"]
             assert archive["scratchlist"]==[entry] and draft_file["content"] not in json.dumps(archive)
+        isolated_archive=api(detail_url+"/export",team)
+        assert isolated_archive["session"]==api(detail_url,team)["session"]
+        assert isolated_archive["session"]["namespace"]!=session["namespace"]
+        assert isolated_archive["messages"]==api(transcript,team)["messages"]
+        assert isolated_archive["messages"][0]["content"]["content"]["text"]=="isolated"
+        assert not isolated_archive["scratchlist"]
         for who,url,data,method,status in [
-            (team,detail_url,None,"GET",404),
-            (team,detail_url+"/export",None,"GET",404),
+            (team,"/api/sessions/legacy",None,"GET",404),
+            (team,"/api/sessions/legacy/export",None,"GET",404),
             (team,file_url,None,"GET",404),
             (admin,notes,dict(entryId="bad",attachments=[dict(meta,size=5)]),"POST",400),
             (admin,notes,dict(entryId="bad",attachments=[meta,meta]),"POST",400),
