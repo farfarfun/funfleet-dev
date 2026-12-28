@@ -637,11 +637,13 @@ context_window = 200000
             raise AssertionError("translation enabled without a provider")
         except urllib.error.HTTPError as exc:
             assert exc.code==400
-        for enabled in (True,False):
-            settings=api("/api/hub-settings",dict(sessionSummaryContract=enabled,sessionSummaryInChat=enabled),"PUT")
-            assert settings["sessionSummaryContract"]==enabled
+        for summary_agent,enabled in [("claude",True),("pi",False),("pi",True),("claude",False)]:
+            settings=api("/api/hub-settings",dict(sessionSummaryContract=summary_agent=="claude" and enabled,
+                piSummaryContract=summary_agent=="pi" and enabled,sessionSummaryInChat=enabled),"PUT")
+            assert settings["sessionSummaryContract"]==(summary_agent=="claude" and enabled)
+            assert settings["piSummaryContract"]==(summary_agent=="pi" and enabled)
             summary_id=str(uuid.uuid4())
-            api("sessions",dict(id=summary_id,agent="claude",machine="test",workspace="docs",prompt="native-summary-request"))
+            api("sessions",dict(id=summary_id,agent=summary_agent,machine="test",workspace="docs",prompt="native-summary-request"))
             def summary_reply():
                 row=api("fleet?thread="+summary_id)["messages"][0]
                 return row if row["state"] in ("done","failed") else None
