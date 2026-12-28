@@ -25,6 +25,8 @@ def api(path, token=admin, data=None, method=None, timeout=3, headers=None):
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", **(headers or {})},
     )
     with urllib.request.urlopen(req, timeout=timeout) as response:
+        if path=="/api/hub-settings" and method is None:
+            assert response.headers.get("Cache-Control")=="no-store"
         return json.load(response)
 
 
