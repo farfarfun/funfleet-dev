@@ -73,6 +73,9 @@ class Model(BaseHTTPRequestHandler):
             answer="missing attachment"
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
+        if "native-text-handoff" in text:
+            answer="text-only" if ("attachmentsOmitted" in text and "ack-turn-one" in text and not has_image(json.loads(text))
+                and not any(marker in text for marker in ["fixture-note","note.txt","dot.png","prompt-turn-two"])) else "unexpected handoff"
         if "native-summary-request" in text:
             answer="no request"
             if "AGENT_NOTIFY_SUMMARY" in str(json.loads(text).get("system")):
@@ -1207,10 +1210,12 @@ context_window = 200000
             target_pi.mkdir(parents=True)
             for config_name in ("models.json","settings.json"):
                 (target_pi/config_name).write_bytes((pi/config_name).read_bytes())
+            (Path(target)/".claude.json").write_text(json.dumps(dict(projects={target:dict(hasTrustDialogAccepted=True)})))
             subprocess.run(["git","init","-q",target],check=True)
             runner=subprocess.Popen([binary,"runner","start-sync",target],cwd=target,
                 env=dict(PATH=os.environ["PATH"],HOME=target,CODEX_HOME=str(target_home),
                          ANTHROPIC_API_KEY="fixture",ANTHROPIC_BASE_URL=url,
+                         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",DISABLE_AUTOUPDATER="1",
                          FUNFLEET_RUNNER_TOKEN=target_node,FUNFLEET_CODEX_APP_SERVER="1"))
             try:
                 wait_for(lambda: {m["name"] for m in api("fleet")["machines"] if m["online"]}=={"transfer"})
@@ -1235,14 +1240,20 @@ context_window = 200000
                 attached=wait_for(moved_reply)
                 assert attached["files"]==["note.txt","dot.png"] and "prompt-turn-two" not in attached["prompt"],attached
                 assert attached["output"]=="ack-turn-one",attached
-                moved=api(files_route,dict(pinned,agent="pi",requestId=str(uuid.uuid4())))["sessionId"]
-                first=wait_for(moved_reply)
-                assert first["files"]==["note.txt","dot.png"] and first["output"]=="ack-turn-one",first
-                api("sessions",dict(id=str(uuid.uuid4()),thread=moved,machine="transfer",agent="pi",prompt="prompt-turn-two"))
-                second=wait_for(moved_reply)
-                assert second["id"]!=first["id"] and second["output"]=="history-ok",second
+                for target_agent in ("pi","claude"):
+                    moved=api(files_route,dict(pinned,agent=target_agent,requestId=str(uuid.uuid4())))["sessionId"]
+                    first=wait_for(moved_reply)
+                    assert first["files"]==["note.txt","dot.png"] and first["output"]=="ack-turn-one",first
+                    api("sessions",dict(id=str(uuid.uuid4()),thread=moved,machine="transfer",agent=target_agent,prompt="prompt-turn-two"))
+                    second=wait_for(moved_reply)
+                    assert second["id"]!=first["id"] and second["output"]=="history-ok",second
+                redacted=dict(handoff,requestId=str(uuid.uuid4()),messageId=attachment_source,
+                              boundary="after",omitAttachments=True,instruction="native-text-handoff")
+                moved=api(files_route,redacted)["sessionId"]
+                result=wait_for(moved_reply)
+                assert not result["files"] and result["output"]=="text-only",result
                 assert not (Path(target)/"example.txt").exists()
-                print("Disconnected source handed off text, image and note to isolated Codex and Pi",flush=True)
+                print("Disconnected source handed off text, image and note to isolated Codex, Pi and Claude",flush=True)
             finally:
                 runner.terminate()
                 runner.wait(timeout=10)
