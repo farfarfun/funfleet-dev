@@ -1156,7 +1156,7 @@ context_window = 200000
                     msg=api("fleet?thread="+moved)["messages"][0]
                     return msg if msg["state"] in ("done","failed") else None
                 first=wait_for(moved_reply)
-                assert first["output"]=="history-ok" and first["machine"]=="transfer",first
+                assert first["output"]=="history-ok" and api("fleet?exact="+moved)["sessions"][0]["machine"]=="transfer",first
                 api("sessions",dict(id=str(uuid.uuid4()),thread=moved,machine="transfer",agent="codex",prompt="continue"))
                 second=wait_for(moved_reply)
                 assert second["output"]=="history-ok" and second["id"]!=first["id"],second
