@@ -132,7 +132,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 054 Unix 仅支持显式 funfleet attach --socket 绝对路径 --list，校验套接字、对端身份和外部 CODEX_HOME，只读列出已加载的持久根线程，不返回对话内容。协议替身已通过 Actions 52239370086，真实 macOS 桌面、订阅和双向操作、GUI 自动同步与断开尚未验证。
 
-015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、30 天刷新、原生系统登录或真机。已签发的 JWT 仍受四小时有效期约束。
+015 配置 FUNFLEET_PASSKEY_ORIGIN（准确的 HTTPS 来源，不带路径或末尾斜杠）后开放当前 Hub 域名的 WebAuthn 注册和登录。服务端保存 5 分钟单次挑战，按空间管理凭据，令牌变更后旧凭据不可登录。已接入 Flutter Web 同源注册、登录和删除。Actions 52240808585 已通过 Chromium 虚拟认证器，未覆盖官方共享 RP、跨域弹窗与 PKCE、原生系统登录或真机。新增同源 30 天 passkeySession，仅保存摘要，令牌轮换、凭据删除、退出或到期后无法刷新。已签发的 JWT 仍受四小时有效期约束。Flutter 仅在页面内存保存刷新凭据，不跨浏览器重启恢复。待 CI。
 
 035 设置本机 FUNFLEET_RUNNER_TOKEN 与空间 FUNFLEET_TOKEN 后，funfleet resume 列出本机可恢复会话，指定 ID 可通过终端逐行发送。Hub 以 30 秒租约仲裁新输入，Flutter 可切回远程，已有任务继续。终端 /exit、Ctrl+C 或租约过期交回控制。Actions 52241034080 已验证切换流程，原生 TUI、交互选择器、终端审批和远程 Shell 尚未验证。
 
@@ -140,7 +140,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。Actions 52246022088 验证系统唤醒提示及终止时 Hub 离线、两次重启后单次投递。Windows 使用仅等待权限的进程句柄，macOS 核对进程启动时间。新增登记后启动前的双向确认。Actions 52247406599 通过 Windows x64 和 macOS ARM64 独立执行与进程监视，Actions 52246930491 通过父端取消与 30 秒真实心跳，迟到的登记请求与合并竞态未验证。
 
-071 Claude 多选题支持逐项勾选、补充文字和显式提交，按原始选项顺序以逗号加空格连接。Codex 和 Claude 均跳过敏感问题。Actions 52246350659 通过真实 Claude CLI 与回环模型问答。Codex 运行中异步问题支持去重、逐项回答、跳过及继续输出，Actions 52247384898 的 Linux 冒烟测试通过。轮次成功结束后保留未回答问题，使用新编号，明确确认后在原会话排队，重启恢复、拒绝旧页面与重复提交待 CI。其他终端已回答的原生历史同步和其他 Agent 尚未验证。
+071 Claude 多选题支持逐项勾选、补充文字和显式提交，按原始选项顺序以逗号加空格连接。Codex 和 Claude 均跳过敏感问题。Actions 52246350659 通过真实 Claude CLI 与回环模型问答。Codex 运行中异步问题支持去重、逐项回答、跳过及继续输出，Actions 52247384898 的 Linux 冒烟测试通过。轮次成功结束后保留未回答问题，使用新编号，明确确认后在原会话排队，Actions 52248165546 通过重启恢复、拒绝旧页面与重复提交。其他终端已回答的原生历史同步和其他 Agent 尚未验证。
 
 ## 差距与验收条件
 

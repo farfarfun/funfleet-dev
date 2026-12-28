@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const {DatabaseSync}=require('node:sqlite');
 const {chromium} = require('playwright-core');
 const {spawn} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
@@ -66,9 +67,29 @@ const {join,resolve} = require('node:path');
     const result=await api(local+'login/finish','POST',null,assertion);
     assert.equal((await api('v1/fleet','GET',result.token)).owner,false);
     await api(local+'login/finish','POST',null,assertion,401);
+    const session={passkeySession:result.passkeySession};
+    assert.equal(session.passkeySession.length,43);
+    await api('v1/fleet','GET',session.passkeySession,null,401);
+    await api('auth','POST',null,session,403,'https://different.example');
+    await api('auth','POST',null,{...session,accessToken:token},400);
+    const renewed=await api('auth','POST',null,session);
+    assert.equal((await api('v1/fleet','GET',renewed.token)).owner,false);
+    await api(local+'logout','POST',null,session);
+    await api('auth','POST',null,session,401);
+    const expired=await api(local+'login/finish','POST',null,await sign());
+    const db=new DatabaseSync(join(dir,'funfleet.sqlite'));
+    try{
+      const row=db.prepare('SELECT length(digest) n,expires-unixepoch() ttl FROM passkey_sessions').get();
+      assert.equal(row.n,32);
+      assert.ok(row.ttl>2591970 && row.ttl<=2592000);
+      db.exec('UPDATE passkey_sessions SET expires=unixepoch()');
+    }finally{db.close();}
+    await api('auth','POST',null,{passkeySession:expired.passkeySession},401);
+    const active=await api(local+'login/finish','POST',null,await sign());
     const pending=await sign();
     await api('passkeys/'+key.id,'DELETE',token,null,404);
     await api('passkeys/'+key.id,'DELETE',user);
+    await api('auth','POST',null,{passkeySession:active.passkeySession},401);
     await api(local+'login/finish','POST',null,pending,401);
     await api(local+'login/start','POST',null,null,401);
   }finally{
