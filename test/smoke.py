@@ -684,6 +684,10 @@ else:
         def call(name, **arguments):
             return dict(method="tools/call", params=dict(name=name, arguments=arguments))
 
+        assert api(settings,admin,dict(agentTitlePolicy="name_once"),method="PUT")["agentTitlePolicy"]=="name_once"
+        assert api(settings,peers)["agentTitlePolicy"]=="name_once"
+        rename="/api/sessions/"+sibling
+        assert api(rename,peers,dict(name="User label"),method="PATCH")==dict(ok=True)
         requests = [
             dict(method="initialize", params=dict(protocolVersion="2025-06-18")),
             dict(method="notifications/initialized"), dict(method="tools/list"),
@@ -709,6 +713,19 @@ else:
         assert api("peer", key, dict(name="search_peers", arguments=dict(query=first_report["resume"], limit=1)))["sessions"][0]["id"] == leader
         assert replies[6]["result"]["isError"] and replies[8]["result"]["isError"]
         assert payload(7) == dict(id=sibling, title="Child")
+        assert api("fleet?exact="+sibling,peers)["sessions"][0]["metadata"]["titleLocked"]
+        assert api(rename,peers,dict(name="Locked manual title"),method="PATCH")["ok"]
+        change=dict(name="change_title",arguments=dict(title="Child"))
+        try:
+            api("peer",key,change)
+            raise AssertionError("agent bypassed title lock")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        assert api("fleet?exact="+sibling,peers)["sessions"][0]["title"]=="Locked manual title"
+        assert api(rename,peers,dict(titleLocked=False),method="PATCH")["ok"]
+        assert api("peer",key,change)["title"]=="Child"
+        assert api("fleet?exact="+sibling,peers)["sessions"][0]["metadata"]["titleLocked"]
+        assert api(settings,admin,dict(agentTitlePolicy="allow_rename"),method="PUT")["agentTitlePolicy"]=="allow_rename"
         assert replies[9]["error"]["code"] == -32601
         api("poll", worker, dict(poll, busy=True, report=dict(first_report, id=sibling)))
         for endpoint, data in [("fleet", None), ("peer", requests[3]["params"])]:

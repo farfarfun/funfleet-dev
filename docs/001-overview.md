@@ -46,7 +46,7 @@
 
 引用选择器支持按标题、机器或 ID 跨页搜索会话，每页 40 项，支持折叠非活跃会话、桌面拖放、引用标签和 Git 登记项目中的文件。跨页、标签和拖放已通过 Actions 52234780762 的 Web 作业，Actions 52236503763 已验证 360 像素布局发送完整引用、真实 Codex CLI 收到文件名和会话 ID 并通过 inspect_peer 读取同组会话。回环模型仅验证传参和访问，不代表真机、在线模型自主选工具或文件内容读取。
 
-[Hub 设置及引用选择器](https://github.com/farfarfun/funfleet-dev/actions/runs/52219575549) 验证默认 Agent 与模型、附加空间只读、Flutter 保存、插入完整会话 ID 和带空格文件名。Hub 设置仅支持所有者设置 spawn-peer 默认 Agent 及模型。未支持会话摘要、翻译、错误自动恢复、标题策略、转向和默认权限切换。
+[Hub 设置及引用选择器](https://github.com/farfarfun/funfleet-dev/actions/runs/52219575549) 验证默认 Agent 与模型、附加空间只读、Flutter 保存、插入完整会话 ID 和带空格文件名。Hub 设置支持所有者设置 spawn-peer 默认 Agent 及模型。113、118 新增 name_once、单会话锁定和 PATCH 会话标题，待 CI。未支持会话摘要、翻译、错误自动恢复、默认转向和默认权限切换。
 
 [工具调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52219887764) 验证模拟 Codex、Claude 和 ACP 调用状态及精简视图。仅收集前 32 个调用的 ID、标题和状态，未保存参数或执行结果。实际厂商工具调用、多层子任务、状态断线恢复尚未验证。
 
