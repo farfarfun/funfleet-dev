@@ -126,4 +126,4 @@ funfleet job list 会话ID 可查看挂在会话上的工作。使用 funfleet j
 
 ### 会话内 MCP
 
-在可信 Runner 设置 FUNFLEET_PEERS=1，并在 Agent 的 MCP 配置中注册标准输入输出命令 `funfleet mcp`，允许传递 FUNFLEET_URL 和 FUNFLEET_PEER_TOKEN。任务领取时注入短期凭据，任务结束或 Hub 重启后失效。请勿写入配置文件或转发给其他进程。开启后 Agent 能通过 list_peers、search_peers、inspect_peer 查看同组未归档会话及近期对话，change_title 仅修改自己的标题。
+在可信 Runner 设置 FUNFLEET_PEERS=1。Codex 自动注册，其他 Agent 请在 MCP 配置中注册标准输入输出命令 `funfleet mcp`，允许传递 FUNFLEET_URL 和 FUNFLEET_PEER_TOKEN。任务领取时注入短期凭据，任务结束或 Hub 重启后失效。请勿写入配置文件或转发给其他进程。开启后 Agent 能通过 list_peers、search_peers、inspect_peer 查看同组未归档会话及近期对话，change_title 仅修改自己的标题。

@@ -33,6 +33,7 @@ def has_image(request):
     return False
 
 
+peer_observed = threading.Event()
 allow_completion = threading.Event()
 claude_complete = threading.Event()
 
@@ -71,6 +72,20 @@ class Model(BaseHTTPRequestHandler):
             item = dict(id="msg_1", type="message", role="assistant", content=[
                 dict(type="output_text", text=answer, annotations=[])])
             event("response.created", response=response)
+            if "native-peer-check" in text:
+                request = json.loads(text)
+                outputs = [i for i in request["input"] if i.get("call_id")=="call_peer" and i.get("type")=="function_call_output"]
+                if outputs:
+                    if "sessions" in str(outputs) and "caller" in str(outputs):
+                        peer_observed.set()
+                else:
+                    name = next((t["name"] for t in request["tools"]
+                        if t.get("name","").endswith("list_peers")),None)
+                    if name:
+                        item = dict(type="function_call",id="fc_peer",call_id="call_peer",
+                                    name=name,arguments='{"includeInactive":true}',status="completed")
+                    else:
+                        print("available tools", [t.get("name",t["type"]) for t in request["tools"]],flush=True)
             if answer=="first segment":
                 event("response.output_item.added", output_index=0,item=dict(item,content=[]))
                 event("response.output_text.delta",item_id="msg_1",output_index=0,content_index=0,delta="first segment")
@@ -209,7 +224,7 @@ max_context_size = 200000
                 runner.terminate()
                 runner.wait(timeout=10)
                 runner=subprocess.Popen([binary,"runner","start-sync",tmp],cwd=tmp,
-                    env=dict(env,FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
+                    env=dict(env,FUNFLEET_PEERS="1",FUNFLEET_CODEX_APP_SERVER="1",FUNFLEET_CLAUDE_CONTROL="1",FUNFLEET_ACP="[]"))
                 agent="codex"
                 wait_for(lambda: api("fleet")["machines"][0]["codexModels"] is not None)
                 print("Codex catalog count",len(api("fleet")["machines"][0]["codexModels"]),flush=True)
@@ -259,6 +274,11 @@ max_context_size = 200000
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
+        active=str(uuid.uuid4())
+        api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
+        wait_for(lambda: api("fleet?thread="+active)["messages"][0]["state"] in ("done","failed"))
+        peer_result=api("fleet?thread="+active)["messages"][0]
+        assert peer_observed.is_set() and peer_result["state"]=="done" and any("list_peers" in t["title"] for t in peer_result["tools"]),peer_result
         active=str(uuid.uuid4())
 
         def current():
