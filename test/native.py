@@ -835,6 +835,27 @@ context_window = 200000
                     if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
+        source=str(uuid.uuid4())
+        api("sessions",dict(id=source,machine="test",agent="codex",prompt="native-fork-source"))
+        wait_for(lambda: api("fleet?thread="+source)["messages"][0]["state"]=="done")
+        for path,body,code in [
+            ("machines/test/project",dict(action="forksnapshot",workspace="default",native=source),403),
+            (f"/api/sessions/{source}/fork",dict(latestCompleted=False),400),
+            (f"/api/sessions/{root}/fork",dict(latestCompleted=True),409),
+        ]:
+            try:
+                api(path,body)
+                raise AssertionError("invalid fork accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code,exc.code
+        child=api(f"/api/sessions/{source}/fork",dict(latestCompleted=True))["sessionId"]
+        assert child!=source and api("/api/sessions/"+child)["session"]["metadata"]["forkedFrom"]==source
+        assert api("fleet?thread="+child)["messages"][0]["output"]=="ack-turn-one"
+        api("sessions",dict(id=str(uuid.uuid4()),thread=child,machine="test",agent="codex",prompt="prompt-turn-two"))
+        wait_for(lambda: api("fleet?thread="+child)["messages"][0]["state"]=="done")
+        assert api("fleet?thread="+child)["messages"][0]["output"]=="history-ok"
+        assert len(api("fleet?thread="+source)["messages"])==1
+        print("Codex native fork continued separately",flush=True)
         active=peer_target
         api("sessions",dict(id=active,agent="codex",machine="test",prompt="native-peer-check"))
         wait_for(lambda: api("fleet?thread="+active)["messages"][0]["state"] in ("done","failed"))
