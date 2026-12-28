@@ -124,7 +124,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 098 同组 ping_peer 按 deliveryMode 自动选择、排队或明确转向，限运行中、支持转向且无待审批的 Codex，未确认只返回 pending。显式授权的 Codex 任务仅为 FunFleet 的 ping_peer、spawn_peer 配置工具许可。Actions 52235247148 已验证真实 CLI 的 MCP 投递及模拟并发转向。119 命令行 --delivery-mode 与任务内 --receipt hub 已通过 Actions 52235465449，尚不支持 --receipt caller。
 
-103 默认空间所有者可管理 GitHub 凭据。Hub 单独配置 FUNFLEET_GITHUB_KEY（随机 32 字节的标准 Base64 编码，须独立备份）后方可保存，SQLite 仅保留 AES-256-GCM 密文及状态摘要。默认仅主动保存和复查时向 api.github.com 请求身份和仓库列表。显式设置 FUNFLEET_GITHUB_RECHECK=1 后每六小时复查，启动补检与到期后复查在请求前记录尝试时间，避免反复重启触发请求。缺少密钥不发请求，密钥丢失无法恢复旧令牌。Flutter Hub 设置支持保存、复查、移除和冲突刷新。Actions 52236095010 验证权限、版本冲突和密文存取，52236268694 的 Web 作业覆盖客户端，新增读取令牌到期时间，区分 GitHub 确认过期、按上次验证日期推测过期、提前失效和请求限流，Actions 52245549291 通过本地数据用例。真实 GitHub、定时重检、移动端尚未验证。
+103 默认空间所有者可管理 GitHub 凭据。Hub 单独配置 FUNFLEET_GITHUB_KEY（随机 32 字节的标准 Base64 编码，须独立备份）后方可保存，SQLite 仅保留 AES-256-GCM 密文及状态摘要。默认仅主动保存和复查时向 api.github.com 请求身份和仓库列表。显式设置 FUNFLEET_GITHUB_RECHECK=1 后每六小时复查，启动补检与到期后复查在请求前记录尝试时间，避免反复重启触发请求。缺少密钥不发请求，密钥丢失无法恢复旧令牌。Flutter Hub 设置支持保存、复查、移除和冲突刷新。Actions 52236095010 验证权限、版本冲突和密文存取，52236268694 的 Web 作业覆盖客户端，新增读取令牌到期时间，区分 GitHub 确认过期、按上次验证日期推测过期、提前失效和请求限流，Actions 52245549291 通过本地数据用例。Actions 52245731675 通过定时复查领取与重启限频测试。真实 GitHub、长时运行、移动端尚未验证。
 
 110 Telegram Mini App 身份绑定仅在 Hub 配置 TELEGRAM_BOT_TOKEN 后生效。Web 仅限同源 HTTPS 小程序，绑定前需核对 ID 并手动确认。Actions 52237756000 已验证签名、24 小时有效期、凭据换取和跨空间拒绝。Actions 52238333798 已验证 Chromium 启动参数清理。真实 Telegram 客户端、机器人命令、推送和回调未验证。
 
@@ -138,7 +138,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 104 Unix 可在本地用 funfleet terminal 会话ID --share-tmux %面板编号 显式共享当前可见文本。需空间令牌及匹配机器的 Runner 令牌，空间内控制台可读，可能包含敏感信息。Ctrl+C 停止共享。Hub 仅在内存保留最新帧，6 秒无更新后拒绝读取。Actions 52241482647 已通过替身隔离和停止测试，真实 tmux、远程输入、PTY、颜色与尺寸同步仍未验证。
 
-095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。新增系统唤醒提示及终止时 Hub 离线、两次重启后单次投递测试，待 CI。其他系统进程监视、取消竞态尚未验证。
+095 job run 和 set 增加计数、倒计时，run 可显式 --wake-on-terminal 和 --wake-prompt。Hub 同事务登记一次唤醒，忙碌时不打断。Actions 52242022769 已验证基础计数、倒计时和唤醒。Actions 52242318451 验证 sleep 倒计时推断、重复完成防重和忙碌抑制。最终更新网络重试未做故障注入。Flutter 会话列表新增进度条和超时提示，Actions 52243221001 通过。新增自动置顶三档（默认后台任务、含执行与排队、关闭），服务端分页前排序，Actions 52244244072 通过。Actions 52242376906 验证此前版本 Android debug 与 iOS 未签名构建，未验证真机。095、098 的 MCP session_job 仅管理本会话进度，支持 list、update、clear，拒绝 set、跨会话、未知字段和过期运行编号，Actions 52242970607 已通过。CLI job run --detach 可选 --detach-log 新文件，父进程等 Hub 登记成功才返回，命令执行结果另查 job list。Actions 52243543396 的 Linux smoke 覆盖后台登记与日志拒绝覆盖。桌面 Actions 52242380060 的 Windows 成功，macOS 15 排队取消，已切换 macOS 26 ARM64，Actions 52244589101 两平台通过。Linux job attach --pid 读取进程启动时间，检测退出后标记完成并说明退出码未知，Actions 52243919666 通过。新增系统唤醒提示及终止时 Hub 离线、两次重启后单次投递测试，待 CI。Windows 使用仅等待权限的进程句柄，macOS 核对进程启动时间。桌面监视及后台执行待 CI，取消竞态尚未验证。
 
 071 Claude 多选题支持逐项勾选、补充文字和显式提交，按原始选项顺序以逗号加空格连接。Codex 和 Claude 均跳过敏感问题。待 Actions 真实 Claude CLI 与回环模型验证，多种 Agent 的复杂题型尚未验证。
 
