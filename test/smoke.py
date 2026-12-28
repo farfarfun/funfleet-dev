@@ -620,6 +620,36 @@ else:
                 raise AssertionError("peer credential escaped task scope")
             except urllib.error.HTTPError as exc:
                 assert exc.code == 401
+        graph = "/api/work-graph/"
+        event = dict(source_kind="session", source_ref=sibling, event_type="handoff",
+                     principal=dict(kind="agent",id=sibling,on_behalf_of="1"),
+                     related_session_id=sibling, idempotency_key="test", tags=["review"])
+        events = graph+"events"
+        first = api(events,peers,event)
+        assert first["inserted"] and first["event"]["namespace"] == "peers"
+        assert api(events,peers,event) == dict(inserted=False,event=first["event"])
+        ref = first["event"]["id"]
+        assert api(events+"/"+ref,peers)["event"] == first["event"]
+        receipt = api(events,peers,dict(event,event_type="handoff_receipt",
+                        related_event_id=ref,idempotency_key="receipt"))["event"]
+        assert api(events+"?limit=1&related_session_id="+sibling,peers)["events"] == [receipt]
+        edge = dict(from_event_id=ref,to_event_id=receipt["id"],relation_type="receipt")
+        link = api(graph+"event-links",peers,edge)["link"]
+        for eid in (ref,receipt["id"]):
+            assert api(events+"/"+eid+"/links",peers)["links"] == [link]
+        for path, credential, body, status in [
+            (events,worker,event,401),
+            (events,peers,dict(event,principal=dict(kind="human",id="2")),403),
+            (events,peers,dict(event,provenance="AGENT_NOTIFY_SUMMARY"),400),
+            (events,peers,dict(event,payload_json="项"*11000),400),
+            (events+"/"+ref,team,None,404),
+            (graph+"event-links",team,edge,404),
+        ]:
+            try:
+                api(path,credential,body)
+                raise AssertionError("invalid graph operation")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == status
     finally:
         for process in reversed(processes):
             process.terminate()
