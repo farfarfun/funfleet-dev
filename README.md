@@ -101,3 +101,7 @@ Runner 启动参数指定默认项目，控制台使用 default 标识。可设�
 ## 登录与配对
 
 Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小时 JWT。重启 Hub 会使旧 JWT 失效，控制台刷新时会重新交换。命令行仍可直接用控制台令牌。Web 支持在同源地址的 URL 片段中指定 hub 和 token，打开后会清除片段，手工确认才登录。访问令牌具有对应空间的完整控制权限，请勿转发链接或把令牌写入查询参数。
+
+## Runner 管理
+
+使用机器令牌运行 funfleet runner status 查看心跳和能力，funfleet runner list 仅列出本机排队或执行中的轮次。funfleet runner stop-session 后接 thread 标识会取消该会话全部排队和运行中的任务，无法撤销执行机已完成的操作。funfleet doctor 检查 Hub 健康、机器认证和可发现的 Agent，不输出令牌。runner start 与 start-sync 都以前台方式运行。

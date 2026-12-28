@@ -112,6 +112,14 @@ else:
             assert claims["ns"]==namespace and claims["exp"]-claims["iat"]==14400
         assert len(api("fleet",owner_jwt)["sessions"])==1
         assert not api("fleet",team_jwt)["sessions"]
+        assert api("fleet",owner_jwt)["owner"] and not api("fleet",team_jwt)["owner"]
+        for url in ["/api/usage/summary","/api/storage/sqlite"]:
+            assert api(url,owner_jwt)
+            try:
+                api(url,team_jwt)
+                raise AssertionError("member accessed owner data")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==403
         for invalid in [lambda:exchange(node),lambda:exchange("invalid"),
                         lambda:api("fleet",owner_jwt+"x"),lambda:api("poll",owner_jwt,{"agents":[],"busy":False})]:
             try:
@@ -159,7 +167,7 @@ else:
         api("sessions", team, dict(task, prompt="isolated"))
         assert api("poll", runner, poll)["prompt"] == "isolated"
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
-        processes.append(subprocess.Popen([binary, "runner", "start", directory],
+        processes.append(subprocess.Popen([binary, "runner", "start-sync", directory],
             cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
@@ -228,7 +236,24 @@ else:
         api("sessions", admin, slow)
         until(lambda: api(history)["messages"][0]["output"] == "slow")
         assert api(history)["messages"][0]["state"] == "running"
-        api("sessions/" + slow["id"] + "/cancel", admin, {})
+        def manage(*args):
+            raw=subprocess.check_output([binary,*args],cwd=directory,env={
+                "FUNFLEET_RUNNER_TOKEN":node,"PATH":directory},text=True,timeout=10)
+            assert node not in raw and "slow" not in raw
+            return json.loads(raw)
+        diagnosis=manage("doctor")
+        assert diagnosis["hubHealthy"] and diagnosis["runnerAuthenticated"]
+        assert "codex" in diagnosis["agents"]
+        assert manage("runner","status")["machine"]=="alpha"
+        assert manage("runner","list")[0]["id"]==slow["id"]
+        for who,code in [(other,404),(owner_jwt,401)]:
+            try:
+                api("runner/sessions/"+root+"/stop",who,{},method="POST")
+                raise AssertionError("stopped a session with the wrong identity")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        assert manage("runner","stop-session",root)["state"]=="cancelled"
+        assert not manage("runner","list")
         assert api(history)["messages"][0]["state"] == "cancelled"
         later = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 3600)
         api("sessions", admin, later)
@@ -314,14 +339,14 @@ else:
 
         settings="/api/hub-settings"
         patch=dict(peerSpawnDefaults=dict(agent="codex",models={"codex":"gpt-5.4"}))
-        for who,body,code in [(team,patch,403),(admin,dict(peerSpawnDefaults=dict(models={"pi":"--bad"})),400)]:
+        for who,body,code in [(team,patch,403),(team_jwt,patch,403),(admin,dict(peerSpawnDefaults=dict(models={"pi":"--bad"})),400)]:
             try:
                 api(settings,who,body,method="PUT")
                 raise AssertionError("invalid settings update accepted")
             except urllib.error.HTTPError as exc:
                 assert exc.code==code
-        assert api(settings,admin,patch,method="PUT")["canEdit"]
-        assert not api(settings,team)["canEdit"]
+        assert api(settings,owner_jwt,patch,method="PUT")["canEdit"]
+        assert not api(settings,team_jwt)["canEdit"]
         assert api(settings,team)["peerSpawnDefaults"]["agent"]=="codex"
         child=cli("spawn-peer","--machine","alpha","--name","child","--parent",peer,"--message-file","-",text="child")["thread"]
         until(lambda: cli("inspect-peer", child)["session"]["state"]=="done")
