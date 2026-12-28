@@ -1278,6 +1278,8 @@ print('visible text')
         # The auxiliary runner has not polled during the primary runner's tests.
         assert not api("fleet", team)["machines"][0]["online"]
         first_report = dict(id=root, success=True, resume=str(uuid.uuid4()), output="isolated")
+        team_events=subscribe("sessionId="+root,team_jwt)
+        assert read_sync(team_events)[1]["type"]=="connection-changed"
         api("poll", runner, dict(poll, report=first_report))
         assert api("fleet", team)["machines"][0]["online"]
         scheduled = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 2)
@@ -1285,6 +1287,17 @@ print('visible text')
         assert api("poll", runner, poll) is None
         until(lambda: int(time.time()) >= scheduled["scheduled"])
         assert api("poll", runner, poll)["id"] == scheduled["id"]
+        lifecycle=[]
+        for _ in range(10):
+            _,event=read_sync(team_events)
+            assert event["sessionId"]==root
+            if event["type"]=="session-ended":
+                lifecycle.append(event["reason"])
+            if event["type"]=="scheduled-matured":
+                lifecycle.append(event["type"])
+                break
+        assert lifecycle==["completed","scheduled-matured"],lifecycle
+        team_events.close()
         for index in range(41):
             api("sessions", team, dict(task, id=str(uuid.uuid4()), prompt=f"new {index}"))
             api("sessions", team, dict(second, id=str(uuid.uuid4()), prompt=f"turn {index}"))
@@ -1642,7 +1655,7 @@ print('visible text')
             for _ in range(32):
                 cursor,event=read_sync(stream)
                 assert cursor and event["sessionId"]==leader
-                if event["type"] not in ("session-updated","messages-invalidated"):
+                if event["type"] not in ("session-updated","messages-invalidated","session-ended"):
                     return event
             raise AssertionError("no message event")
         def watch_messages():
