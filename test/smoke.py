@@ -607,9 +607,15 @@ else:
             pending=[json.loads(line)["approval"] for line in outcome.stdout.splitlines() if '"approval"' in line]
             assert pending and pending[0]["key"]==key
             assert not api("fleet?thread="+thread,user)["terminalControlled"]
+        for invalid in ("fixture//model","fixture/../model","/model","fixture/","fixture/-option"):
+            try:
+                api("sessions",admin,dict(task,id=str(uuid.uuid4()),agent="opencode",model=invalid))
+                raise AssertionError("unsafe ACP model accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         acp_root = str(uuid.uuid4())
         for allow in [True, False]:
-            msg = dict(task,id=acp_root,agent="opencode",model="test-v2",effort="medium")
+            msg = dict(task,id=acp_root,agent="opencode",model="fixture/test-v2",effort="medium")
             if not allow:
                 msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow",model="legacy",effort=None)
             api("sessions", admin, msg)
@@ -649,7 +655,7 @@ else:
         assert not latest["approvals"] and latest["messages"][0]["denyToolRequests"]
         assert latest["messages"][0]["output"]=="cancelled"
         rejected=str(uuid.uuid4())
-        api("sessions",admin,dict(task,id=rejected,agent="opencode",model="test-v2",effort="high"))
+        api("sessions",admin,dict(task,id=rejected,agent="opencode",model="fixture/test-v2",effort="high"))
         until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")
         assert "unsupported ACP configuration choice" in api("fleet?thread="+rejected)["messages"][0]["output"]
         github = "/api/settings/github-credential"

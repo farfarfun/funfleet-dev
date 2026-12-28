@@ -24,10 +24,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Verify Copilot ACP with a local Anthropic provider
+        run: |
+          npm install --prefix "$RUNNER_TEMP/copilot" --no-audit --no-fund @github/copilot@1.0.129
+          FUNFLEET_TEST_ACP=copilot PATH="$RUNNER_TEMP/copilot/node_modules/.bin:$PATH" python3 test/native.py
       - name: Verify persistent DeepSeek Harness ACP sessions against loopback
         run: |
           npm install --prefix "$RUNNER_TEMP/dsh" --no-audit --no-fund @deepseek-ai/dsh@0.4.0-rc.1
-          FUNFLEET_TEST_DSH=1 PATH="$RUNNER_TEMP/dsh/node_modules/.bin:$PATH" python3 test/native.py
+          FUNFLEET_TEST_ACP=dsh PATH="$RUNNER_TEMP/dsh/node_modules/.bin:$PATH" python3 test/native.py
       - run: npm install --prefix "$RUNNER_TEMP/agents" --no-audit --no-fund @openai/codex@0.154.0 @anthropic-ai/claude-code@2.1.358 @earendil-works/pi-coding-agent@1.12.0 opencode-ai@1.18.35 playwright-core@1.66.1
       - name: Verify same-origin Passkeys with a virtual authenticator
         timeout-minutes: 2

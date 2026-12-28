@@ -62,7 +62,7 @@ class Model(BaseHTTPRequestHandler):
         if "fixture-note" in text and not has_image(json.loads(text)):
             answer = "missing image"
         if "prompt-turn-two" in text:
-            if os.environ.get("FUNFLEET_TEST_DSH")=="1":
+            if os.environ.get("FUNFLEET_TEST_ACP")=="dsh":
                 print("DSH previous prompt", "prompt-turn-one" in text, "roles",
                       [m.get("role") for m in json.loads(text).get("messages",[])], flush=True)
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
@@ -333,7 +333,15 @@ max_context_size = 200000
                 FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
-    if os.environ.get("FUNFLEET_TEST_DSH")=="1":
+    acp_agent=os.environ.get("FUNFLEET_TEST_ACP")
+    if acp_agent=="copilot":
+        providers=Path(tmp)/"providers.json"
+        providers.write_text(json.dumps(dict(
+            providers=[dict(name="loopback",type="anthropic",baseUrl=url,apiKey="fixture")],
+            models=[dict(id="claude-sonnet-4-6",provider="loopback")])))
+        env.update(FUNFLEET_ACP='["copilot"]',COPILOT_PROVIDERS_CONFIG=str(providers),
+                   COPILOT_MODEL="loopback/claude-sonnet-4-6")
+    if acp_agent=="dsh":
         env.update(FUNFLEET_ACP='["dsh"]',DEEPSEEK_BASE_URL=url,DEEPSEEK_API_KEY="fixture",
                    DSH_PERMISSION_MODE="read-only",DSH_HOME=str(Path(tmp)/".dsh"))
     for source in ("codex","pi","claude"):
@@ -345,18 +353,20 @@ max_context_size = 200000
     runner = subprocess.Popen([binary, "runner", "start-sync", tmp], cwd=tmp, env=env)
     try:
         machine = wait_for(lambda: api("fleet")["machines"])[0]
-        if os.environ.get("FUNFLEET_TEST_DSH")=="1":
-            assert "dsh" in machine["agents"],machine
+        if acp_agent:
+            assert acp_agent in machine["agents"],machine
             root=str(uuid.uuid4())
             for prompt,expected in [("prompt-turn-one","ack-turn-one"),("prompt-turn-two","history-ok")]:
-                task=dict(id=root,machine="test",agent="dsh",prompt=prompt)
+                task=dict(id=root,machine="test",agent=acp_agent,prompt=prompt)
+                if acp_agent=="copilot":
+                    task["model"]="loopback/claude-sonnet-4-6"
                 if prompt=="prompt-turn-two":
                     task.update(id=str(uuid.uuid4()),thread=root)
                 api("sessions",task)
                 result=wait_for(lambda:next((s for s in api("fleet")["sessions"]
                     if s["id"]==task["id"] and s["state"] not in ("queued","running")),None))
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
-                print("DeepSeek Harness",prompt,expected,flush=True)
+                print(acp_agent,prompt,expected,flush=True)
             raise SystemExit(0)
         if os.environ.get("FUNFLEET_TEST_PERMISSIONS")=="1":
             verify_permissions(repo)
