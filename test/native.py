@@ -190,7 +190,7 @@ max_context_size = 200000
                 if agent in ("codex","claude","pi"):
                     usage = api("fleet?thread="+root)["messages"][0]["usage"]
                     print(agent, "usage", usage, flush=True)
-                    if not usage or not usage["outputTokens"]:
+                    if not usage or usage["outputTokens"] != 1 or usage["inputTokens"] != 10:
                         failures.append((agent, "missing usage", usage))
         assert not failures, failures
     finally:

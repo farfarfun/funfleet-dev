@@ -68,7 +68,8 @@ else:
     assert "read-only" in sys.argv
     print(json.dumps(dict(type="thread.started", thread_id=key)))
     print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=prompt))), flush=True)
-    print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=10,cached_input_tokens=3,output_tokens=2))))
+    n = 2 if "resume" in sys.argv else 1
+    print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=10*n,cached_input_tokens=3*n,output_tokens=2*n))))
     if prompt == "slow":
         time.sleep(60)
 """)
