@@ -459,6 +459,11 @@ else:
         for _ in range(2):
             entry=api(notes,admin,draft)["entry"]
             assert entry["attachments"]==[meta] and entry["createdAt"]==12345 and not entry["text"]
+        inventory="/api/sessions/search"
+        ranked=api(inventory,admin,dict(q=" HELLO   智舰 ",limit="1"))
+        assert ranked["q"]=="hello   智舰" and [row["id"] for row in ranked["sessions"]]==[root]
+        assert not api(inventory,team,dict(q="hello"))["sessions"]
+        assert api(inventory,admin,dict(q=root.upper()))["sessions"][0]["id"]==root
         search_url="/api/sessions/content-search"
         scoped=api(search_url+"?"+urllib.parse.urlencode(dict(query="HELLO 智舰",sessionId=["missing",root]),doseq=True))
         assert scoped==api(search_url,admin,dict(query="hello 智舰",sessionIds=[root]))
@@ -1173,6 +1178,7 @@ print('visible text')
         assert len(recent)==41 and all(row["active"] for row in recent)
         assert all(a["updatedAt"]>=b["updatedAt"] for a,b in zip(recent,recent[1:]))
         assert len(api("/api/sessions?limit=0",team)["sessions"])==1
+        assert len(api(inventory,team,dict(q="NEW ",limit=41))["sessions"])==41
         def team_cli(*args):
             return json.loads(subprocess.check_output([binary, *args], cwd=directory,
                 env={"FUNFLEET_TOKEN":team}, timeout=10))
