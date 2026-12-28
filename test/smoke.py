@@ -265,6 +265,30 @@ else:
         assert [m["output"] for m in api(history)["messages"]] == ["second", task["prompt"]]
         late=mark(dict(type="read",readRevision=rev,expectedVersion=0))
         assert late["contentRevision"]>rev and api("fleet?unread=true")["sessions"]
+        branch_url=f"/api/sessions/{root}/branch"
+        branch=dict(requestId=str(uuid.uuid4()),messageId=second["id"],boundary="before",agent="claude",instruction="branch task")
+        for who,body,code in [(team,branch,409),(admin,dict(branch,messageLocalId=second["id"]),400)]:
+            try:
+                api(branch_url,who,body)
+                raise AssertionError("invalid branch accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+        child=api(branch_url,admin,branch)["sessionId"]
+        assert api(branch_url,admin,branch)["sessionId"]==child
+        try:
+            api(branch_url,admin,dict(branch,instruction="different"))
+            raise AssertionError("accepted inconsistent branch retry")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        child_url="fleet?thread="+child+"&exact="+child
+        until(lambda:api(child_url)["messages"][0]["state"]=="done")
+        fork=api(child_url)
+        assert fork["sessions"][0]["metadata"]["forkedFrom"]==root
+        ref=fork["messages"][0]["prompt"]
+        assert task["prompt"] in ref and "second" not in ref and "branch task" in ref
+        api("sessions/"+child,admin,dict(archived=True))
+        api("sessions/"+child,method="DELETE")
+        assert len(api(history)["messages"])==2
         api(path, admin, dict(title="Rename", pinned=True))
         assert api("fleet?q=rename")["sessions"][0]["pinned"] == 1
         api(path, admin, dict(archived=True))
