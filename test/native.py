@@ -89,8 +89,17 @@ class Model(BaseHTTPRequestHandler):
             stream=":streamGenerateContent" in self.path
             self.send_header("Content-Type","text/event-stream" if stream else "application/json")
             self.end_headers()
+            part=dict(text=answer)
+            if "native-agy-form" in text:
+                responses=[p["functionResponse"] for entry in json.loads(text).get("contents",[])
+                           for p in entry.get("parts",[]) if "functionResponse" in p]
+                if responses:
+                    part=dict(text="blue observed" if "BLUE" in str(responses) else "missing choice")
+                else:
+                    part=dict(functionCall=dict(name="ask_question",args=dict(questions=[
+                        dict(question="Choose a test color",is_multi_select=False,options=["RED","BLUE"])])))
             result=json.dumps(dict(candidates=[dict(index=0,finishReason="STOP",
-                content=dict(role="model",parts=[dict(text=answer)]))],
+                content=dict(role="model",parts=[part]))],
                 usageMetadata=dict(promptTokenCount=10,candidatesTokenCount=1,totalTokenCount=11)))
             self.wfile.write((f"data: {result}\n\n" if stream else result).encode())
             return
@@ -443,6 +452,21 @@ context_window = 200000
                     break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
+            if acp_agent=="antigravity":
+                form_id=str(uuid.uuid4())
+                api("sessions",dict(id=form_id,machine="test",agent=acp_agent,prompt="native-agy-form"))
+                def form_status():
+                    row=api("fleet?thread="+form_id)
+                    return row if row["approvals"] or row["messages"][0]["state"] in ("done","failed") else None
+                state=wait_for(form_status)
+                assert state["approvals"],state["messages"][0]["output"][:180]
+                ask=state["approvals"][0]
+                assert ask["question"] and ask["task"]==form_id and "BLUE" in ask["details"]
+                api("sessions/"+form_id+"/decision",dict(key=ask["key"],allow=True,answer="BLUE"))
+                wait_for(lambda:api("fleet?thread="+form_id)["messages"][0]["state"] in ("done","failed"))
+                result=api("fleet?thread="+form_id)["messages"][0]
+                assert result["state"]=="done" and result["output"]=="blue observed",result
+                print("Antigravity ACP form choice returned to Gemini",flush=True)
             for path in (".agents/skills/shared/SKILL.md",".grok/skills/grok/SKILL.md",
                          ".grok/commands/test.md",".github/skills/github/SKILL.md",
                          ".copilot/skills/copilot/SKILL.md",".github/prompts/issue.prompt.md",
