@@ -1,7 +1,8 @@
-"""校验同一次构建的 Linux 和 Web 构件，再切换版本。"""
+"""校验同一次构建的命令行和 Web 构件，再切换版本。"""
 
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 from zipfile import ZipFile
@@ -16,7 +17,8 @@ def unpack(path: Path, digest: str, target: Path) -> None:
             raise ValueError("构件解压后过大")
         for entry in archive.infolist():
             name = Path(entry.filename)
-            if name.is_absolute() or ".." in name.parts:
+            reserved = os.path.isreserved(name) if hasattr(os.path, "isreserved") else name.is_reserved()
+            if name.anchor or ".." in name.parts or reserved or "\\" in entry.filename or ":" in entry.filename:
                 raise ValueError("构件包含非法文件路径")
             if entry.is_dir():
                 continue
@@ -26,23 +28,37 @@ def unpack(path: Path, digest: str, target: Path) -> None:
                 shutil.copyfileobj(source, output)
 
 
-def activate(stage: Path, run: int) -> None:
+def activate(stage: Path, run: int, target: str = "linux-x64") -> None:
     root = stage.parent
     metadata = json.loads((stage / "artifacts.json").read_text())
     digests = {row["name"]: row["digest"] for row in metadata["artifacts"]}
     bundle = stage / "release"
-    unpack(stage / "funfleet-linux-x64.zip", digests["funfleet-linux-x64"], bundle)
+    if target not in {"linux-x64", "macos-arm64", "windows-x64"} or run <= 0:
+        raise ValueError("无效的平台或版本")
+    name = f"funfleet-{target}"
+    binary = "funfleet.exe" if target == "windows-x64" else "funfleet"
+    unpack(stage / f"{name}.zip", digests[name], bundle)
     unpack(stage / "funfleet-web.zip", digests["funfleet-web"], bundle / "web")
     if not (bundle / "web/index.html").is_file():
         raise ValueError("缺少 Web 入口")
-    (bundle / "funfleet").chmod(0o700)
+    (bundle / binary).chmod(0o700)
     version = root / str(run)
     current = root / "current"
-    if current.is_symlink() and current.readlink() == Path(str(run)) and version.is_dir():
-        return
-    if current.exists() and not current.is_symlink():
+    if version.is_symlink():
+        raise FileExistsError("版本目录不能使用链接")
+    if current.is_symlink():
+        prior = current.readlink()
+        if not str(prior).isdecimal() or (root / prior).is_symlink():
+            raise FileExistsError("current 链接指向非安装目录")
+        if prior == Path(str(run)) and version.is_dir():
+            return
+    elif current.exists():
         raise FileExistsError("current 不是安装器管理的链接")
-    bundle.rename(version)
     link = stage / "next"
-    link.symlink_to(version.name)
-    link.replace(current)
+    link.symlink_to(version.name, target_is_directory=True)
+    bundle.rename(version)
+    try:
+        link.replace(current)
+    except OSError:
+        version.rename(bundle)
+        raise

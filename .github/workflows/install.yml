@@ -5,16 +5,33 @@ permissions:
   actions: read
 jobs:
   install:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: scripts/install.sh
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python test/installer.py
+        env:
+          PYTHONPATH: .
+      - name: Install the latest successful matching artifacts
+        run: python scripts/install.py
         env:
           GH_TOKEN: ${{ github.token }}
           FUNFLEET_HOME: ${{ runner.temp }}/funfleet
-      - run: |
-          test -f "$RUNNER_TEMP/funfleet/web/index.html"
-          "$RUNNER_TEMP/funfleet/current/funfleet" --help
+      - name: Check the active version and Web entry
+        shell: python
+        run: |
+          import os, subprocess
+          from pathlib import Path
+          home = Path(os.environ["RUNNER_TEMP"]) / "funfleet"
+          assert (home / "web/index.html").is_file()
+          binary = "funfleet.exe" if os.name == "nt" else "funfleet"
+          subprocess.run([home / "current" / binary, "--help"], check=True)

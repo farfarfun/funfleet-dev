@@ -2,25 +2,29 @@
 
 import hashlib
 import json
+import platform
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from scripts.artifacts import activate
 
+target = {"Windows": "windows-x64", "Darwin": "macos-arm64", "Linux": "linux-x64"}[platform.system()]
+binary = "funfleet.exe" if platform.system() == "Windows" else "funfleet"
+
 
 def install(root: Path, run: int, *, corrupt: bool = False, page: str = "index.html") -> None:
     with TemporaryDirectory(dir=root) as tmp:
         stage = Path(tmp)
         rows = []
-        for name, entry in [("funfleet-linux-x64", "funfleet"), ("funfleet-web", page)]:
+        for name, entry in [(f"funfleet-{target}", binary), ("funfleet-web", page)]:
             path = stage / f"{name}.zip"
             with ZipFile(path, "w") as archive:
                 archive.writestr(entry, str(run))
             digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
             rows.append({"name": name, "digest": "wrong" if corrupt else digest})
         (stage / "artifacts.json").write_text(json.dumps({"artifacts": rows}))
-        activate(stage, run)
+        activate(stage, run, target)
 
 
 with TemporaryDirectory() as home:
@@ -30,7 +34,7 @@ with TemporaryDirectory() as home:
     install(root, 1)
     install(root, 1)
     install(root, 2)
-    for bad, page in [(True, "index.html"), (False, "../../../escape"), (False, "missing")]:
+    for bad, page in [(True, "index.html"), (False, "../../../escape"), (False, "missing"), (False, "C:/escape"), (False, "../escape")]:
         try:
             install(root, 3, corrupt=bad, page=page)
             raise AssertionError("接受了不合格构件")
@@ -38,6 +42,6 @@ with TemporaryDirectory() as home:
             pass
     assert not (root / "escape").exists()
     assert (root / "current/web/index.html").read_text() == "2"
-    assert (root / "current/funfleet").read_text() == "2"
-    assert (root / "1/funfleet").read_text() == "1"
+    assert (root / "current" / binary).read_text() == "2"
+    assert (root / "1" / binary).read_text() == "1"
     assert database.read_text() == "retained"

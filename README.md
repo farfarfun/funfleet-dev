@@ -77,7 +77,7 @@ DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLE
 
 ## 平台预览构件
 
-[桌面工作流](https://github.com/farfarfun/funfleet-dev/actions/workflows/desktop.yml) 生成 macOS ARM64 和 Windows x64 的命令行程序。Web 目录仍需从相同版本的集成工作流获取。[移动工作流](https://github.com/farfarfun/funfleet-dev/actions/workflows/mobile.yml) 用于 Android 调试 APK 和未签名的 iOS 预览，iOS 真机需自行签名。移动登录请使用可信的 HTTPS Hub 地址，不要附带路径、凭据或查询参数。所有平台的验证状态以验收表为准。
+[桌面工作流](https://github.com/farfarfun/funfleet-dev/actions/workflows/desktop.yml) 生成 macOS ARM64 和 Windows x64 的命令行程序。同一次运行会生成配套 Web 构件。[移动工作流](https://github.com/farfarfun/funfleet-dev/actions/workflows/mobile.yml) 用于 Android 调试 APK 和未签名的 iOS 预览，iOS 真机需自行签名。移动登录请使用可信的 HTTPS Hub 地址，不要附带路径、凭据或查询参数。所有平台的验证状态以验收表为准。
 
 ## 附件
 
@@ -171,9 +171,9 @@ Codex、Pi 和 Claude 也支持远程选择。开启对应 Agent 和 `FUNFLEET_P
 
 同源 Web 部署可设置 Hub 的 CF_ACCESS_TEAM_DOMAIN（例如 team.cloudflareaccess.com）、CF_ACCESS_AUD 与 CF_ACCESS_ALLOWED_EMAILS（逗号分隔）。允许的邮箱均有默认空间所有者权限，请严格限制名单。登录时由 Cloudflare 注入 Cf-Access-Jwt-Assertion，Hub 从团队域名获取公钥，缓存五分钟。可选 CF_ACCESS_JWKS 为固定公钥集 JSON，配置后需自行维护轮换。请确保反向代理覆盖客户端自带的断言头并限制源站访问。
 
-### Linux x64 安装及升级
+### 安装及升级
 
-需要 Python 3.11+、jq 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `scripts/install.sh`，再执行同一命令即可升级。它下载 master 最近一次成功集成的 Web 和 Linux 构件，校验 GitHub 提供的 SHA-256，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
+需要 Python 3.11+ 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `python scripts/install.py`，Linux x64 和 macOS ARM64 也可使用 `scripts/install.sh`。Windows x64 需要创建目录符号链接的权限。再次执行同一命令即可升级。安装器在 master 最近 10 次成功运行中查找同时包含匹配平台程序和 Web 的最新运行，Linux 使用集成工作流，macOS 和 Windows 使用桌面工作流。校验 GitHub 提供的 SHA-256 后，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
 
 按快速开始配置令牌后进入安装目录执行 `./current/funfleet hub`，数据库保存在该目录下，Web 文件通过 web 链接提供。升级前先停止 Hub 并备份数据库，升级后重新启动进程。旧版本目录保留，不自动回退数据库。
 
