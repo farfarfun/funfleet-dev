@@ -631,7 +631,8 @@ print('visible text')
         assert cli("inspect-peer",peer)["session"]["attachedJob"] is None
         api(entry+"?expectedRunId="+generation,method="DELETE")
         assert not api(jobs)["jobs"]
-        created=cli("job","set",peer,"batch","--label","import","--progress","fraction","--done","1","--total","8")["job"]
+        created=cli("job","set",peer,"batch","--label","import","--progress","fraction","--done","1","--remaining","7","--total","8")["job"]
+        assert created["remaining"]==7 and created["done"]==1
         run_id=created["runId"]
         updated=cli("job","update",peer,"batch","--expected-run-id",run_id,"--done","3")["job"]
         assert updated["done"]==3 and updated["total"]==8
@@ -816,12 +817,22 @@ print('visible text')
         assert api(settings,peers)["agentTitlePolicy"]=="name_once"
         rename="/api/sessions/"+sibling
         assert api(rename,peers,dict(name="User label"),method="PATCH")==dict(ok=True)
+        meter_url=f"/api/sessions/{sibling}/jobs/mcp"
+        api(meter_url,peers,dict(label="mcp",runId="instance"),method="PUT")
         requests = [
             dict(method="initialize", params=dict(protocolVersion="2025-06-18")),
             dict(method="notifications/initialized"), dict(method="tools/list"),
             call("list_peers", includeInactive=True), call("search_peers", query="Lead"),
             call("inspect_peer", sessionId=leader), call("inspect_peer", sessionId=outsider),
             call("change_title", title="Child"), call("unknown"), dict(method="unknown"),
+            call("session_job",action="list"),
+            call("session_job",action="update",jobKey="mcp",done=2,total=7,expectedRunId="instance"),
+            call("session_job",action="set",jobKey="other"),
+            call("session_job",action="clear",jobKey="mcp",expectedRunId="obsolete"),
+            call("session_job",action="clear",jobKey="mcp",sessionId=leader),
+            call("session_job",action="update",jobKey="mcp",label="other"),
+            call("session_job",action="clear",jobKey="mcp",expectedRunId=None),
+            call("session_job",action="clear",jobKey="mcp",expectedRunId="instance"),
         ]
         frames = [dict(req, jsonrpc="2.0", id=i) for i, req in enumerate(requests)]
         del frames[1]["id"]
@@ -855,6 +866,10 @@ print('visible text')
         assert api("fleet?exact="+sibling,peers)["sessions"][0]["metadata"]["titleLocked"]
         assert api(settings,admin,dict(agentTitlePolicy="allow_rename"),method="PUT")["agentTitlePolicy"]=="allow_rename"
         assert replies[9]["error"]["code"] == -32601
+        assert "session_job" in {tool["name"] for tool in replies[2]["result"]["tools"]}
+        assert payload(10)["jobs"][0]["key"]=="mcp" and payload(11)["job"]["done"]==2
+        assert all(replies[i]["result"]["isError"] for i in [12,13,14,15,16])
+        assert payload(17)["ok"] and not api(f"/api/sessions/{sibling}/jobs",peers)["jobs"]
         api("poll", worker, dict(poll, busy=True, report=dict(first_report, id=sibling)))
         for endpoint, data in [("fleet", None), ("peer", requests[3]["params"])]:
             try:
