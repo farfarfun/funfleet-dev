@@ -58,6 +58,10 @@ if sys.argv[1:] == ["app-server"]:
     emit(id=1,result={})
     assert read()["method"] == "initialized"
     request=read()
+    if request["method"]=="account/rateLimits/read":
+        emit(id=2,result=dict(rateLimits=dict(primary=dict(usedPercent=25,windowDurationMins=300,resetsAt=1900000000),
+            secondary=dict(usedPercent=110),credits=dict(balance="private"))))
+        sys.exit()
     if request["method"]=="model/list":
         assert "capabilities" not in init["params"]
         emit(id=2,result=dict(data=[dict(model="gpt-5.4"),dict(model="invalid argument"),dict(model="hidden",hidden=True)]))
@@ -974,8 +978,18 @@ print('visible text')
         until(lambda: not api("fleet?active=true")["sessions"])
 
         processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
-            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
+            cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
+        for endpoint,who,status in [("/api/usage/quotas",team,403),("/api/machines/alpha/agent-quotas",admin,409)]:
+            try:
+                api(endpoint,who)
+                raise AssertionError("invalid quota request")
+            except urllib.error.HTTPError as error:
+                assert error.code==status
+        quotas=api("/api/usage/quotas?refresh=1")
+        beta=next(m for m in quotas["machines"] if m["machineId"]=="beta")
+        assert beta["supported"] and "private" not in str(quotas)
+        assert beta["accounts"][0]["buckets"]==[dict(id="codex-primary",label="5h",usedPercent=25,remainingPercent=75,resetsAt=1900000000000)]
         question_id=str(uuid.uuid4())
         for extra,status in [(dict(machine="alpha"),409),(dict(machine="beta",allowPeerWrites=True),400),(dict(agent="claude"),400)]:
             try:
