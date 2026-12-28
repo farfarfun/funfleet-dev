@@ -511,7 +511,17 @@ else:
                     raise AssertionError("accepted unauthorized or stale approval")
                 except urllib.error.HTTPError as exc:
                     assert exc.code == status
-            api(route, admin, decision)
+            if allow:
+                api(route,admin,decision)
+            else:
+                command=[binary,"resume",acp_root]
+                env={"FUNFLEET_TOKEN":admin,"FUNFLEET_RUNNER_TOKEN":node}
+                outcome=subprocess.run(command,input="/allow wrong-key\n/deny "+request["key"]+"\n/exit\n",
+                                       env=env,capture_output=True,text=True,timeout=12)
+                assert outcome.returncode==0 and "does not match" in outcome.stderr,outcome
+                pending=[json.loads(line)["approval"] for line in outcome.stdout.splitlines() if '"approval"' in line]
+                assert len(pending)==1 and pending[0]["key"]==request["key"]
+                assert not api("fleet?thread="+acp_root)["terminalControlled"]
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="completed" if allow else "failed")]
