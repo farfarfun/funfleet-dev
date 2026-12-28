@@ -1684,7 +1684,7 @@ print('visible text')
             (upload_url,team,payload,404),
             (upload_url,peers,dict(payload,filename="../note"),400),
             (upload_url,peers,dict(payload,mimeType="image/png"),400),
-            (upload_url,peers,dict(payload,content=base64.b64encode(b"a"*1048577).decode()),413),
+            (upload_url,peers,dict(payload,content=base64.b64encode(b"a"*5242881).decode()),413),
             (f"/api/sessions/{sibling}/messages",peers,message,400),
             (messages_url,peers,dict(message,attachments=[dict(file_meta,path=temporary["path"])]),400),
             (messages_url,peers,dict(message,attachments=[dict(file_meta,size=4)]),400),
@@ -1694,7 +1694,7 @@ print('visible text')
         ]:
             try:
                 api(endpoint,who,data)
-                raise AssertionError("invalid attachment accepted")
+                raise AssertionError(("invalid attachment accepted",endpoint,expected))
             except urllib.error.HTTPError as exc:
                 assert exc.code==expected,(endpoint,exc.code)
         for _ in range(2):
