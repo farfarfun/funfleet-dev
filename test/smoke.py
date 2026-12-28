@@ -661,6 +661,15 @@ else:
         until(lambda:api(child_url)["messages"][0]["state"]=="done")
         fork=api(child_url)
         assert fork["sessions"][0]["metadata"]["forkedFrom"]==root
+        meta=api("/api/sessions/"+child)["session"]["metadata"]
+        assert meta["forkedFrom"]==root
+        origin=meta["conversationBranch"]
+        assert origin==next(s for s in api("/api/sessions")["sessions"] if s["id"]==child)["metadata"]["conversationBranch"]
+        assert origin["sourceSessionId"]==root and origin["state"]=="started"
+        assert origin["messageId"]==second["id"] and origin["boundary"]=="before"
+        assert origin["workspace"]=="current" and origin["mode"]=="visible-text" and origin["messageCount"]==2
+        assert len(origin["requestFingerprint"])==64 and origin["createdAt"]>0
+        assert "instruction" not in origin and "requestId" not in origin
         ref=fork["messages"][0]["prompt"]
         assert task["prompt"] in ref and "second" not in ref and "branch task" in ref
         api("sessions/"+child,admin,dict(archived=True))
@@ -675,6 +684,7 @@ else:
             except urllib.error.HTTPError as exc:
                 assert exc.code==status
         copy=api(branch_url,admin,move)["sessionId"]
+        assert api("/api/sessions/"+copy)["session"]["metadata"]["conversationBranch"]["state"]=="launching"
         remote=api("poll",other,poll)
         assert remote["id"]==copy and remote["resume"] is None and task["prompt"] in remote["prompt"]
         api("poll",other,dict(poll,report=dict(id=copy,success=True,output="remote",resume=str(uuid.uuid4()))))
@@ -1770,6 +1780,7 @@ print('visible text')
         check_branch(leader,400,messageLocalId=lost["id"])
         before_steer=check_branch(leader,messageLocalId="steer-a",boundary="before")
         assert "steer by default" not in before_steer
+        assert check_branch(leader,messageLocalId="steer-a")==before_steer
         through_steer=check_branch(leader,messageLocalId="steer-a",boundary="after")
         assert '"steering":["steer by default"]' in through_steer and "redirect" not in through_steer
         def last_reference(prompt):
