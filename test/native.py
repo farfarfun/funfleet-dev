@@ -301,7 +301,12 @@ def verify_opencode_tools(repo,env):
     assert read_observed.is_set()
     db=Path(env["HOME"])/".local/share/opencode/opencode.db"
     with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True) as connection:
-        session,=connection.execute("SELECT id FROM session_v2 WHERE directory=? ORDER BY time_updated DESC LIMIT 1",(str(repo),)).fetchone()
+        rows=connection.execute("""SELECT s.id,m.type,json_extract(m.data,'$.text')='native-opencode-permission',
+            json_array_length(m.data,'$.content'),json_extract(m.data,'$.content[0].type')
+            FROM session_v2 s JOIN session_message m ON m.session_id=s.id
+            WHERE s.directory=? ORDER BY m.seq""",(str(repo),)).fetchall()
+        print("OpenCode projected messages",[(r[1:]) for r in rows],flush=True)
+        session,=[sid for sid,kind,match,*_ in rows if kind=="user" and match]
     connection.close()
     command=[binary,"import","opencode","--workspace","docs",db,"--session",session,"--include-tools"]
     for status in ("created","unchanged"):
