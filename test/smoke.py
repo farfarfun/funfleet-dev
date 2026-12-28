@@ -216,6 +216,13 @@ else:
             until(lambda:api("fleet"))
             return processes[-1]
         hub=start_hub()
+        legacy=api("fleet?thread=legacy")
+        assert legacy["messages"][0]["prompt"]=="old"
+        assert legacy["sessions"][0]["title"]=="old" and legacy["sessions"][0]["metadata"]["summary"] is None
+        assert api("/api/sessions/legacy/summary",admin,dict(text="Legacy note",titleLocked=True),method="PATCH")["ok"]
+        legacy=api("fleet?thread=legacy")
+        assert legacy["sessions"][0]["title"]=="Legacy note" and legacy["sessions"][0]["metadata"]["titleLocked"]
+        assert legacy["messages"][0]["prompt"]=="old"
         with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=3) as response:
             health = json.load(response)
             hub_id=str(uuid.UUID(health["hubId"]))
@@ -1660,6 +1667,8 @@ print('visible text')
         hub.terminate()
         hub.wait(timeout=5)
         hub=start_hub()
+        assert api("/api/sessions/legacy")["session"]["metadata"]["summary"]==dict(text="Legacy note")
+        assert api(rename,peers)["session"]["metadata"]["summary"]==dict(text="Summary-marker")
         assert [register_reply(local) for local in receipt_keys]==answered
         merged=api("poll",worker,poll)
         assert merged["id"]=="hapi-receipt:"+answered[0]["id"]
