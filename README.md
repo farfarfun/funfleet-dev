@@ -23,7 +23,7 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 
 选择在线机器和 Agent 后发送消息。点选历史会话可以续聊，点「新会话」开启独立上下文。侧栏支持搜索、筛选、置顶、改名、归档与恢复。归档后可以删除 Hub 上的记录，执行机保留的原生记录需单独管理。首次升级前请备份数据库。
 
-Codex 使用只读沙箱，Claude Code 不启用内置工具，Pi 禁用工具、扩展和 MCP。可选的 ACP 接入在 Runner 启动前配置，例如：
+Codex 使用只读沙箱，Claude Code 默认不启用内置工具，Pi 禁用工具、扩展和 MCP。可选的 ACP 接入在 Runner 启动前配置，例如：
 
     export FUNFLEET_ACP='["opencode","kimi"]'
 
@@ -110,7 +110,7 @@ Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小�
 
 设置 FUNFLEET_CODEX_APP_SERVER=1 后再启动 Runner，可改用 Codex app-server。默认仍走 exec。两种方式均限制为只读。交互模式拒绝提升工具权限，支持回答非敏感问题，等待回答的时间计入任务时限。切勿把密钥填入回答框。
 
-Claude 可设置 FUNFLEET_CLAUDE_CONTROL=1 使用双向 JSON 控制通道。工具仍禁用。Codex app-server 启用后会尝试发现可用模型。快速模式由用户单轮选择，可能产生额外费用。
+Claude 可设置 FUNFLEET_CLAUDE_CONTROL=1 使用双向 JSON 控制通道，仅启用 AskUserQuestion 单选与文本问答。Codex app-server 启用后会尝试发现可用模型。快速模式由用户单轮选择，可能产生额外费用。
 
 ## 会话后台任务
 

@@ -179,6 +179,8 @@ else:
         for encoded,namespace in [(owner_jwt,"default"),(team_jwt,"team")]:
             claims=json.loads(base64.urlsafe_b64decode(encoded.split(".")[1]+"=="))
             assert claims["ns"]==namespace and claims["exp"]-claims["iat"]==14400
+        assert api("fleet",owner_jwt)["readScope"]==api("fleet",admin)["readScope"]
+        assert api("fleet",team_jwt)["readScope"]!=api("fleet",admin)["readScope"]
         assert len(api("fleet",owner_jwt)["sessions"])==1
         assert not api("fleet",team_jwt)["sessions"]
         assert api("fleet",owner_jwt)["owner"] and not api("fleet",team_jwt)["owner"]
