@@ -220,7 +220,7 @@ max_context_size = 200000
                   enabled_providers=["anthropic"], provider={"anthropic":{"options":{"baseURL":url+"/v1", "apiKey":"fixture"}}})
     env = dict(HOME=tmp,FUNFLEET_WORKTREE_ROOT=pool, FUNFLEET_ACP='["kimi","opencode"]', OPENCODE_CONFIG_CONTENT=json.dumps(config),
                OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_AUTOUPDATE="1",
-                FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
+                FUNFLEET_USER_SUGGESTIONS="1", FUNFLEET_PROJECT="1", FUNFLEET_WORKSPACES=json.dumps({"docs":str(repo)}), PATH=os.environ["PATH"], FUNFLEET_RUNNER_TOKEN=node,
                CODEX_HOME=str(home), ANTHROPIC_API_KEY="fixture", ANTHROPIC_BASE_URL=url,
                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_AUTOUPDATER="1")
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
@@ -262,7 +262,14 @@ max_context_size = 200000
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_text("not sent")
         (repo/".claude/commands/link.md").symlink_to(tracked)
-        for name,choice in [("codex","$format"),("claude","/build\0/qa:test\0/review:pr:start")]:
+        for path in (".codex/skills/private-skill/SKILL.md",".agents/skills/format/SKILL.md",
+                     ".claude/commands/personal/check.md",".claude/skills/review/SKILL.md"):
+            file=Path(tmp)/path
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.write_text("private contents")
+        (Path(tmp)/".claude/commands/linked").symlink_to(repo/".claude/commands")
+        (home/"skills/link").symlink_to(home/"skills/private-skill")
+        for name,choice in [("codex","$format\0$private-skill"),("claude","/build\0/personal:check\0/qa:test\0/review\0/review:pr:start")]:
             choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
             assert choices["success"] and choices["output"]==choice,choices
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
