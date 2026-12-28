@@ -750,7 +750,11 @@ else:
                 raise AssertionError("source changed while forking")
             except urllib.error.HTTPError as exc:
                 assert exc.code==409 and json.load(exc)["code"]=="boundary_moved"
-        assert api("fleet?thread="+copy)["messages"][0]["canRewind"]
+        latest=api("fleet?thread="+copy)["messages"][0]
+        assert latest["canRewind"] and latest["canForkLatest"]
+        older=api(f'fleet?thread={copy}&before={latest["seq"]+1}')["messages"]
+        assert older[0]["canForkBefore"] and older[0]["canRewind"] and "canForkLatest" not in older[0]
+        assert "canForkBefore" not in older[1] and "canRewind" not in older[1]
         api("poll",other,poll)
         assert "canForkLatest" not in api("fleet?thread="+copy)["messages"][0]
         api("sessions/"+copy,admin,dict(archived=True))
