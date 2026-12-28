@@ -82,7 +82,7 @@ Claude 双向模式仅开放初始化、消息、上下文查询，工具请求�
 
 [后台任务管理](https://github.com/farfarfun/funfleet-dev/actions/runs/52223958319) 验证命令行登记、修改、清除、过期心跳清理及 Flutter 交互。会话分支仅复制可见文本，附件和图片历史拒绝复制。尚未验证原生回退、工具观察、跨机迁移或原工作树内分支。
 
-命令及技能提示仅使用 Git 工作目录中的文件名，支持 Codex 项目技能、Claude 项目命令和技能、Copilot prompt 文件。用户目录、插件与内置命令、远程执行效果未验证。
+命令及技能提示仅使用 Git 工作目录中的文件名，支持 Codex 项目技能、Claude 项目命令和技能、Copilot prompt 文件。Codex 内置命令新增 help、status、model、effort、reasoning 和本轮 fast，12 个终端专属命令显示提示且保留草稿，待 CI。用户目录、插件、其他内置命令和远程执行效果未验证。
 
 Actions 52224882658 和 52225088544 已通过分支、项目命令及技能提示集成检查。094、098 新增任务级凭据及 MCP 标准输入输出，限同组查询和自身改名。Actions 52225804949 的 smoke 步骤已验证跨组隔离、结束失效、协议交互。Actions 52227866937 验证 Codex 0.154.0 app-server 自动注册、延迟发现并调用 list_peers，回环模型收到结果。其他 Agent 自动注册、授权发送与派生尚未验证。
 
