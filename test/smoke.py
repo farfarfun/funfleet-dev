@@ -577,16 +577,16 @@ else:
         api(path, method="DELETE")
         assert not api(history)["messages"]
         assert not api(notes)["entries"]
-        def terminal_decide(thread,runner,request,action):
+        def terminal_decide(thread,runner,request,action,user=admin):
             key=request["key"]
             outcome=subprocess.run([binary,"resume",thread],
                 input=f"/allow wrong-key\n{action.format(key=key)}\n/exit\n",
-                env={"FUNFLEET_TOKEN":admin,"FUNFLEET_RUNNER_TOKEN":runner},
+                env={"FUNFLEET_TOKEN":user,"FUNFLEET_RUNNER_TOKEN":runner},
                 capture_output=True,text=True,timeout=12)
             assert outcome.returncode==0 and "does not match" in outcome.stderr and "Decision rejected" not in outcome.stderr,outcome
             pending=[json.loads(line)["approval"] for line in outcome.stdout.splitlines() if '"approval"' in line]
             assert pending and pending[0]["key"]==key
-            assert not api("fleet?thread="+thread)["terminalControlled"]
+            assert not api("fleet?thread="+thread,user)["terminalControlled"]
         acp_root = str(uuid.uuid4())
         for allow in [True, False]:
             msg = dict(task,id=acp_root,agent="opencode",model="test-v2",effort="medium")
@@ -1478,6 +1478,13 @@ print('visible text')
         assert entry["localId"]==merged["id"] and entry["content"]["meta"]["sentFrom"]=="hapi-system"
         receipt_turn=api("fleet?thread="+sibling,peers)["messages"][0]
         assert receipt_turn["localId"]==merged["id"] and receipt_turn["sentFrom"]=="hapi-system"
+        def answer_system_turn(thread,turn):
+            ask=dict(key=str(uuid.uuid4()),question=True,details='{"question":"Next step?"}')
+            update=dict(poll,progress=dict(id=turn["id"],output="",ask=ask))
+            assert api("poll",worker,update)["allow"] is None
+            terminal_decide(thread,worker,ask,"/answer {key} Continue with review",peers)
+            assert api("poll",worker,update)==dict(key=ask["key"],allow=True,answer="Continue with review")
+        answer_system_turn(sibling,merged)
         api("poll",worker,dict(poll,report=dict(first_report,id=merged["id"])))
         hub.terminate()
         hub.wait(timeout=5)
@@ -1637,6 +1644,7 @@ print('visible text')
         assert wake["resume"]==first_report["resume"] and wake["id"].startswith("job-wake:")
         assert wake["prompt"]=='Background job "offline" failed.\nJob detail (data): "stage 2"\nverify stage'
         assert api("fleet?thread="+leader,peers)["messages"][0]["sentFrom"]=="hapi-system"
+        answer_system_turn(leader,wake)
         stale_key=str(uuid.uuid4())
         details=dict(id='["request_user_input_async","fixture",0]',question="Continue?",isBlocking=False)
         question=dict(key=stale_key,question=True,details=json.dumps(details))
