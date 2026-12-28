@@ -3,14 +3,48 @@ set -euo pipefail
 apk=mobile/build/app/outputs/flutter-apk/app-debug.apk
 package=$(apkanalyzer manifest application-id "$apk")
 adb install -r "$apk"
+source test/maestro.sh
+adb shell pm revoke "$package" android.permission.CAMERA
+adb shell pm set-permission-flags "$package" android.permission.CAMERA user-fixed
 adb shell am force-stop "$package"
 link='funfleet://bind?hub=https%3A%2F%2Fhub.example&code=ffpair1.00000000-0000-4000-8000-000000000000.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 for mode in cold warm; do
+  if [[ $mode == warm ]]; then link=${link/hub.example/warm.example}; fi
   result=$(adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '$link'")
   grep -F 'Status: ok' <<<"$result"
   grep -F "Activity: $package/" <<<"$result"
-  sleep 3
-  adb shell pidof "$package" | grep -E '[0-9]+'
-  adb shell input keyevent KEYCODE_HOME
+  cat > "$RUNNER_TEMP/pairing.yaml" <<EOF
+appId: $package
+---
+- extendedWaitUntil:
+    visible: "(?s).*${mode/cold/hub}[.]example.*"
+    timeout: 45000
+- assertVisible: "填入配对码"
+- tapOn: "取消"
+- extendedWaitUntil:
+    visible: "连接 Hub"
+    timeout: 20000
+EOF
+  "$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/pairing.yaml"
+  pid=$(adb shell pidof "$package")
+  [[ -n $pid ]]
+  if [[ $mode == cold ]]; then
+    cold_pid=$pid
+    adb shell input keyevent KEYCODE_HOME
+  else
+    [[ $pid == "$cold_pid" ]]
+  fi
   echo "Opened pairing URI on $mode launch"
 done
+
+cat > "$RUNNER_TEMP/denied.yaml" <<EOF
+appId: $package
+---
+- tapOn: "扫描配对二维码"
+- extendedWaitUntil:
+    visible: "(?s).*相机不可用.*"
+    timeout: 20000
+- back
+- assertVisible: "连接 Hub"
+EOF
+"$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/denied.yaml"

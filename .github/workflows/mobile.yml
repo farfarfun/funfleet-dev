@@ -1,5 +1,11 @@
 name: FunFleet mobile previews
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      android_only:
+        description: Run only the Android build and emulator
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -7,16 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            platform: android
-            artifact: funfleet-android-debug
-            file: build/app/outputs/flutter-apk/app-debug.apk
-          - os: macos-26
-            platform: ios
-            artifact: funfleet-ios-unsigned
-            file: Runner.app.zip
-    runs-on: ${{ matrix.os }}
+        platform: ${{ fromJSON(inputs.android_only && '["android"]' || '["android","ios"]') }}
+    runs-on: ${{ matrix.platform == 'android' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
@@ -78,8 +76,8 @@ jobs:
           ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
       - uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.artifact }}
-          path: mobile/${{ matrix.file }}
+          name: ${{ matrix.platform == 'android' && 'funfleet-android-debug' || 'funfleet-ios-unsigned' }}
+          path: mobile/${{ matrix.platform == 'android' && 'build/app/outputs/flutter-apk/app-debug.apk' || 'Runner.app.zip' }}
           if-no-files-found: error
       - name: Enable Android emulator acceleration
         if: matrix.platform == 'android'
