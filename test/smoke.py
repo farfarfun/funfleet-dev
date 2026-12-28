@@ -847,6 +847,11 @@ else:
         turn_id=str(uuid.uuid4())
         report=dict(id=copy,success=True,output="remote",resume=native_id,codex_turn=turn_id)
         api("poll",other,dict(snapshot_poll,report=report))
+        try:
+            api("/api/machines/beta/paths/exists",admin,dict(paths=["default"]))
+            raise AssertionError("old Runner accepted path queries")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
         base=f"/api/sessions/{copy}"
         preview=api(base+"/fork-preview",admin,dict(intent="current"))
         assert preview["boundary"]["nativeTurnId"]==turn_id

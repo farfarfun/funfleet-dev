@@ -616,6 +616,23 @@ context_window = 200000
         (repo/".claude/commands/build.md").write_text('---\ndescription: "Build project"\n---\nprivate body')
         (repo/".claude/commands/qa/test.md").write_text('---\ndescription: incomplete')
         (repo/".claude/commands/link.md").symlink_to(tracked)
+        exists="/api/machines/test/paths/exists"
+        deleted=repo/"deleted.md"
+        deleted.touch()
+        subprocess.run(["git","add","deleted.md"],cwd=repo,check=True)
+        deleted.unlink()
+        paths={"docs":True,"docs/.claude/":True,"docs/file with spaces.md":True,
+               "docs/private.txt":False,"docs/.claude/commands/link.md":False,
+               "docs/deleted.md":False,"unknown":False,"docs/.git/config":False,
+               "docs/file with spaces.md/":False,"default/example.txt":True}
+        assert api(exists,dict(paths=list(paths)))==dict(exists=paths,outsideWorkspaceRoots=["unknown"])
+        subprocess.run(["git","update-index","--force-remove","deleted.md"],cwd=repo,check=True)
+        for invalid in ([],["docs/../default"],["/tmp"],["docs"]*1001):
+            try:
+                api(exists,dict(paths=invalid))
+                raise AssertionError("invalid path batch accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
         for path in (".codex/skills/private-skill/SKILL.md",".agents/skills/format/SKILL.md",
                      ".claude/commands/personal/check.md",".claude/skills/review/SKILL.md"):
             file=Path(tmp)/path

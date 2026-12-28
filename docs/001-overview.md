@@ -165,7 +165,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 118 新增 Codex 空闲会话 /service-tier，要求在线 Runner 声明 codex_tiers。主动选择 fast 后续聊和自动唤醒可能产生额外费用，standard 清除快速模式。52389004919 的冒烟和 Flutter 已通过，真实 app-server 续聊、在线服务层级和计费未验。
 
-118 新增机器 list-directory，路径从登记的 Git 工作区别名开始，要求启用 FUNFLEET_PROJECT。默认隐藏点文件，仅列 Git 索引和未忽略的未跟踪路径，不含空目录，索引可能保留已删除路径。真实 Runner 待验。
+118 新增机器 list-directory，路径从登记的 Git 工作区别名开始，要求启用 FUNFLEET_PROJECT。默认隐藏点文件，仅列 Git 索引和未忽略的未跟踪路径，不含空目录，索引可能保留已删除路径。真实 Runner 待验。 新增 paths/exists，限启用项目查询的新 Unix Runner，每批 1 至 1000 个路径，按工作区别名检查 Git 可见路径并拒绝跟随符号链接。空目录、忽略文件不可见，旧 Runner 拒绝和真实路径查询待验。
 
 014、107 iOS 已通过无签名构建，52380986829 模拟器打开链接后未看到配对页面，新增重试及超时诊断，配对仍待验。
 
