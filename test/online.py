@@ -19,6 +19,27 @@ binary = Path("target/debug/funfleet").resolve()
 access, node = uuid.uuid4().hex, uuid.uuid4().hex
 
 
+def messages_stream(source,model):
+    events=(json.loads(line[5:]) for line in source.splitlines() if line.startswith(b"data:") and line[5:].strip().startswith(b"{"))
+    result=next(event["response"] for event in events if event.get("type")=="response.completed")
+    text="".join(block["text"] for item in result["output"] if item["type"]=="message"
+                 for block in item["content"] if block["type"]=="output_text")
+    if not text:
+        raise ValueError("No online output")
+    usage=result["usage"]
+    def event(kind,**fields):
+        return f"event: {kind}\ndata: {json.dumps(dict(type=kind,**fields))}\n\n"
+    return "".join([
+        event("message_start",message=dict(id=result["id"],model=model,type="message",role="assistant",content=[],
+              stop_reason=None,stop_sequence=None,usage=dict(input_tokens=usage["input_tokens"],output_tokens=0))),
+        event("content_block_start",index=0,content_block=dict(type="text",text="")),
+        event("content_block_delta",index=0,delta=dict(type="text_delta",text=text)),
+        event("content_block_stop",index=0),
+        event("message_delta",delta=dict(stop_reason="end_turn",stop_sequence=None),usage=dict(output_tokens=usage["output_tokens"])),
+        event("message_stop"),
+    ]).encode()
+
+
 class Gateway(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -35,18 +56,26 @@ class Gateway(BaseHTTPRequestHandler):
             return
         self.server.status = -1
         body = json.loads(raw)
-        # Exercise the gateway's Messages translation for CLIs using Anthropic wire format.
-        body["model"] = models["codex"]
-        body.pop("output_config", None)
-        print("Upstream model",body["model"],flush=True)
         headers = {"Content-Type":"application/json", "Authorization":"Bearer "+key}
+        translate = path == "/v1/messages" and os.environ["CHECK"]=="responses"
+        if translate:
+            # Text-only wire conversion. The user input must come from the CLI.
+            text=body["messages"][-1]["content"]
+            if isinstance(text,list):
+                text="\n".join(block["text"] for block in text if block["type"]=="text")
+            if self.server.marker not in text:
+                self.send_error(400)
+                return
+            body={"model":models["codex"],"stream":True,"store":False,"instructions":"Respond briefly.",
+                  "input":[{"role":"user","content":[{"type":"input_text","text":text}]}]}
+            path="/v1/responses"
         if path == "/v1/messages":
-            headers["anthropic-version"] = "2023-06-01"
-            headers["x-api-key"] = key
-            body["max_tokens"] = 128
-            body.pop("thinking", None)
+            headers["anthropic-version"]="2023-06-01"
+            headers["x-api-key"]=key
+            body["max_tokens"]=128
+            body.pop("thinking",None)
         else:
-            body["max_output_tokens"] = 256
+            body["max_output_tokens"]=256
         print("Request", path, flush=True)
         client = http.client.HTTPSConnection("ai.farfarfun.com",timeout=55)
         try:
@@ -67,6 +96,9 @@ class Gateway(BaseHTTPRequestHandler):
                 for reason in (b"insufficient",b"quota",b"model_not_found",b"no available",b"unsupported",b"overloaded",b"rate_limit",b"invalid_request"):
                     if reason in data.lower():
                         print("Provider code",reason.decode(),flush=True)
+            if translate and res.status==200:
+                data=messages_stream(data,models["codex"])
+                print("Transport Responses to Messages",flush=True)
             self.send_response(res.status)
             self.send_header("Content-Type",res.getheader("Content-Type","application/json"))
             self.end_headers()
@@ -127,7 +159,7 @@ stream_max_retries = 0
     try:
         available=wait_for(lambda: api("fleet")["machines"])[0]["agents"]
         for agent,model in models.items():
-            if os.environ["CHECK"] not in ("all",agent) and not (os.environ["CHECK"]=="anthropic" and agent in ("claude","pi")):
+            if os.environ["CHECK"] not in ("all",agent) and not (os.environ["CHECK"] in ("responses","anthropic") and agent in ("claude","pi")):
                 continue
             print("Checking",agent,model,flush=True)
             if agent not in available:

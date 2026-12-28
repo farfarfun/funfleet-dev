@@ -5,7 +5,7 @@ on:
       check:
         description: Online validation
         type: choice
-        options: [catalog, codex, claude, pi, anthropic, all]
+        options: [catalog, codex, claude, pi, anthropic, responses, all]
         default: catalog
 permissions:
   contents: read
