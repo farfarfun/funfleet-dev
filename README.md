@@ -49,9 +49,9 @@ DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLE
 
 由 FarFarFun 维护，更多项目见 https://github.com/farfarfun 。
 
-### 查询 Pi 模型
+### 查询 Claude 和 Pi 模型
 
-在安装 Pi 的 Runner 启用 Pi 和 `FUNFLEET_PROJECT=1`。在新建或续聊的模型设置里点“查询 Pi 可用模型”，按 `provider/modelId` 选择。Hub 缓存结果 60 秒。查询不会启动对话。手动填写时，高级思考等级需要对应模型已声明支持。
+在可信的 Git 工作区配置 `FUNFLEET_PROJECT=1` 并安装对应 CLI。Claude 查询从用户主目录初始化，只加载用户配置，禁用钩子和 MCP。在新建或续聊的模型设置里点“查询 Pi 可用模型”，按 `provider/modelId` 选择。Hub 缓存结果 60 秒。查询不会启动对话。手动填写时，高级思考等级需要对应模型已声明支持。
 
 ## 终端会话操作
 
@@ -94,7 +94,9 @@ Runner 启动参数指定默认项目，控制台使用 default 标识。可设�
     export FUNFLEET_WORKSPACES='{"docs":"/srv/projects/docs","api":"/srv/projects/api"}'
     export FUNFLEET_PARALLEL=2
 
-目录必须是当前执行机已存在的绝对路径。Hub 只能选取 Runner 登记的名称。续聊固定原目录，不要将原名称改指其他项目。机器菜单里的 Git 查看仅针对默认项目。默认同时运行一个任务，可配置 1 至 4 个。不同会话可能同时访问同一目录，有写入能力时请使用隔离目录。同一会话的多条消息始终串行处理。
+也可用 `funfleet runner start --workspace-root /srv/projects/api --workspace-root /srv/projects/docs`。同样支持 start-sync、等号写法和用户主目录缩写。显式指定后只登记这些目录，忽略 FUNFLEET_WORKSPACES。按规范路径去重后，依次命名为 default、root-2、root-3 等，最多 64 个。请保持顺序不变，避免旧会话续聊时进入其他项目。
+
+FUNFLEET_WORKSPACES 中的目录必须是当前执行机已存在的绝对路径。Hub 只能选取 Runner 登记的名称。续聊固定原目录，不要将原名称改指其他项目。机器菜单里的 Git 查看仅针对默认项目。默认同时运行一个任务，可配置 1 至 4 个。不同会话可能同时访问同一目录，有写入能力时请使用隔离目录。同一会话的多条消息始终串行处理。
 
 ## 会话组和引用
 

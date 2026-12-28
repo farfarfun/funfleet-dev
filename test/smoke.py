@@ -1317,7 +1317,7 @@ else:
         peer = cli("spawn-peer", "--name=peer-fixture", "--agent=codex", "--machine=alpha", "--wait=3.5",
                    "--message-file=-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
-        for command in ["ping-peer","inspect-peer","search-peers","spawn-peer"]:
+        for command in ["ping-peer","inspect-peer","search-peers","spawn-peer","runner","terminal","job","hub","doctor","resume","import","mcp"]:
             assert command in subprocess.check_output([binary,command,"--help"],env={},text=True,timeout=5)
         assert cli("inspect-peer","--limit=1",peer[:8])["session"]["thread"]==peer
         assert cli("search-peers","--limit=1","--","--unknown","words")==[]
@@ -1862,7 +1862,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
 """)
         agy.chmod(0o700)
         subprocess.run(["git","init","-q",directory],check=True)
-        processes.append(subprocess.Popen([binary,"runner","start-sync",directory],
+        processes.append(subprocess.Popen([binary,"runner","start-sync","--workspace-root="+directory],
             cwd=directory,env={"FUNFLEET_RUNNER_TOKEN":other,"PATH":directory,"FUNFLEET_PROJECT":"1","FUNFLEET_AGENT_QUOTAS":"1","FUNFLEET_ACP":json.dumps(["antigravity"]),"FUNFLEET_CODEX_APP_SERVER":"1","FUNFLEET_TOOL_DETAILS":"1"}))
         until(lambda:any(m["name"]=="beta" and m["online"] and m["codexModels"]==["gpt-5.4"] for m in api("fleet")["machines"]))
         models=api("/api/machines/beta/claude-models")
@@ -3308,14 +3308,23 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             result=json.load(exc)
             assert result["code"]=="session_export_too_large" and result["estimatedBytes"]>result["maxBytes"]==104857600
         state=Path(directory)/"service-state"
+        service_env=dict(FUNFLEET_RUNNER_TOKEN=worker,PATH=directory,HOME=directory,FUNFLEET_STATE_DIR=str(state),
+            FUNFLEET_WORKSPACES=json.dumps({"legacy":directory}))
         def service(*args):
-            return subprocess.check_output([binary,"runner",*args],cwd=directory,text=True,timeout=25,
-                env={"FUNFLEET_RUNNER_TOKEN":worker,"PATH":directory,"FUNFLEET_STATE_DIR":str(state)}).strip()
+            return subprocess.check_output([binary,"runner",*args],cwd=directory,text=True,timeout=25,env=service_env).strip()
+        def registered_roots():
+            return next((m["metadata"]["workspaceRoots"] for m in api("/api/machines",peers)["machines"] if m["id"]=="alpha"),[])
+        for flags in [("--workspace-root",),("--workspace-root=",),("--workspace-root","--unknown"),
+                      ("--workspace-root","missing-folder"),("--workspace-root","funfleet.sqlite"),(directory,"--workspace-root",directory)]:
+            rejected=subprocess.run([binary,"runner","start",*flags],cwd=directory,env=service_env,capture_output=True,timeout=5)
+            assert rejected.returncode==1 and not (state/"runner.ready").exists()
         try:
             assert "started" in service("start",directory)
             assert (state/"runner.ready").is_file()
             assert service("logs")==str(state/"runner.log")
-            assert "started" in service("start",directory)
+            until(lambda:registered_roots()==["default","legacy"])
+            assert "started" in service("start","--workspace-root","~","--workspace-root=~/docs","--workspace-root",".")
+            until(lambda:registered_roots()==["default","root-2"])
             assert "stopped" in service("stop")
             assert not (state/"runner.ready").exists()
             log=(state/"runner.log").read_text()
