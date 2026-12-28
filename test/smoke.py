@@ -1471,6 +1471,32 @@ print('visible text')
         except urllib.error.HTTPError as exc:
             assert exc.code==403
         api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
+        interactive=dict(legacy,interactive=True)
+        def queue_terminal_input():
+            assert "input" not in api(screen,admin,interactive,"PUT",headers=auth)
+            challenge=api(screen)["challenge"]
+            assert api(screen+"/input",admin,dict(code=legacy["share"],challenge=challenge,input=dict(key="Enter")))["queued"]
+        def check_terminal_reset():
+            try:
+                api(screen)
+                raise AssertionError("stale terminal frame survived lifecycle change")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==404
+            assert "input" not in api(screen,admin,interactive,"PUT",headers=auth)
+            api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
+        queue_terminal_input()
+        api("sessions/"+peer+"/terminal",admin,{},headers=auth)
+        try:
+            api(screen,admin,interactive,"PUT",headers=auth)
+            raise AssertionError("queued input delivered under local control")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+        assert api(f"/api/sessions/{peer}/switch",owner_jwt,{})["ok"]
+        check_terminal_reset()
+        queue_terminal_input()
+        api(f"/api/sessions/{peer}/archive",admin,{})
+        api("sessions/"+peer,admin,dict(archived=False))
+        check_terminal_reset()
         # Keep the real server separate from any existing tmux server on the runner.
         tmux_env=dict(PATH="/usr/bin:/bin",HOME=directory,TMUX_TMPDIR=directory,LANG="C.UTF-8")
         target=subprocess.check_output(["tmux","-f","/dev/null","new-session","-d","-P","-F","#{pane_id}",
@@ -1756,7 +1782,11 @@ print('visible text')
         current=api(route)
         assert len(current["sessions"])==3
         assert [t for r in current["sessions"] for t in r["tasks"]]==[nested["id"]]
+        queue_terminal_input()
         api(route,admin,current)
+        api("sessions/"+peer,admin,dict(archived=False))
+        check_terminal_reset()
+        api("sessions/"+peer,admin,dict(archived=True))
         assert {r["thread"] for r in api("fleet?archived=true")["sessions"]}=={peer,child,nested["id"]}
         assert cli("inspect-peer",nested["id"])["session"]["state"]=="cancelled"
         api("sessions/"+peer,method="DELETE")

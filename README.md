@@ -49,6 +49,10 @@ DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLE
 
 由 FarFarFun 维护，更多项目见 https://github.com/farfarfun 。
 
+### 查询 Pi 模型
+
+在安装 Pi 的 Runner 启用 Pi 和 `FUNFLEET_PROJECT=1`。在新建或续聊的模型设置里点“查询 Pi 可用模型”，按 `provider/modelId` 选择。Hub 缓存结果 60 秒。查询不会启动对话。手动填写时，高级思考等级需要对应模型已声明支持。
+
 ## 终端会话操作
 
 在持有控制台令牌 FUNFLEET_TOKEN 的可信终端执行。远端连接使用 FUNFLEET_URL 指定 Hub 的 HTTPS 地址。命令以 JSON 输出，使用 thread 字段续聊。每次列表查询及会话检查最多返回最近 40 条。新建与发送返回 Hub 入队确认，执行结果通过 inspect-peer 获取。
@@ -190,3 +194,34 @@ Hub 默认只监听 127.0.0.1:7310。已配置 Cloudflare 具名隧道的操作�
 ### 本机听写
 
 受支持的桌面浏览器在 HTTPS 或本机安全页面显示麦克风按钮。点击或按 Ctrl/Cmd+Shift+D 开始和停止，使用浏览器当前语言的本地语言包，切到后台或切换会话时取消。没有语言包时不会转用云服务。结果仅插入草稿，请核对后再发送。
+
+
+### 共享 Unix 终端
+
+在会话对应的执行机安装 tmux，在单独的可信终端设置 `FUNFLEET_TOKEN` 和该机的 `FUNFLEET_RUNNER_TOKEN`。用 `tmux list-panes -a -F '#{pane_id}'` 查询编号，例如 %3。
+
+```sh
+funfleet terminal 会话ID --share-tmux %3 --color
+```
+
+默认只读。同空间的用户能看到当前屏幕，每秒更新一次。请先清除敏感信息。按 Ctrl+C 停止共享，异常中断后 Hub 在 6 秒内停止提供旧画面。
+
+需要远程输入时，可在上面的命令末尾加 `--allow-input`，或从当前目录新建专用终端。
+
+```sh
+funfleet terminal 会话ID --new-tmux --allow-input
+```
+
+仅在信任 Hub、执行机和传输通道时启用。远程输入可用当前系统账号执行命令，授权最长 15 分钟。专用终端使用独立 tmux 服务和 /bin/sh，仍能访问本机文件。不要记录或转发终端显示的临时码。输入可能出现在屏幕、进程参数和历史记录中，请勿输入密码。
+
+在客户端填写临时码，发送单行文字（最多 1024 字节），核对屏幕后单独发送 Enter。“已排队”不保证送达。按键菜单也可调整窗口大小或停止共享。正常停止会关闭专用终端，已有面板则保留。强制结束 CLI 后专用服务可能仍在运行。
+
+### 浏览器录音转写
+
+在支持 WebM Opus 的安全页面点击“录音转写”，授权麦克风后最多录制 60 秒。取消或隐藏页面会丢弃录音。停止后确认上传并选择转写服务，音频才会经 Hub 交给所选服务，可能产生费用。结果写入草稿。
+
+### Telegram 私聊
+
+在 Hub 设置 `TELEGRAM_BOT_TOKEN`、`FUNFLEET_TELEGRAM_WEBAPP_URL`（HTTPS 根地址）和 `FUNFLEET_TELEGRAM_WEBHOOK_SECRET`（32 至 256 位字母、数字、下划线或短横线）。在 Telegram 配置指向 `/api/telegram/webhook` 的 webhook，并将相同的密钥设为 secret_token。
+
+私聊使用 `/start` 或 `/app` 打开小程序。绑定后用 `/pending` 查看当前空间待审批与待回答数量，具体操作在小程序中完成。更换空间访问令牌后需在原空间重新绑定。请勿向机器人发送访问令牌。
