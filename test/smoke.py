@@ -1,6 +1,7 @@
 """Run on GitHub Actions with an isolated mock agent and temporary database."""
 import json
 import os
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -36,11 +37,30 @@ def until(condition):
 
 with tempfile.TemporaryDirectory() as directory:
     mock = Path(directory) / "codex"
-    mock.write_text("""#!/bin/sh
-[ "$1" = --version ] && exit 0
-[ -z "$FUNFLEET_RUNNER_TOKEN" ] || exit 1
-/bin/cat
+    mock.write_text("""#!/usr/bin/python3
+import json, os, sys, time
+if sys.argv[1] == "--version":
+    sys.exit()
+assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
+prompt = sys.stdin.read()
+key = "12345678-1234-1234-1234-123456789abc"
+if prompt == "second":
+    assert sys.argv[-3:] == ["resume", key, "-"]
+if sys.argv[0].endswith("claude"):
+    assert "--tools" in sys.argv
+    print(json.dumps(dict(type="result", session_id=key, result=prompt, is_error=False)))
+else:
+    assert "read-only" in sys.argv
+    print(json.dumps(dict(type="thread.started", thread_id=key)))
+    print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=prompt))), flush=True)
+    if prompt == "slow":
+        time.sleep(60)
 """)
+    (Path(directory) / "claude").symlink_to(mock)
+    with sqlite3.connect(Path(directory) / "funfleet.sqlite") as db:
+        db.execute("CREATE TABLE sessions(id TEXT PRIMARY KEY,machine TEXT,agent TEXT,prompt TEXT,"
+                   "state TEXT DEFAULT 'queued',created INTEGER DEFAULT(unixepoch()),started INTEGER,output TEXT DEFAULT '')")
+        db.execute("INSERT INTO sessions(id,machine,agent,prompt,state) VALUES('legacy','alpha','codex','old','done')")
     mock.chmod(0o755)
     processes = []
     try:
@@ -62,7 +82,37 @@ with tempfile.TemporaryDirectory() as directory:
             cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "PATH": directory}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
         sessions = api("fleet")["sessions"]
-        assert len(sessions) == 1 and sessions[0]["output"] == task["prompt"]
+        assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
+        assert sessions[1]["thread"] == "legacy"
+        root = task["id"]
+        path = "sessions/" + root
+        history = "fleet?thread=" + root
+        second = dict(task, thread=root, id=str(uuid.uuid4()), prompt="second")
+        try:
+            api("sessions", admin, dict(second, machine="beta"))
+            raise AssertionError("cross-machine resume")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 409
+        api("sessions", admin, second)
+        until(lambda: api(history)["messages"][0]["state"] == "done")
+        assert [m["output"] for m in api(history)["messages"]] == ["second", task["prompt"]]
+        api(path, admin, dict(title="Rename", pinned=True))
+        assert api("fleet?q=rename")["sessions"][0]["pinned"] == 1
+        api(path, admin, dict(archived=True))
+        assert api("fleet?archived=true")["sessions"][0]["thread"] == root
+        api(path, admin, dict(archived=False, pinned=False))
+        slow = dict(second, id=str(uuid.uuid4()), prompt="slow")
+        api("sessions", admin, slow)
+        until(lambda: api(history)["messages"][0]["output"] == "slow")
+        assert api(history)["messages"][0]["state"] == "running"
+        api("sessions/" + slow["id"] + "/cancel", admin, {})
+        assert api(history)["messages"][0]["state"] == "cancelled"
+        later = dict(second, id=str(uuid.uuid4()), scheduled=int(time.time()) + 3600)
+        api("sessions", admin, later)
+        api("sessions", admin, dict(task, id=str(uuid.uuid4()), agent="claude", prompt="claude reply"))
+        until(lambda: api("fleet")["sessions"][0]["output"] == "claude reply")
+        assert api(history)["messages"][0]["state"] == "queued"
+        api("sessions/" + later["id"] + "/cancel", admin, {})
     finally:
         for process in reversed(processes):
             process.terminate()
