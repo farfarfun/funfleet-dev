@@ -220,8 +220,19 @@ else:
         import threading
         from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
         translated_inputs=[]
+        recordings=[]
         class Translator(BaseHTTPRequestHandler):
             def do_POST(self):
+                if self.path=="/v1/audio/transcriptions":
+                    assert self.headers["Authorization"]=="Bearer voice-fixture"
+                    raw=self.rfile.read(int(self.headers["Content-Length"]))
+                    recordings.append(raw)
+                    assert b"private.wav" not in raw and b"audio.wav" in raw and b"voice-model" in raw
+                    assert b"zh-CN" in raw and b"recording" in raw
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(json.dumps(dict(text="录音草稿",language="zh",private="secret")).encode())
+                    return
                 assert self.headers["Authorization"]=="Bearer fixture"
                 payload=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 text=payload["messages"][-1]["content"]
@@ -236,6 +247,8 @@ else:
         translator=ThreadingHTTPServer(("127.0.0.1",0),Translator)
         threading.Thread(target=translator.serve_forever,daemon=True).start()
         hub_env={
+            "FUNFLEET_TRANSCRIPTION_URL":f"http://127.0.0.1:{translator.server_port}/v1/audio/transcriptions",
+            "FUNFLEET_TRANSCRIPTION_MODEL":"voice-model","FUNFLEET_TRANSCRIPTION_KEY":"voice-fixture",
             "FUNFLEET_TRANSLATION_URL":f"http://127.0.0.1:{translator.server_port}/v1/chat/completions",
             "FUNFLEET_TRANSLATION_MODEL":"fixture","FUNFLEET_TRANSLATION_KEY":"fixture",
             "FUNFLEET_MAX_UPLOAD_BYTES":"5242880",
@@ -250,6 +263,31 @@ else:
             until(lambda:api("fleet"))
             return processes[-1]
         hub=start_hub()
+        voice="/api/voice/transcription"
+        assert api(voice+"/providers")["providers"][0]["id"]=="openai-compatible"
+        assert api(voice+"/providers",team)["providers"]==[]
+        def transcribe(who,status,lang="zh-CN",mime="audio/wav",mode="standard",provider="openai-compatible"):
+            boundary=uuid.uuid4().hex
+            parts=[f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+                    for key,value in [("provider",provider),("mode",mode),("language",lang)]]
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="private.wav"\r\nContent-Type: {mime}\r\n\r\nrecording\r\n--{boundary}--\r\n')
+            request=urllib.request.Request("http://127.0.0.1:7310"+voice,data="".join(parts).encode(),
+                headers={"Authorization":"Bearer "+who,"Content-Type":"multipart/form-data; boundary="+boundary})
+            try:
+                with urllib.request.urlopen(request,timeout=5) as res:
+                    assert res.status==status and res.headers["cache-control"]=="no-store"
+                    assert json.load(res)==dict(text="录音草稿",language="zh")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status and b"voice-fixture" not in exc.read(),exc.code
+        transcribe(node,401)
+        transcribe(team,403)
+        transcribe(admin,400,lang="zh_CN")
+        transcribe(admin,400,mime="text/html")
+        transcribe(admin,400,mode="realtime")
+        transcribe(admin,400,provider="unknown")
+        assert not recordings
+        transcribe(admin,200)
+        assert len(recordings)==1
         legacy=api("fleet?thread=legacy")
         assert legacy["messages"][0]["prompt"]=="old"
         assert legacy["sessions"][0]["title"]=="old" and legacy["sessions"][0]["metadata"]["summary"] is None
