@@ -412,8 +412,8 @@ else:
         header="X-Telegram-Bot-Api-Secret-Token"
         hook_headers={header:hub_env["FUNFLEET_TELEGRAM_WEBHOOK_SECRET"]}
         chat=dict(id=12345,type="private")
-        incoming={"chat":chat,"from":dict(id=12345,is_bot=False),"text":"/start fixture"}
-        update=dict(update_id=1,message=incoming)
+        telegram_message={"chat":chat,"from":dict(id=12345,is_bot=False),"text":"/start fixture"}
+        update=dict(update_id=1,message=telegram_message)
         for headers in [{},{header:"x"*32}]:
             try:
                 api(hook,admin,update,headers=headers)
@@ -422,9 +422,9 @@ else:
                 assert exc.code==401
         for edit in [dict(chat=dict(chat,type="group")),dict(chat=dict(chat,id=3)),
                      {"from":dict(id=12345,is_bot=True)},dict(text="/unknown")]:
-            assert api(hook,"unused",dict(update,message=dict(incoming,**edit)),headers=hook_headers)=={}
+            assert api(hook,"unused",dict(update,message=dict(telegram_message,**edit)),headers=hook_headers)=={}
         for number,command in [(1,"/start fixture"),(2,"/app")]:
-            update=dict(update_id=number,message=dict(incoming,text=command))
+            update=dict(update_id=number,message=dict(telegram_message,text=command))
             response=api(hook,"unused",update,headers=hook_headers)
             assert response["method"]=="sendMessage" and response["chat_id"]==12345
             assert response["reply_markup"]["inline_keyboard"][0][0]["web_app"]==dict(url="https://hub.example/")
@@ -2182,7 +2182,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         tenants["peers"]["runners"]["target"]=transfer_runner
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
-        assert api(hook,"unused",dict(update_id=1,message=incoming),headers=hook_headers)=={}
+        assert api(hook,"unused",dict(update_id=1,message=telegram_message),headers=hook_headers)=={}
         assert api("poll",transfer_runner,poll) is None
         handoff=f"/api/sessions/{tree_id}/branch"
         transfer=dict(requestId=str(uuid.uuid4()),workspace="current",agent="codex",instruction="continue elsewhere")
