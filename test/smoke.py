@@ -379,6 +379,26 @@ else:
             cwd=directory, env={"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
+        machines_url="/api/machines"
+        machine_url=machines_url+"/alpha"
+        def machine_details(who=admin):
+            return next(m for m in api(machines_url,who)["machines"] if m["id"]=="alpha")
+        details=machine_details()
+        assert details["metadata"]["platform"]=="linux" and details["metadata"]["happyCliVersion"]!="unknown"
+        assert machine_details(team)["metadata"]["platform"]=="unknown"
+        availability=api(machine_url+"/agent-availability")["agents"]
+        assert {row["agent"] for row in availability if row["available"]}=={"codex","claude","opencode"}
+        assert api(machine_url,admin,dict(displayName="  Build machine  "),"PATCH")["ok"]
+        assert machine_details()["metadata"]["displayName"]=="Build machine"
+        assert "displayName" not in machine_details(team)["metadata"]
+        for who,label,code in [(admin,"a"*65,400),(node,"bad",401)]:
+            try:
+                api(machine_url,who,dict(displayName=label),"PATCH")
+                raise AssertionError("unexpected machine rename")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code,exc
+        assert api(machine_url,admin,dict(displayName="  "),"PATCH")["ok"]
+        assert "displayName" not in machine_details()["metadata"]
         sessions = api("fleet")["sessions"]
         assert len(sessions) == 2 and sessions[0]["output"] == task["prompt"]
         assert sessions[1]["thread"] == "legacy"
