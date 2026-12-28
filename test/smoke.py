@@ -1602,11 +1602,13 @@ print('visible text')
         api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"])))
         assert api("poll",worker,poll) is None
         transcript=Path(directory)/"history.jsonl"
-        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False):
+        def import_history(rows,agent="codex",ok=True,root=directory,secret=worker,alias=None,images=False,tools=False):
             data="".join(json.dumps(row)+"\n" for row in rows)
             transcript.write_text(data)
             args=[root] if alias is None else ["--workspace",alias]
             flags=["--include-images"] if images else []
+            if tools:
+                flags.append("--include-tools")
             proc=subprocess.run([binary,"import",agent,*args,transcript,*flags],capture_output=True,
                 env={"FUNFLEET_RUNNER_TOKEN":secret,"FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")})},text=True,timeout=10)
             assert transcript.read_text()==data and (proc.returncode==0)==ok
@@ -1648,6 +1650,30 @@ print('visible text')
             image_identity["payload"]["id"]=str(uuid.uuid4())
             picture["image_url"]=url
             import_history(image_record,images=True,ok=False)
+        for flavor in ("codex","claude","pi"):
+            tool_native=str(uuid.uuid4())
+            if flavor=="codex":
+                turns=pair("call","response")
+                tool_rows=[dict(type="session_meta",payload=dict(id=tool_native,cwd=directory)),turns[0],
+                    dict(type="response_item",payload=dict(type="function_call",call_id="t",name="Read",arguments="sensitive")),
+                    dict(type="response_item",payload=dict(type="function_call_output",call_id="t",output="Exit code: 2\nsensitive")),turns[1]]
+            elif flavor=="claude":
+                tool_rows=[dict(sessionId=tool_native,cwd=directory,type=role,message=dict(content=body))
+                    for role,body in [("user","call"),("assistant",[dict(type="tool_use",name="Read",id="t",input="sensitive")]),
+                        ("user",[dict(type="tool_result",tool_use_id="t",content="sensitive",is_error=True)]),("assistant","response")]]
+            else:
+                tool_rows=[dict(type="session",id=tool_native,cwd=directory)]
+                for i,msg in enumerate([dict(role="user",content="call"),
+                    dict(role="assistant",content=[dict(type="toolCall",id="t",name="Read",arguments="sensitive")]),
+                    dict(role="toolResult",toolCallId="t",isError=True,content="sensitive"),
+                    dict(role="assistant",content="response")]):
+                    tool_rows.append(dict(type="message",id=str(i),parentId=str(i-1) if i else None,message=msg))
+            record=import_history(tool_rows,flavor,tools=True)
+            assert record["added"]==1
+            assert import_history(tool_rows,flavor,tools=True)["status"]=="unchanged"
+            import_history(tool_rows,flavor,ok=False)
+            turn=api("fleet?thread="+record["sessionId"],peers)["messages"][0]
+            assert turn["tools"]==[dict(id="t",title="Read",status="failed")] and "sensitive" not in str(turn)
         original=identities+pair("import","first")
         result=import_history(original)
         assert result["status"]=="created" and result["added"]==1

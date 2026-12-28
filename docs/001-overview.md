@@ -102,7 +102,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 056 支持在分支对话框指定目标机器与工作目录，Actions 52229495362 已验证文本交接和目标拒绝。原会话保持不变，原生历史、附件、文件与草稿不迁移。
 
-053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。新增 import <agent> --workspace <alias> <file>，需在 FUNFLEET_WORKSPACES 登记并由当前在线 Runner 声明，待验证。新增 --include-images 选择性导入用户内嵌 PNG 与 JPEG，默认仅文本。不访问图片地址或外部文件。每轮上限 8 张、合计 1 MiB，整份请求受 Hub 的 JSON 大小限制。导入和图片内容去重待验证。不含工具、分叉父历史、Claude 旋转 ID、跨设备选择器与其他 Agent。
+053 CLI 导入 Codex、Claude 单个本地 JSONL 文本记录、去重与实际 CLI 续聊已通过 Actions 52230309175。Pi 线性历史导入、续聊与分叉拒绝已通过 Actions 52232810587。新增 import <agent> --workspace <alias> <file>，需在 FUNFLEET_WORKSPACES 登记并由当前在线 Runner 声明，通过 Actions 52269672499 冒烟检查。新增 --include-images 选择性导入用户内嵌 PNG 与 JPEG，默认仅文本。不访问图片地址或外部文件。每轮上限 8 张、合计 1 MiB，整份请求受 Hub 的 JSON 大小限制。导入和图片内容去重待验证。新增 --include-tools 仅导入工具编号、名称及状态，未写入参数和原始输出，三种格式待验证。不含分叉父历史、Claude 旋转 ID、跨设备选择器与其他 Agent。
 
 016 同源 Web 支持 Cloudflare Access，Rust 校验 RS256、签发方、受众、有效期与邮箱白名单。Actions 52230752153 使用临时 RSA 密钥验证合法登录、拒绝错误签名与错误声明，新增未知密钥编号提前刷新、30 秒限频和网络故障时保留未过期缓存，回环测试已通过 Actions 52249762868。真实边缘登录、在线密钥轮换和原生客户端未验证。
 
