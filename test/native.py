@@ -483,6 +483,19 @@ context_window = 200000
         for name,choice in [("codex","$format\0$private-skill"),("claude","/build\0/format\0/personal:check\0/qa:test\0/review\0/review:pr:start")]:
             choices=api("machines/test/project",dict(action="suggestions",workspace="docs",agent=name))
             assert choices["success"] and choices["output"]==choice,choices
+        plugins=Path(tmp)/".claude/plugins"
+        for version in ("old","new"):
+            command=plugins/"cache"/"market"/"tools"/version/"commands"/(version+".md")
+            command.parent.mkdir(parents=True)
+            command.write_text("not sent")
+        index=plugins/"installed_plugins.json"
+        index.write_text(json.dumps(dict(plugins={
+            "tools@market":[dict(installPath=str(plugins/"cache"/"market"/"tools"/version),
+                                 lastUpdated=f"2026-01-0{day}T00:00:00Z") for day,version in [(2,"new"),(1,"old")]],
+            "outside@market":[dict(installPath=str(repo/".claude"))]})))
+        commands=api("machines/test/project",dict(action="suggestions",workspace="docs",agent="claude"))
+        assert commands["output"]==choice+"\0/tools:new",commands
+        index.unlink()
         peer=json.loads(subprocess.check_output([binary,"spawn-peer","--machine","test","--agent","codex",
             "--name","isolated CLI","--session-type","worktree","--dir","default","prompt-turn-one"],
             cwd=tmp,env={"FUNFLEET_TOKEN":token},timeout=10))["thread"]
