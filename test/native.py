@@ -627,7 +627,9 @@ context_window = 200000
                "docs/file with spaces.md/":False,"default/example.txt":True}
         assert api(exists,dict(paths=list(paths)))==dict(exists=paths,outsideWorkspaceRoots=["unknown"])
         subprocess.run(["git","update-index","--force-remove","deleted.md"],cwd=repo,check=True)
-        for invalid in ([],["docs/../default"],["/tmp"],["docs"]*1001):
+        assert api(exists,dict(paths=[]))==dict(exists={})
+        assert api(exists,dict(paths=[" docs ","docs","  "]))["exists"]=={"docs":True}
+        for invalid in ([""],["docs/../default"],["/tmp"],["docs"]*1001):
             try:
                 api(exists,dict(paths=invalid))
                 raise AssertionError("invalid path batch accepted")

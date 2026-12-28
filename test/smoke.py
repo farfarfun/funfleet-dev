@@ -1536,6 +1536,19 @@ print('visible text')
         assert api(settings,owner_jwt,patch,method="PUT")["canEdit"]
         assert not api(settings,team_jwt)["canEdit"]
         assert api(settings,team)["peerSpawnDefaults"]["agent"]=="codex"
+        for params,expected_model in [({},"gpt-5.4"),({"agent":"codex"},None)]:
+            reserved=api(machine_url+"/spawn",admin,dict(directory="default",parentSessionId=peer,**params))["sessionId"]
+            view=api("/api/sessions/"+reserved)["session"]
+            assert view["metadata"]["flavor"]=="codex" and view["model"]==expected_model
+            assert cli("inspect-peer",reserved)["session"]["metadata"]["groupLeaderId"]==peer
+            api("sessions/"+reserved,admin,dict(archived=True))
+            api("sessions/"+reserved,method="DELETE")
+        for field in ("message","prompt","text"):
+            try:
+                api(machine_url+"/spawn",admin,{"directory":"default",field:"unexpected"})
+                raise AssertionError("spawn silently dropped first message")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400 and json.load(exc)["code"]=="spawn_remit_not_supported"
         child=cli("spawn-peer","--machine","alpha","--name","child","--parent",peer,"--message-file","-",text="child")["thread"]
         until(lambda: cli("inspect-peer", child)["session"]["state"]=="done")
         assert cli("inspect-peer",child)["messages"][0]["model"]=="gpt-5.4"
