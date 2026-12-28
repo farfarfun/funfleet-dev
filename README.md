@@ -151,3 +151,7 @@ Agent 最终回复的最后一行可使用 `AGENT_NOTIFY_SUMMARY {"version":1,"s
 需要 Python 3.11+、jq 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `scripts/install.sh`，再执行同一命令即可升级。它下载 master 最近一次成功集成的 Web 和 Linux 构件，校验 GitHub 提供的 SHA-256，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
 
 按快速开始配置令牌后进入安装目录执行 `./current/funfleet hub`，数据库保存在该目录下，Web 文件通过 web 链接提供。升级前先停止 Hub 并备份数据库，升级后重新启动进程。旧版本目录保留，不自动回退数据库。
+
+### 自托管远程访问
+
+Hub 默认只监听 127.0.0.1:7310。已配置 Cloudflare 具名隧道的操作员可将其 HTTPS 域名入口指向 http://127.0.0.1:7310，在受信任的 PATH 提供 cloudflared，并使用 `FUNFLEET_TUNNEL=隧道名 funfleet hub --relay`。这会按本机 cloudflared 配置开放远程访问，请先核对域名、入口和访问策略。隧道子进程使用 HTTP/2，不继承 Hub 和 Runner 令牌。隧道退出后 Hub 也会退出。关闭中继可使用 --no-relay。此模式不使用 HAPI 公共中继或临时隧道。
