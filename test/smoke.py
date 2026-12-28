@@ -1525,7 +1525,8 @@ print('visible text')
         first=api("poll",worker,trees)
         assert first["id"]==children[0] and first["reuse_worktree"] and first["worktree"]==checkout["worktree"]
         assert api("poll",worker,trees) is None
-        assert finish_tree(first["id"])["id"]==children[1]
+        assert finish_tree(first["id"]) is None
+        assert api("poll",worker,trees)["id"]==children[1]
         assert finish_tree(children[1]) is None
         def register_reply(local):
             return api(f"/api/sessions/{leader}/receipts",peers,
