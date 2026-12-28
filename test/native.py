@@ -4,6 +4,8 @@ import struct
 import zlib
 import json
 import os
+import select
+import signal
 import subprocess
 import tempfile
 import threading
@@ -171,6 +173,55 @@ def wait_for(check):
             pass
         time.sleep(0.5)
     raise AssertionError(api("fleet"))
+
+
+def verify_desktop(tmp, env):
+    from websockets.sync.client import unix_connect
+    socket = Path(tmp) / "external.sock"
+    uri = "unix://" + str(socket)
+    external = {key: value for key, value in env.items() if not key.startswith("FUNFLEET_")}
+    server = subprocess.Popen(["codex", "app-server", "--listen", uri], cwd=tmp, env=external)
+    try:
+        wait_for(socket.exists)
+        socket.chmod(0o600)
+        with unix_connect(str(socket), proxy=None) as owner:
+            def request(method, **params):
+                key = str(uuid.uuid4())
+                owner.send(json.dumps(dict(id=key, method=method, params=params)))
+                while True:
+                    reply = json.loads(owner.recv(timeout=15))
+                    if reply.get("id") == key:
+                        assert "error" not in reply, reply
+                        return reply["result"]
+
+            request("initialize", clientInfo=dict(name="fixture_owner", version="1"), capabilities=dict(experimentalApi=True))
+            owner.send(json.dumps(dict(method="initialized")))
+            native = request("thread/start", cwd=tmp, sandbox="read-only", approvalPolicy="never")["thread"]["id"]
+            request("thread/metadata/update", threadId=native, gitInfo={"sha":None})
+            command = [binary, "attach", native, "--socket", uri]
+            observer = subprocess.Popen(command, cwd=tmp, env=env, stdout=subprocess.PIPE)
+            try:
+                for index, expected in enumerate(["ack-turn-one", "history-ok"]):
+                    prompt = ["prompt-turn-one", "prompt-turn-two"][index]
+                    request("turn/start", threadId=native, input=[dict(type="text", text=prompt)])
+                    assert select.select([observer.stdout], [], [], 45)[0], "desktop synchronization timed out"
+                    receipt = json.loads(observer.stdout.readline())
+                    if not index:
+                        view = receipt["sessionId"]
+                    assert receipt == dict(sessionId=view, added=1, status="updated" if index else "created")
+                    page = api(f"fleet?thread={view}&exact={view}")
+                    assert page["desktopView"] and page["sessions"][0]["unread"] == index
+                    assert page["messages"][0]["output"].strip() == expected
+                observer.send_signal(signal.SIGINT)
+                assert observer.wait(timeout=10) == 0
+                assert len(request("thread/read", threadId=native, includeTurns=True)["thread"]["turns"]) == 2
+                print("External Codex text synchronized twice and owner survived detach", flush=True)
+            finally:
+                observer.kill()
+                observer.wait(timeout=10)
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
 
 
 binary = Path("target/debug/funfleet").resolve()
@@ -468,6 +519,7 @@ max_context_size = 200000
             wait_for(lambda:current()["state"] in ("done","failed"))
             assert current()["output"]=="history-ok",agent
             print(agent,"imported and resumed local transcript",flush=True)
+        verify_desktop(tmp, env)
     finally:
         for process in [runner, hub]:
             process.terminate()
