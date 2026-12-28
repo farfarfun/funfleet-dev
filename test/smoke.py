@@ -60,7 +60,8 @@ if sys.argv[1:] == ["app-server"]:
     request=read()
     if request["method"]=="account/rateLimits/read":
         emit(id=2,result=dict(rateLimits=dict(primary=dict(usedPercent=25,windowDurationMins=300,resetsAt=1900000000),
-            secondary=dict(usedPercent=110),credits=dict(balance="private")),
+            secondary=dict(usedPercent=110),credits=dict(hasCredits=True,balance="1234.50",token="private")),
+            rateLimitResetCredits=dict(availableCount=2),
             rateLimitsByLimitId={"codex":dict(primary=dict(used_percent=25,window_duration_mins=300,resets_at=1900000000000)),
                 "extra":dict(limitName="Review",primary=dict(used_percent=12,window_duration_mins=1440,resets_at=0),email="private"),
                 "private/token":dict(primary=dict(usedPercent=17))}))
@@ -1321,6 +1322,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         quotas=api("/api/usage/quotas?refresh=1",timeout=15)
         beta=next(m for m in quotas["machines"] if m["machineId"]=="beta")
         assert beta["supported"] and "private" not in str(quotas)
+        assert beta["accounts"][0]["creditsLabel"]=="1,234.5 credits · 2 free resets"
         assert beta["accounts"][0]["buckets"]==[dict(id="codex-primary",label="5h",usedPercent=25,remainingPercent=75,resetsAt=1900000000000),
             dict(id="extra-primary",label="Review · 24h",group="Review",usedPercent=12,remainingPercent=88,resetsAt=None)]
         claude_quota=beta["accounts"][1]
