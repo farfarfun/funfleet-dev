@@ -174,6 +174,30 @@ def wait_for(check):
     raise AssertionError(api("fleet"))
 
 
+def verify_opencode(tmp, env):
+    process = subprocess.run(["opencode","run","--format","json","prompt-turn-one"],
+                             cwd=tmp,env=env,capture_output=True,timeout=60,check=True)
+    events = [json.loads(line) for line in process.stdout.splitlines() if line.startswith(b"{")]
+    session = next(item["sessionID"] for item in events if item.get("sessionID"))
+    db = Path(tmp)/".local/share/opencode/opencode.db"
+    command = [binary,"import","opencode",tmp,db,"--session",session]
+    def ingest():
+        return json.loads(subprocess.check_output(command,cwd=tmp,env=env,timeout=15))
+    receipt = ingest()
+    assert receipt["status"] == "created" and receipt["added"] == 1
+    root = receipt["sessionId"]
+    assert ingest() == dict(sessionId=root,status="unchanged",added=0)
+    command[3] = str(Path(tmp)/"docs")
+    assert subprocess.run(command,cwd=tmp,env=env,timeout=15).returncode != 0
+    page = "fleet?thread="+root
+    assert api(page)["messages"][0]["output"].strip() == "ack-turn-one"
+    api("sessions/"+root,dict(archived=False))
+    api("sessions",dict(id=str(uuid.uuid4()),thread=root,machine="test",agent="opencode",prompt="prompt-turn-two"))
+    result = wait_for(lambda: next((m for m in api(page)["messages"] if m["id"] != root and m["state"] in ("done","failed")),None))
+    assert result["output"] == "history-ok",result
+    print("OpenCode SQLite history imported and resumed",flush=True)
+
+
 def verify_desktop(tmp, env):
     socket = Path(tmp) / "external.sock"
     uri = "unix://" + str(socket)
@@ -316,6 +340,7 @@ max_context_size = 200000
             except urllib.error.HTTPError as exc:
                 assert exc.code==400
         verify_desktop(tmp, env)
+        verify_opencode(tmp, env)
         failures=[]
         for mode in ["kimi","opencode","codex", "claude", "pi","app-server","claude-control"]:
             agent=mode
