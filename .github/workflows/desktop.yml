@@ -34,3 +34,27 @@ jobs:
           name: funfleet-${{ matrix.platform }}
           path: target/release/${{ matrix.binary }}
           if-no-files-found: error
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/funfleet-client
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release --no-web-resources-cdn
+      - uses: actions/upload-artifact@v6
+        with:
+          name: funfleet-web
+          path: apps/funfleet-client/build/web
+          if-no-files-found: error
