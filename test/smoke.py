@@ -683,6 +683,17 @@ else:
         delegate_id=str(uuid.uuid4())
         api("sessions",peers,dict(task,id=delegate_id,thread=sibling,allowPeerWrites=True))
         grant=api("poll",worker,dict(poll,peers=True))["peer_token"]
+        def peer_cli(*args,code=0):
+            proc=subprocess.run([binary,*args],env={"FUNFLEET_PEER_TOKEN":grant,"FUNFLEET_TOKEN":peers},
+                                text=True,capture_output=True,timeout=10)
+            assert proc.returncode==code and grant not in proc.stdout+proc.stderr
+            if code==0:
+                return json.loads(proc.stdout)
+        peer_cli("ping-peer",leader,"hello",code=5)
+        peer_cli("inspect-peer",outsider,code=1)
+        assert peer_cli("inspect-peer",leader)["id"]==leader
+        assert [row["id"] for row in peer_cli("ping-peer","--list","--all")]==[leader]
+        assert peer_cli("search-peers","Lead")[0]["id"]==leader
         denied(grant,"ping_peer",403,sessionId=outsider,message="cross group",wake=True)
         denied(grant,"ping_peer",409,sessionId=leader,message="no wake")
         denied(grant,"ping_peer",400,sessionId=leader,message="From: /sessions/"+outsider,wake=True)
@@ -691,9 +702,18 @@ else:
         info=api("fleet?exact="+child_id,peers)["sessions"][0]
         assert info["metadata"]["groupLeaderId"]==leader
         assert info["prompt"].startswith("## Parent\n[Parent](/sessions/"+sibling+")")
-        for i in range(3):
-            reply=api("peer",grant,dict(name="ping_peer",arguments=dict(sessionId=leader,message=str(i),wake=True)))
-            assert reply["sessionId"]==leader
+        cli_member=peer_cli("spawn-peer","--name","Member","hello")["sessionId"]
+        assert api("fleet?exact="+cli_member,peers)["sessions"][0]["metadata"]["groupLeaderId"]==leader
+        assert peer_cli("ping-peer",leader,"--wake","update")["sessionId"]==leader
+        frames=[dict(jsonrpc="2.0",id=1,method="tools/list"),
+                dict(jsonrpc="2.0",id=2,**call("ping_peer",sessionId=leader,message="review")),
+                dict(jsonrpc="2.0",id=3,**call("spawn_peer",message="over budget"))]
+        proc=subprocess.run([binary,"mcp"],env={"FUNFLEET_PEER_TOKEN":grant},text=True,
+            input="".join(json.dumps(f)+"\n" for f in frames),capture_output=True,timeout=12,check=True)
+        results=[json.loads(line)["result"] for line in proc.stdout.splitlines()]
+        assert {"spawn_peer","ping_peer"}<={t["name"] for t in results[0]["tools"]}
+        assert not results[1]["isError"] and results[2]["isError"]
+        assert json.loads(results[1]["content"][0]["text"])["sessionId"]==leader
         denied(grant,"spawn_peer",403,message="too many")
         api("poll",worker,dict(poll,report=dict(first_report,id=delegate_id)))
         child_key=api("poll",worker,dict(poll,peers=True))["peer_token"]
