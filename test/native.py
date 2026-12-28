@@ -379,6 +379,7 @@ def verify_opencode(tmp, env):
     page = "fleet?thread="+root
     assert api(page)["messages"][0]["output"].strip() == "ack-turn-one"
     api("sessions/"+root,dict(archived=False))
+    assert api(f"/api/sessions/{root}/permission-mode",dict(mode="plan"))["ok"]
     api("sessions",dict(id=str(uuid.uuid4()),thread=root,machine="test",agent="opencode",prompt="prompt-turn-two"))
     result = wait_for(lambda: next((m for m in api(page)["messages"] if m["id"] != root and m["state"] in ("done","failed")),None))
     assert result["output"] == "history-ok",result

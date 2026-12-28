@@ -30,8 +30,13 @@ for line in sys.stdin:
         resumed = False
     elif method == "session/load":
         assert params["sessionId"] == session
-        result = {}
+        result = dict(modes=dict(currentModeId="build",availableModes=[dict(id="build"),dict(id="plan")]))
         resumed = True
+        selected_mode = None
+    elif method=="session/set_mode":
+        assert resumed and params==dict(sessionId=session,modeId="plan")
+        selected_mode=params["modeId"]
+        result={}
     elif method == "session/set_config_option":
         assert params["sessionId"]==session and not resumed
         if params["configId"]=="provider":
@@ -48,6 +53,7 @@ for line in sys.stdin:
         result={}
     elif method == "session/prompt":
         assert configured
+        if resumed: assert selected_mode=="plan"
         assert params["sessionId"] == session
         assert resumed == (params["prompt"][0]["text"] == "follow")
         send(method="session/update",params=dict(sessionId=session,update=dict(

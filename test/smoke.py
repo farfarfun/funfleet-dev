@@ -778,9 +778,16 @@ else:
         until(lambda:api("fleet?thread="+unsupported)["messages"][0]["state"]=="failed")
         assert "does not advertise image prompts" in api("fleet?thread="+unsupported)["messages"][0]["output"]
         acp_root = str(uuid.uuid4())
+        mode_route=f"/api/sessions/{acp_root}/permission-mode"
+        def set_mode(mode,code=0):
+            result=subprocess.run([binary,"set-mode",acp_root[:8],mode],env={"FUNFLEET_TOKEN":admin},capture_output=True,text=True,timeout=8)
+            assert result.returncode==code and (code or acp_root in result.stdout),result
         for allow in [True, False]:
             msg = dict(task,id=acp_root,agent="opencode",model="fixture/test-v2",effort="medium")
             if not allow:
+                set_mode("yolo",2)
+                set_mode("plan")
+                assert api(f"/api/sessions/{acp_root}")["session"]["permissionMode"]=="plan"
                 msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow",model="legacy",effort=None)
             api("sessions", admin, msg)
             until(lambda: api("fleet")["approvals"])
@@ -790,6 +797,12 @@ else:
             assert summary["pendingRequests"][0]["id"]==request["key"]
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="pending")]
             assert request["task"] == msg["id"] and "read fixture" in request["details"]
+            for token,mode,status in [(admin,"default",409),(admin,"yolo",400),(team,"plan",404),(node,"plan",401)]:
+                try:
+                    api(mode_route,token,dict(mode=mode))
+                    raise AssertionError("unsafe mode switch accepted")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==status
             assert json.loads(request["details"]).get("targetUnspecified",False) == (not allow)
             route = "sessions/" + msg["id"] + "/decision"
             decision = dict(key=request["key"], allow=allow)
@@ -821,6 +834,8 @@ else:
         latest=api("fleet?thread="+acp_root)
         assert not latest["approvals"] and latest["messages"][0]["denyToolRequests"]
         assert latest["messages"][0]["output"]=="cancelled"
+        set_mode("default")
+        assert api(f"/api/sessions/{acp_root}")["session"]["permissionMode"]=="default"
         rejected=str(uuid.uuid4())
         api("sessions",admin,dict(task,id=rejected,agent="opencode",model="fixture/test-v2",effort="high"))
         until(lambda:api("fleet?thread="+rejected)["messages"][0]["state"]=="failed")
