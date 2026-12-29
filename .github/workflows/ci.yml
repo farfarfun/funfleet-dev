@@ -41,6 +41,35 @@ jobs:
         with:
           name: funfleet-linux-x64
           path: target/debug/funfleet
+  casdoor:
+    if: inputs.candidate_run_id == ''
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: funfleet-linux-x64
+          path: target/debug
+      - name: Verify the official Casdoor server using only loopback and disposable local accounts
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$(mktemp -d "$RUNNER_TEMP/identity.XXXXXX")"
+          trap 'rm -rf -- "$root"' EXIT
+          curl -fsSL --retry 3 https://github.com/casdoor/casdoor/releases/download/v4.38.0/casdoor_Linux_x86_64.tar.gz -o "$root/release.tgz"
+          echo "5373897854c1308e28695f8087e8b4cf0ea931cbb3193c80192ac0b6c931dfb2  $root/release.tgz" | sha256sum -c -
+          tar -xzf "$root/release.tgz" -C "$root" casdoor conf/app.conf
+          chmod +x target/debug/funfleet "$root/casdoor"
+          sudo unshare --net /bin/bash -euc '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs \
+              env -i HOME="$3" PATH=/usr/bin:/bin /usr/bin/python3 -B test/team_casdoor.py "$3"
+          ' -- "$(id -u)" "$(id -g)" "$root"
   team:
     if: inputs.candidate_run_id == ''
     needs: linux
