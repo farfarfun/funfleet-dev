@@ -244,7 +244,7 @@ funfleet terminal 会话ID --new-tmux --allow-input
 
 ### 在对话中展示链接
 
-启用任务凭据的运行中 Agent 可以执行 `funfleet display-links self https://example.org/docs 文档`，也可省略 self。每轮最多 8 个链接，同一地址更新标题。完整 URL 会进入 Hub 数据库和会话页面，请勿放入访问令牌。Hub 不请求目标地址，客户端打开前需核对域名与完整地址。
+启用任务凭据的运行中 Agent 可以执行 `funfleet display-links self https://example.org/docs 文档`，也可省略 self。每轮最多 8 个链接，同一地址更新标题。`funfleet doctor inline-media` 在任务内检查凭据和剩余数量，不发布内容。完整 URL 会进入 Hub 数据库和会话页面，请勿放入访问令牌。Hub 不请求目标地址，客户端打开前需核对域名与完整地址。
 
 ### 会话关联 GitHub PR
 

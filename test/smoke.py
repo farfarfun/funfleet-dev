@@ -2530,9 +2530,17 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             denied(grant,"display_links",400,href=href)
         denied(grant,"display_links",400,href="https://example.org",sessionId=outsider)
         peer_cli("display-links",outsider,"https://example.org",code=1)
+        def media_status(env,exit_code):
+            proc=subprocess.run([binary,"doctor","inline-media"],env=env,capture_output=True,text=True,timeout=10)
+            assert proc.returncode==exit_code and grant not in proc.stdout+proc.stderr
+            return proc.stdout
+        media_status({"FUNFLEET_TOKEN":peers},1)
+        media_status({"FUNFLEET_PEER_TOKEN":"invalid"},1)
+        assert "8 new links" in media_status({"FUNFLEET_PEER_TOKEN":grant},0)
         for title in ["Original","Docs"]:
             subprocess.run([binary,"display-links","self","https://example.org/docs",title],
                            env={"FUNFLEET_PEER_TOKEN":grant},check=True,timeout=5)
+        assert "7 new links" in media_status({"FUNFLEET_PEER_TOKEN":grant},0)
         rows=api("fleet?thread="+sibling,peers)["messages"]
         assert [(m["id"],m["displayLinks"]) for m in rows if m["displayLinks"]]==[
             (delegate_id,[dict(href="https://example.org/docs",title="Docs")])]
