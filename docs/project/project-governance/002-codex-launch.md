@@ -81,3 +81,11 @@ Hub 默认关闭写入。启用时由个人版所有者在现有 Codex 会话中
 首条受控写入路径限定 Linux x64 的单槽 Codex Runner。Hub 和 Runner 均需显式设置 `FUNFLEET_WRITES=1`。Runner 还需启用 `FUNFLEET_PROJECT=1`，使用已登记的 Git 仓库，并通过 `FUNFLEET_WRITE_IMAGE` 指定已审核的本机容器镜像 ID（sha256 加 64 位小写十六进制）。禁止使用浮动标签。镜像构建入口为 [write.Dockerfile](../../../scripts/write.Dockerfile)。编译和测试仅在 Actions。Docker 管理权限仅供可信维护者使用，禁止将 daemon 套接字暴露给模型。
 
 Core 提供固定的无网络容器参数。Runner 启动时以普通用户执行探测，检查只读根文件系统、临时 HOME、能力集、子进程身份、仅回环网卡、外链写入拒绝和 Codex 版本。限制 CPU、内存、进程数量和临时目录大小。探测失败、无本地镜像、未启用或运行平台不支持时，Runner 仍可接受只读任务，写入能力不对外声明。Hub 对旧 Runner 未声明的能力按关闭处理。运行探测成功不等于所有者已经授权。
+
+## 1B03 单文件副本和模型通道
+
+首条写入路径为 Linux 上隔离的 Codex exec。app-server 保持只读。配置私有、独立于所有登记工作目录的 FUNFLEET_WRITE_ROOT，模型服务使用专用的 FUNFLEET_WRITE_MODEL_URL、FUNFLEET_WRITE_MODEL_KEY。容器只能通过一次性 Unix 套接字调用固定模型端点的 Responses API。凭据由 Runner 添加，服务地址限定 HTTPS，回环测试允许 127.0.0.1。容器无宿主机仓库挂载、无外部网络。Runner 只接收指定文件的候选文本，拒绝任意命令、路径和多文件输出。
+
+- 所有者用 `POST /api/v2/writes/prepare` 传 thread、path、prompt、model，取得目标、基线与已修改标志。再按 1B01 创建并确认。仅支持通过路径和大小检查的已跟踪源文件，禁止隐藏路径、链接、非文本和敏感材料。
+- Runner 以独立凭据从 `/api/v2/runner/writes/claim` 领取。Hub 原子绑定任务代次和随机凭据。执行机核对登记目录、HEAD 与内容摘要，建立单独副本，以 `/api/v2/runner/writes/{id}/report` 回报状态。机器、代次或凭据不符均不能更新。
+- 普通会话不分发副本任务。副本保留只读基线和候选文件，以任务 ID 定位。不合并、不提交、不推送。容器执行中断或结果不明时禁止自动重跑。

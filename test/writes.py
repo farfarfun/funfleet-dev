@@ -1,9 +1,11 @@
 """Exercise the independent write lifecycle in a disposable Hub on Actions."""
+import hashlib
 import json
 import os
 import sqlite3
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -11,6 +13,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 binary = Path("target/debug/funfleet").resolve()
 owner, runner, member, worker = (uuid.uuid4().hex for _ in range(4))
@@ -123,7 +126,11 @@ def isolated_runner(root, image, **env):
     workspace = Path(root)/"workspace"
     if not workspace.exists():
         subprocess.run(["git","init","-q",workspace],check=True)
-    config = dict(HOME=root, PATH=os.environ["PATH"], FUNFLEET_PROJECT="1",
+    private = Path(root)/"copies"
+    private.mkdir(mode=0o700,exist_ok=True)
+    config = dict(FUNFLEET_WRITE_ROOT=str(private),
+                  FUNFLEET_WRITE_MODEL_URL=env.pop("FUNFLEET_WRITE_MODEL_URL","http://127.0.0.1:1/v1/responses"),
+                  FUNFLEET_WRITE_MODEL_KEY="relay-fixture", HOME=root, PATH=os.environ["PATH"], FUNFLEET_PROJECT="1",
                   FUNFLEET_WRITES="1", FUNFLEET_WRITE_IMAGE=image, FUNFLEET_RUNNER_TOKEN=runner,
                   FUNFLEET_CODEX_ONLY="1", **env)
     with subprocess.Popen([binary,"runner","start-sync",workspace],cwd=root,env=config) as process:
@@ -154,5 +161,90 @@ def verify_isolation(image):
     print("Offline Codex isolation and unavailable-image read-only fallback passed", flush=True)
 
 
+
+class Model(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        assert self.path=="/v1/responses"
+        assert self.headers["Authorization"]=="Bearer relay-fixture"
+        raw=self.rfile.read(int(self.headers["Content-Length"]))
+        body=json.loads(raw)
+        assert body["model"]=="gpt-5.4" and not body["tools"] and not body["store"]
+        assert b"preserved edit" in raw and b"unrelated secret" not in raw and runner.encode() not in raw
+        self.server.calls+=1
+        text=json.dumps({"content":"# preserved edit\nanswer = 42\n"})
+        item=dict(id="msg_1",type="message",role="assistant",content=[
+            dict(type="output_text",text=text,annotations=[])])
+        response=dict(id="resp_1",object="response",status="in_progress")
+        self.send_response(200)
+        self.send_header("Content-Type","text/event-stream")
+        self.end_headers()
+        def event(kind,**data):
+            self.wfile.write(f"event: {kind}\ndata: {json.dumps(dict(type=kind,**data))}\n\n".encode())
+        event("response.created",response=response)
+        event("response.output_item.done",output_index=0,item=item)
+        event("response.completed",response=dict(response,status="completed",output=[item],
+            usage=dict(input_tokens=10,output_tokens=8,total_tokens=18)))
+
+
+def wait_state(task, *states):
+    for _ in range(320):
+        current=api(writes+"/"+task["id"])
+        if current["state"] in states:
+            return current
+        if current["state"] in ("failed","unknown","expired","cancelled"):
+            raise AssertionError(current["state"])
+        time.sleep(0.25)
+    raise AssertionError(current["state"])
+
+
+def verify_edit(root,image,model):
+    repo=Path(root)/"workspace"
+    subprocess.run(["git","init","-q",repo],check=True)
+    def git(*args):
+        return subprocess.check_output(["git",*args],cwd=repo)
+    tracked=repo/"test.py"
+    tracked.write_text("answer = 41\n")
+    (repo/"secret.txt").write_text("unrelated secret")
+    (repo/"linked.py").symlink_to("secret.txt")
+    git("add",".")
+    git("-c","user.name=CI","-c","user.email=ci@example.org","commit","-qm","first")
+    original="# preserved edit\nanswer = 41\n"
+    tracked.write_text(original)
+    with hub(root),isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=f"http://127.0.0.1:{model.server_port}/v1/responses") as machine:
+        assert machine["writeIsolation"]==1
+        sid=api("/api/machines/alpha/spawn",dict(agent="codex",directory="default"))["sessionId"]
+        spec=dict(thread=sid,path="test.py",prompt="correct the answer",model="gpt-5.4")
+        api(writes+"/prepare",dict(spec,path="linked.py"),status=409)
+        prepared=api(writes+"/prepare",spec)
+        scope=prepared["scope"]
+        assert prepared["dirty"] and scope["head"]==git("rev-parse","HEAD").decode().strip()
+        assert scope["digest"]==hashlib.sha256(original.encode()).hexdigest()
+        def approve(scope):
+            task=api(writes,dict(id=unique(),scope=scope))
+            return api(writes+"/"+task["id"]+"/approve",dict(generation=task["generation"],scope=scope))
+        stale=approve(dict(scope,digest="0"*64))
+        wait_state(stale,"failed")
+        assert model.calls==0
+        task=approve(scope)
+        result=wait_state(task,"review")
+        assert model.calls==1 and result["dirty"]==1
+        copy=Path(root)/"copies"/task["id"]
+        assert (copy/"base").read_text()==original and (copy/"candidate").read_text()==original.replace("41","42")
+        assert tracked.read_text()==original and git("status","--porcelain")==b" M test.py\n"
+        assert not (copy/"model.sock").exists()
+        print("Real isolated Codex changed only the authorized copy, refused stale input and preserved the dirty source",flush=True)
+
+
 if "FUNFLEET_TEST_IMAGE" in os.environ:
-    verify_isolation(os.environ["FUNFLEET_TEST_IMAGE"])
+    image=os.environ["FUNFLEET_TEST_IMAGE"]
+    verify_isolation(image)
+    with tempfile.TemporaryDirectory() as root, ThreadingHTTPServer(("127.0.0.1",0),Model) as model:
+        model.calls=0
+        threading.Thread(target=model.serve_forever,daemon=True).start()
+        try:
+            verify_edit(root,image,model)
+        finally:
+            model.shutdown()
