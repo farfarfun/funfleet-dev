@@ -99,9 +99,12 @@ async function check(){
     // Complete two turns while Firefox cannot read snapshots, then replay the same snapshot twice.
     const refresh=observer.getByRole('button',{name:/^刷新/});
     const done=observer.getByRole('group',{name:'done',exact:true});
-    await observer.context().setOffline(true);
+    const fleet=url=>url.pathname==='/api/v1/fleet' && url.searchParams.get('thread')===id;
+    await observer.route(fleet,route=>route.abort('internetdisconnected'));
+    const offline=observer.waitForEvent('requestfailed',req=>fleet(new URL(req.url())));
     await refresh.click();
-    await observer.getByText(/无法连接 Hub/).first().waitFor();
+    await offline;
+    await observer.getByRole('button',{name:'发送',exact:true,disabled:true}).waitFor();
     const ids=[id];
     for(const prompt of ['offline one','offline two']){
       await api('poll',poll,runner);
@@ -113,9 +116,9 @@ async function check(){
       await api('poll',{...poll,report:{id:turn,success:true,output:prompt,resume:job.resume}},runner);
     }
     assert.equal(await done.count(),1);
-    await observer.context().setOffline(false);
+    await observer.unroute(fleet);
     for(let i=0;i<2;i++){
-      const snapshot=observer.waitForResponse(res=>new URL(res.url()).searchParams.get('thread')===id && res.ok());
+      const snapshot=observer.waitForResponse(res=>fleet(new URL(res.url())) && res.ok());
       await refresh.click();
       const data=await (await snapshot).json();
       assert.deepEqual(data.messages.map(m=>m.id),ids);
