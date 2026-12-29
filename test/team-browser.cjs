@@ -1,5 +1,6 @@
 // Run in the isolated Actions job with the local OIDC fixture only.
 const assert = require('node:assert/strict');
+const {readFile} = require('node:fs/promises');
 const {chromium} = require('playwright-core');
 const enterField = require('./browser-input.cjs');
 const origin = new URL(process.env.TEAM_URL).origin;
@@ -176,7 +177,40 @@ async function verifyChat(alice, bob, room, {agent, skill}) {
   await displayed(bob, 'Reply once @codex', 'read the assistant on the narrow view');
   await displayed(alice, 'Reply once @codex', 'read the assistant on the wide view');
   assert.equal((await fixture(alice, '/tasks')).tasks.length, 0);
+  await verifyExport(bob, path, source);
   return source;
+}
+
+async function verifyExport(page, path, source) {
+  stage = 'open the invited member export on a narrow screen';
+  const current = await fixture(page, path);
+  await button(page, new RegExp('^消息操作 ' + source.seq)).click();
+  await label(page, '导出所选消息').click();
+  await displayed(page, '副本无法撤回', 'warn about irreversible downloaded copies');
+  stage = 'download selected messages through the authorized export API';
+  const [download, response] = await Promise.all([
+    page.waitForEvent('download'),
+    page.waitForResponse(res => new URL(res.url()).pathname === '/api/v2' + path + '/export' &&
+      res.request().method() === 'POST'),
+    button(page, '确认下载 JSON').click(),
+  ]);
+  try {
+    assert.equal(response.status(), 200);
+    assert.deepEqual(response.request().postDataJSON(), {
+      generation: current.generation, messages: [{id:source.id, version:source.version}],
+    });
+    stage = 'compare downloaded text with the reviewed selection and server response';
+    const body = await response.json();
+    assert.equal(body.schemaVersion, 1);
+    assert.equal(body.room, current.id);
+    assert.equal(download.suggestedFilename(), 'funfleet-messages-' + body.exportedAt + '.json');
+    assert.deepEqual(JSON.parse(await readFile(await download.path(), 'utf8')), body);
+    const {id, seq, version, author_name, author_kind, text, created} = source;
+    assert.deepEqual(body.messages, [{id, seq, version, author_name, author_kind, text, created}]);
+  } finally {
+    await download.delete();
+  }
+  console.log('Verified a narrow invited member export downloaded only the reviewed message');
 }
 
 async function verifyTask(alice, bob, project, source, destination, {skill, manual, demand, skipped}) {

@@ -256,6 +256,13 @@ def inspect_discussion(
         time.sleep(0.08)
 
 
+def export_request(room: dict, *messages: dict) -> dict:
+    return {
+        "generation": room["generation"],
+        "messages": [{"id": m["id"], "version": m["version"]} for m in messages],
+    }
+
+
 def check_history(suite: Suite, bob_id: str) -> None:
     alice, bob = suite.alice, suite.bob
     first = alice.call(
@@ -358,12 +365,43 @@ def check_history(suite: Suite, bob_id: str) -> None:
     ref = post(bob, room, "reply", reply_to=ids[0])
     assert ref["reply_to"] == ids[0]
     assert alice.call("GET", room)["unread"] == 1
+    export = room + "/export"
+    selected = export_request(me, ref, sent[0])
+    response, payload = bob.request("POST", export, selected)
+    assert "no-store" in response.getheader("Cache-Control")
+    data = json.loads(payload)
+    assert data["room"] == c["id"] and data["schemaVersion"] == 1
+    assert [m["text"] for m in data["messages"]] == ["only-once", "reply"]
+    assert all(
+        set(m)
+        == {"id", "seq", "version", "created", "author_name", "author_kind", "text"}
+        for m in data["messages"]
+    )
+    for messages, status in [
+        ([], 400),
+        ([ref, ref], 400),
+        ([ref] * 33, 400),
+        ([ref, past], 404),
+        ([ref, hidden], 404),
+    ]:
+        bob.call("POST", export, export_request(me, *messages), status)
+    suite.login("bob", problem="old").call("POST", export, selected, 403)
+    suite.anon.call(
+        "POST", export, selected, 401, {"Authorization": "Bearer " + suite.owner}
+    )
+    suite.issuer.offline = True
+    try:
+        bob.call("POST", export, selected, 503)
+    finally:
+        suite.issuer.offline = False
     path = room + "/messages/" + ids[0]
     bob.call("PATCH", path, {"version": 1, "text": "spoof"}, 403)
     assert alice.call("PATCH", path, {"version": 1, "text": "changed"})["version"] == 2
+    bob.call("POST", export, selected, 409)
     alice.call("DELETE", path + "?version=1", status=409)
     assert alice.call("DELETE", path + "?version=2")["withdrawn"]
     assert not bob.call("GET", path)["text"]
+    bob.call("POST", export, export_request(me, bob.call("GET", path)), 409)
     assert not bob.call("GET", room + "/messages?q=changed")["messages"]
     assert not bob.call("GET", room + "/messages?q=before-join")["messages"]
     upload = {
@@ -378,6 +416,8 @@ def check_history(suite: Suite, bob_id: str) -> None:
     bob.call("GET", file, status=404)
     image = post(alice, room, "notes", attachments=[attachment["id"]])
     assert image["kind"] == "file" and bob.call("GET", file)["data"] == upload["data"]
+    transcript = bob.call("POST", export, export_request(me, image))["messages"]
+    assert transcript[0]["text"] == "notes" and "attachments" not in transcript[0]
     alice.call("GET", private + "/attachments/" + attachment["id"], status=404)
     alice.call("DELETE", room + "/messages/" + image["id"] + "?version=1")
     bob.call("GET", file, status=404)
@@ -397,6 +437,7 @@ def check_history(suite: Suite, bob_id: str) -> None:
         404,
     )
     picture = post(alice, room, "", attachments=[photo["id"]])
+    bob.call("POST", export, export_request(me, picture), 403)
     assert picture["kind"] == "image" and png["data"] not in json.dumps(picture)
     assert bob.call("GET", download)["data"] == png["data"]
     alice.call(
@@ -407,6 +448,7 @@ def check_history(suite: Suite, bob_id: str) -> None:
     )
     member_path = room + "/members/user/" + bob_id
     bob.call("DELETE", member_path + f"?version={c['version']}")
+    bob.call("POST", export, export_request(me, ref), 404)
     bob.call("GET", download, status=404)
     for suffix in ["", "/messages", "/events?after=0", "/messages?q=item"]:
         bob.call("GET", room + suffix, status=404)
@@ -422,6 +464,8 @@ def check_history(suite: Suite, bob_id: str) -> None:
     assert info["id"] == c["id"] and not info["allow_model"]
     joined = bob.call("POST", ROOMS + "/invites/accept", invite)
     assert joined["generation"] == me["generation"] + 1 and joined["unread"] == 0
+    bob.call("POST", export, export_request(me, ref), 409)
+    bob.call("POST", export, export_request(joined, ref), 404)
     assert not bob.call("GET", room + "/messages")["messages"]
     bob.call("GET", download, status=404)
     alice.call("DELETE", room + "/messages/" + picture["id"] + "?version=1")
@@ -429,6 +473,10 @@ def check_history(suite: Suite, bob_id: str) -> None:
     bob.call("PUT", room + "/receipt", receipt, 409)
     alice.call("DELETE", room + f"?version={joined['version']}")
     bob.call("GET", room, status=404)
+    print(
+        "2A06 selected text export verified across versions, sessions, memberships and attachment boundaries",
+        flush=True,
+    )
 
 
 def project_room(
@@ -570,6 +618,9 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         {"user": bob_id, "role": "viewer"},
     )
     assert not bob.call("GET", room1)["internal"]
+    bob.call(
+        "POST", room1 + "/export", export_request(bob.call("GET", room1), accepted), 403
+    )
     redacted = bob.call("GET", DISCUSSIONS + "/" + restricted["id"])
     assert not redacted["turns"] and redacted["preview"] is None
     bob.call("GET", room1 + "/messages/" + reply["id"], status=404)

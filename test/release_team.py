@@ -112,6 +112,7 @@ def verify(home, tls):
         for path in [
             "/health",
             "/api/v1/fleet",
+            "/api/sessions/old-root/export",
             "/api/auth",
             "/api/v2/writes",
             "/api/v2/runner/writes/claim",

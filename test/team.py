@@ -613,6 +613,7 @@ def check_projects(s):
     ]
     bob.call("GET", private, status=404)
     alice.call("GET", legacy + "/team/old-root", status=404)
+    alice.call("GET", "/api/sessions/old-root/export", status=401)
 
     def create(name):
         return base + "/" + alice.call("POST", base, {"name": name})["id"]

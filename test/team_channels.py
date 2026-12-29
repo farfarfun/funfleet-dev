@@ -513,6 +513,15 @@ def check_routing(
     subscribe(suite.alice, tg, first, "full", "11")
     subscribe(suite.alice, tg, second, "full", "22")
     first_message = send(wx, first, "支持积分加现金", topic="积分")
+    from team_im import export_request
+
+    room_path = f"{ROOMS}/{first}"
+    wx.call(
+        "POST",
+        room_path + "/export",
+        export_request(wx.call("GET", room_path), first_message),
+        403,
+    )
     assert delivery(suite, tg, first_message, "sent")[1] == "81"
     second_message = send(ding, second, "内部成本估算")
     assert delivery(suite, tg, second_message, "sent")[1] == "82"

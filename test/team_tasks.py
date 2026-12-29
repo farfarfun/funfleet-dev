@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from team_im import AGENTS, ROOMS, SKILLS, asset_action, key, post
+from team_im import AGENTS, ROOMS, SKILLS, asset_action, export_request, key, post
 
 API = "/api/v2"
 TASKS = API + "/tasks"
@@ -261,6 +261,7 @@ def run(suite):
     alice.call("DELETE", card + f"?version={private[0]['version']}", status=403)
     assert "private" not in json.dumps(private)
     snapshot = alice.call("GET", internal)
+    alice.call("POST", internal + "/export", export_request(snapshot, private[0]), 403)
     invitation = alice.call(
         "POST", internal + "/invites", {"version": snapshot["version"]}
     )
