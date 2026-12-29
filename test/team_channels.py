@@ -1653,6 +1653,7 @@ def browser(suite: Suite) -> None:
     assert "/srv/private" not in json.dumps(messages)
     print(
         "Verified four clients, duplicate callbacks, same-name room selection, WeChat "
-        "consent and re-authentication, AI reply and Flutter-reviewed publication",
+        "consent and re-authentication, AI reply, Flutter-reviewed publication, "
+        "draft audience changes and stale acknowledgements",
         flush=True,
     )
