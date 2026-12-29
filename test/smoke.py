@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 binary = Path("target/debug/funfleet").resolve()
@@ -42,55 +43,80 @@ def until(condition):
     raise AssertionError("condition timed out")
 
 
-def check_codex_policy():
+def check_codex_policy(root):
     mixed=dict(agents=["codex","claude","pi"],busy=False,project=True,claude_models=True,quotas=True)
     task=dict(machine="alpha",agent="claude",prompt="old queue",id=str(uuid.uuid4()))
+    history=str(uuid.uuid4())
     env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNERS=json.dumps({"alpha":node}))
-    with tempfile.TemporaryDirectory() as root:
-        for mode in ("0","1","0"):
-            with subprocess.Popen([binary,"hub"],cwd=root,env=dict(env,FUNFLEET_CODEX_ONLY=mode)) as process:
-                try:
-                    until(lambda:api("fleet"))
-                    job=api("poll",node,mixed)
-                    if mode=="0":
-                        if job is None:
-                            assert not api("fleet")["sessions"]
-                            api("sessions",admin,task)
-                        else:
-                            assert job["id"]==task["id"] and job["agent"]=="claude"
-                            return
-                        continue
-                    assert job is None
-                    machine=api("fleet")["machines"][0]
-                    assert machine["agents"]==["codex"] and not machine["toolApprovalAgents"]
-                    base="/api/machines/alpha"
-                    available=api(base+"/agent-availability")["agents"]
-                    assert all(a["reason"]=="disabled_by_policy" for a in available if a["agent"]!="codex")
-                    assert api(base+"/spawn",admin,dict(directory="default",agent="claude"))["code"]=="agent_unavailable"
-                    for thread in (None,task["id"]):
-                        try:
-                            api("sessions",admin,dict(task,id=str(uuid.uuid4()),thread=thread))
-                            raise AssertionError("non-Codex turn accepted")
-                        except urllib.error.HTTPError as exc:
-                            assert exc.code==409
-                    current=dict(task,id=str(uuid.uuid4()),agent="codex")
-                    api("sessions",admin,current)
-                    assert api("poll",node,mixed)["id"]==current["id"]
-                    report=dict(id=current["id"],success=True,resume=str(uuid.uuid4()),output="ok")
-                    assert api("poll",node,dict(mixed,report=report)) is None
-                    try:
-                        api(f'/api/sessions/{current["id"]}/branch',admin,
-                            dict(requestId=str(uuid.uuid4()),agent="claude",workspace="current",instruction="blocked"))
-                        raise AssertionError("non-Codex branch accepted")
-                    except urllib.error.HTTPError as exc:
-                        assert exc.code==409
-                finally:
-                    process.terminate()
-    raise AssertionError("old queue not restored")
+
+    @contextmanager
+    def hub(mode):
+        with subprocess.Popen([binary,"hub"],cwd=root,env=dict(env,FUNFLEET_CODEX_ONLY=mode)) as process:
+            try:
+                until(lambda:api("fleet"))
+                yield
+            finally:
+                process.terminate()
+
+    with hub("0"):
+        for name in ("codex","claude"):
+            cli=Path(root)/name
+            cli.write_text(f'#!/bin/sh\necho "$1" >> "{root}/{name}.calls"\n')
+            cli.chmod(0o700)
+        local=dict(FUNFLEET_RUNNER_TOKEN=node,PATH=root,FUNFLEET_CODEX_ONLY="1")
+        with subprocess.Popen([binary,"runner","start-sync",root],cwd=root,env=local) as process:
+            try:
+                until(lambda:api("fleet")["machines"])
+                assert api("fleet")["machines"][0]["agents"]==["codex"]
+                assert not (Path(root)/"claude.calls").exists()
+                diagnosis=json.loads(subprocess.check_output([binary,"doctor"],cwd=root,env=local,timeout=10))
+                assert diagnosis["agents"]==["codex","claude"]
+            finally:
+                process.terminate()
+        assert api("poll",node,mixed) is None
+        api("sessions",admin,task)
+        with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
+            db.execute("INSERT INTO sessions(id,thread,machine,agent,prompt,state,native) VALUES(?,?,'alpha','claude','old','done',?)",
+                       (history,history,str(uuid.uuid4())))
+            db.execute("INSERT INTO job_wakes VALUES(?,'fixture','run','wake',0)",(history,))
+
+    with hub("1"):
+        assert api("poll",node,mixed) is None
+        machine=api("fleet")["machines"][0]
+        assert machine["agents"]==["codex"] and not machine["toolApprovalAgents"]
+        base="/api/machines/alpha"
+        available=api(base+"/agent-availability")["agents"]
+        assert all(a["reason"]=="disabled_by_policy" for a in available if a["agent"]!="codex")
+        assert api(base+"/spawn",admin,dict(directory="default",agent="claude"))["code"]=="agent_unavailable"
+        for thread in (None,history):
+            try:
+                api("sessions",admin,dict(task,id=str(uuid.uuid4()),thread=thread))
+                raise AssertionError("non-Codex turn accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+        current=dict(task,id=str(uuid.uuid4()),agent="codex")
+        api("sessions",admin,current)
+        assert api("poll",node,mixed)["id"]==current["id"]
+        report=dict(id=current["id"],success=True,resume=str(uuid.uuid4()),output="ok")
+        assert api("poll",node,dict(mixed,report=report)) is None
+        with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
+            assert db.execute("SELECT settled FROM job_wakes").fetchone()==(0,)
+        try:
+            api(f'/api/sessions/{current["id"]}/branch',admin,
+                dict(requestId=str(uuid.uuid4()),agent="claude",workspace="current",instruction="blocked"))
+            raise AssertionError("non-Codex branch accepted")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==409
+
+    with hub("0"):
+        job=api("poll",node,mixed)
+        assert job["id"]==task["id"] and job["agent"]=="claude"
+        with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
+            assert db.execute("SELECT settled FROM job_wakes").fetchone()==(1,)
 
 
-
-check_codex_policy()
+with tempfile.TemporaryDirectory() as policy_root:
+    check_codex_policy(policy_root)
 
 
 with tempfile.TemporaryDirectory() as directory:
