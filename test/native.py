@@ -514,7 +514,13 @@ def verify_readonly(config):
             assert stop_ready.wait(30)
             api("sessions/"+active["id"]+"/cancel",{})
             allow_completion.set()
-            wait_for(lambda:api("fleet?thread="+active["thread"])["messages"][0]["state"]=="cancelled")
+            # Hub cancellation precedes Runner cleanup. Let the single slot finish another turn before removing HOME.
+            probe=send("--prompt","after cancellation")
+            def probe_result():
+                row=api("fleet?thread="+probe["thread"])["messages"][0]
+                return row if row["state"] not in ("queued","running") else None
+            assert wait_for(probe_result)["state"]=="done"
+            assert api("fleet?thread="+active["thread"])["messages"][0]["state"]=="cancelled"
             assert status()==before and tracked.read_text()=="preserve this edit\n"
             print("Codex-only Hub and Runner: history, diff, rejected write and cancellation passed",flush=True)
         finally:
