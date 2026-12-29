@@ -1625,6 +1625,16 @@ print('visible text')
             assert exc.code==403
         api(screen,admin,dict(legacy,text=None),"PUT",headers=auth)
         interactive=dict(legacy,interactive=True)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            waiting=executor.submit(api,screen,admin,interactive,"PUT",headers={**auth,"x-funfleet-wait-input":"1"})
+            until(lambda:api(screen).get("challenge"))
+            before=api(screen)["challenge"]
+            assert not waiting.done()
+            key=dict(code=legacy["share"],challenge=before,input=dict(text="wake"))
+            assert api(screen+"/input",admin,key)["queued"]
+            assert waiting.result(timeout=2)["input"]==key["input"]
+            assert api(screen)["challenge"]!=before
+            assert "input" not in api(screen,admin,interactive,"PUT",headers=auth)
         def queue_terminal_input():
             assert "input" not in api(screen,admin,interactive,"PUT",headers=auth)
             challenge=api(screen)["challenge"]
