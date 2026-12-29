@@ -164,3 +164,7 @@ dev ed11373、Core b42518c、API f471db8 的 [isolation 作业](https://github.c
 dev 1771e22、API 54f6ac8、Core b42518c 的 [容器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068163) 在 Linux Docker 中通过 [verify_edit](../../../test/writes.py)。临时仓库有一处未提交修改、一个链接和一个无关文件。Runner 拒绝链接，过期摘要没有触发模型请求。Codex CLI 0.154.0 通过一次性套接字连接回环 Responses 服务，无关文件内容、Runner 令牌未进入请求。副本中的示例数值从 41 改为 42，基线、原文件及 Git 状态保持不变。app-server 仅支持原有只读路径。
 
 Linux 回归通过。Web 首次 [Chromium 推送为空](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068636)，[同版复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162413102548) 通过。稳定性另在 1B09 核对。
+
+## 1B04–05 中断、对账与副本处置
+
+dev 5fe8914、API c8a6df6、Core cbbcb15、Flutter f4c2ff2 在 Ubuntu [全量回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835) 及 [容器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835/job/162413127838) 通过。1B04 首次在重连时误将过渡中的 unknown 当成终态。修正等待逻辑后仍要求最终为 review，核对中途终止 Runner、重启 Hub、丢弃拒绝、旧代次和旧结果拒绝、无重复执行、容器已退出。1B05 首次编译因内部 action 判别字段重名失败，修为 decision。对同一文件核对 diff、原文件漂移、重复保留和丢弃。已保留副本与工作目录均未被另一个任务的清理影响。

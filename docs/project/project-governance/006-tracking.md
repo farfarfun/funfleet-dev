@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1B04**。已验收 13/59 项，一期 13/24 项，1A 10/10 项，1B 3/9 项。95 项功能中 68 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 建立任务基线。**下一项为 1B06**。已验收 15/59 项，一期 15/24 项，1A 10/10 项，1B 5/9 项。95 项功能中 68 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -21,9 +21,9 @@
 | 1B01 | 已验收 | API 与 dev 集成维护者 | dev 24c2f28，API b4c78fb | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52488078756) | 授权专项、Linux 与 Web 回归已通过 |
 | 1B02 | 已验收 | Core、API 与 dev 集成维护者 | dev ed11373，Core b42518c，API f471db8 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52491371988) | 隔离作业、Linux 与 Web 回归通过 |
 | 1B03 | 已验收 | API、Runner 与 dev 集成维护者 | dev 1771e22，API 54f6ac8 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828) | Codex exec 隔离副本通过，首次 Web 通知为空，[同版复验通过](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162413102548) |
-| 1B04 | 进行中 | API、Runner | dev 1771e22 | 待验 | 2026-12-29 停止与恢复 |
-| 1B05 | 进行中 | API、Runner | dev 1771e22 | 待验 | 差异及副本处置 |
-| 1B06 | 进行中 | Flutter | dev 1771e22，客户端 ae1e990 | 待验 | 按契约并行开发，1B05 后验收 |
+| 1B04 | 已验收 | API、Runner | dev 5fe8914，API c8a6df6，Core cbbcb15 | [首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52497074792/job/162409303795) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835) | 退出确认、重启对账和迟到结果隔离通过 |
+| 1B05 | 已验收 | API、Runner | dev 5fe8914，API c8a6df6 | [编译失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52497652657) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835) | 修正内部判别字段重名，差异、漂移、保留和幂等丢弃通过 |
+| 1B06 | 进行中 | Flutter 与集成维护者 | dev 3efc84f，Flutter ec8af9f | [浏览器首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52499572218/job/162419031728) | 组件已通过，实际浏览器复验中 |
 | 1B07 | 进行中 | 终端维护者 | dev ef69787 | 待验 | 终端租约及子进程边界 |
 | 1B08 | 进行中 | 协作维护者 | dev ef69787 | 待验 | 受限协作及独立写入权 |
 | 1B09 | 进行中 | 客户端及集成维护者 | dev ef69787 | 待验 | 推送、设置、用量和授权退出 |

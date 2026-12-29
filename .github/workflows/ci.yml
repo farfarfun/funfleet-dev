@@ -193,3 +193,8 @@ jobs:
           docker build --iidfile "$RUNNER_TEMP/image-id" - < scripts/write.Dockerfile
           export FUNFLEET_TEST_IMAGE="$(cat "$RUNNER_TEMP/image-id")"
           PATH="$RUNNER_TEMP/codex/node_modules/.bin:$PATH" python3 test/writes.py
+      - name: Verify browser notification privacy and activity isolation
+        if: always() && !cancelled()
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/codex/node_modules" CHROME_BIN="$(command -v google-chrome)"
+          node test/browser-notices.cjs

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright-core');
 
-const origin = 'http://127.0.0.1:7310';
+const origin = process.env.FUNFLEET_URL || 'http://127.0.0.1:7310';
 const token = process.env.FUNFLEET_TOKEN;
 const thread = process.env.FUNFLEET_WRITE_THREAD;
 const writes = origin + '/api/v2/writes';
@@ -54,14 +54,14 @@ async function verify(browser, width) {
   async function propose(action) {
     const prompt = 'browser ' + width + ' ' + action;
     stage = prompt + ' enter scope';
-    const fields = page.getByRole('textbox', {disabled: false});
-    await fields.nth(2).waitFor();
-    for (const [index, value] of ['test.py', 'gpt-5.4', prompt].entries()) {
-      await fields.nth(index).click();
+    for (const [name, value] of [['已跟踪文件的相对路径', 'test.py'], ['模型 ID', 'gpt-5.4'], ['本次修改指令', prompt]]) {
+      // Flutter adds an editing textbox when a field receives focus.
+      await page.getByRole('textbox', {name, exact: true, disabled: false}).last().click();
       await page.keyboard.press('Control+a');
       await page.keyboard.insertText(value);
     }
     stage = prompt + ' prepare and request without execution';
+    await button('核对授权范围').waitFor();
     const [prepared, created] = await Promise.all([
       response(writes + '/prepare', 'POST'),
       click('核对授权范围', writes),
@@ -152,7 +152,14 @@ async function verify(browser, width) {
 
 async function check() {
   assert.ok(thread && token);
-  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN});
+  const args = ['--no-proxy-server'];
+  if (process.env.FUNFLEET_SPKI) {
+    assert.equal(origin, 'https://funfleet.test:8443');
+    args.push('--ignore-certificate-errors-spki-list=' + process.env.FUNFLEET_SPKI);
+  } else {
+    assert.equal(origin, 'http://127.0.0.1:7310');
+  }
+  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN, args});
   try {
     for (const width of [1440, 360]) await verify(browser, width);
   } finally {

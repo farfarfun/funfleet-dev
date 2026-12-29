@@ -126,4 +126,4 @@ jobs:
           mkdir -p target/debug
           ln -s "$FUNFLEET_HOME/current/funfleet" target/debug/funfleet
           export NODE_PATH="$RUNNER_TEMP/agents/node_modules" CHROME_BIN="$(command -v google-chrome)"
-          FUNFLEET_TEST_WEB="$FUNFLEET_HOME/current/web" python3 test/writes.py
+          FUNFLEET_TEST_TLS=1 FUNFLEET_TEST_WEB="$FUNFLEET_HOME/current/web" python3 test/writes.py

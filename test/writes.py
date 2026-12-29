@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -313,11 +313,17 @@ def verify_edit(root,image,model):
             api(report,dict(state="review",lease=key,generation=gen),runner,409)
         assert api(path)["state"]=="stopping"
         api(path+"/resolve",dict(action="discard",generation=generation),status=409)
-    with hub(root):
+    with hub(root), ExitStack() as stack:
         assert wait_state(active,"unknown")["state"]=="unknown"
         api(path+"/resolve",dict(action="discard",generation=generation),status=409)
         assert api(writes+"?thread="+sid)["tasks"][0]["id"]==active["id"]
-        with isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=url):
+        runner_env, browser_env = {}, {}
+        if os.environ.get("FUNFLEET_TEST_TLS") == "1":
+            from release_https import temporary_https
+            tls = stack.enter_context(temporary_https(Path(root)/"entry", Path(os.environ["FUNFLEET_TEST_WEB"])))
+            runner_env = dict(FUNFLEET_URL=tls.url, FUNFLEET_CA_CERT=str(tls.ca))
+            browser_env = dict(FUNFLEET_URL=tls.url, FUNFLEET_SPKI=tls.spki)
+        with isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=url,**runner_env):
             wait_state(active,"review",recovering=True)
             model.release.set()
             assert model.calls==4
@@ -332,7 +338,7 @@ def verify_edit(root,image,model):
             if "FUNFLEET_TEST_WEB" in os.environ:
                 (Path(root)/"web").symlink_to(Path(os.environ["FUNFLEET_TEST_WEB"]).resolve())
                 subprocess.run(["node","test/browser-writes.cjs"],check=True,timeout=300,
-                    env=dict(os.environ,FUNFLEET_TOKEN=owner,FUNFLEET_WRITE_THREAD=sid))
+                    env=dict(os.environ,FUNFLEET_TOKEN=owner,FUNFLEET_WRITE_THREAD=sid,**browser_env))
                 assert model.calls==8 and tracked.read_text()==original
                 rows=api(writes+"?thread="+sid)["tasks"][:6]
                 assert [r["state"] for r in rows]==["kept","discarded","cancelled"]*2
