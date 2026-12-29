@@ -21,7 +21,7 @@ on:
 permissions:
   contents: read
 env:
-  BASELINE: bfe16cd017c1663a77bfe00bc2ad9f993650b6d9
+  BASELINE: ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c
 jobs:
   bundle:
     strategy:
@@ -137,6 +137,15 @@ jobs:
         with:
           name: funfleet-release-${{ github.sha }}
           path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 30
+      - name: Retain only the light package and its checksum for publication
+        uses: actions/upload-artifact@v6
+        with:
+          name: funfleet-public-${{ github.sha }}
+          path: ${{ runner.temp }}/public
           if-no-files-found: error
           compression-level: 0
           overwrite: true

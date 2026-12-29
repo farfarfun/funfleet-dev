@@ -45,3 +45,10 @@ sha256sum --check --strict SHA256SUMS
     cat SHA256SUMS
     printf '```\n'
 } >> "$GITHUB_STEP_SUMMARY"
+
+# Publish only the light file. Keep the image within the expiring artifacts.
+mkdir "$RUNNER_TEMP/public"
+cp "$light" "$RUNNER_TEMP/public/"
+cd "$RUNNER_TEMP/public"
+sha256sum funfleet-linux-x64.tar.gz > SHA256SUMS
+sha256sum --check --strict SHA256SUMS

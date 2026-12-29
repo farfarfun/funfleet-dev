@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import team_channels
 import team_im
 import team_recovery
+import team_revocation
 import team_tasks
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -59,6 +60,8 @@ class IdentityProvider:
         self.codes = {}
         self.access = {}
         self.disabled = set()
+        self.info_override = {}
+        self.key_mode = ""
         self.offline = False
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.kid = "fixture-1"
@@ -73,7 +76,7 @@ class IdentityProvider:
 
     def keys(self):
         pub = self.key.public_key().public_numbers()
-        return {
+        result = {
             "keys": [
                 {
                     "kty": "RSA",
@@ -85,6 +88,18 @@ class IdentityProvider:
                 }
             ]
         }
+
+        key = result["keys"][0]
+        if self.key_mode == "duplicate":
+            result["keys"].insert(0, dict(key, use="enc"))
+        elif self.key_mode == "rotate":
+            self.key_mode = ""
+            key["kid"] = "previous"
+        elif self.key_mode == "encrypt":
+            key["key_ops"] = ["encrypt"]
+        elif self.key_mode == "multiple":
+            result["keys"].append({"kid": "other", "kty": "EC", "alg": "ES256"})
+        return result
 
     def issue_code(self, q, sub, problem=""):
         assert q["client_id"] == CLIENT_ID and q["redirect_uri"] == self.redirect
@@ -125,11 +140,14 @@ class IdentityProvider:
             "empty": {"sub": ""},
             "old": {"auth_time": now - 400},
         }
+        token = uid()
+        claims["at_hash"] = b64(hashlib.sha256(token.encode()).digest()[:16])
+        if problem == "hash":
+            claims["at_hash"] = uid()
         claims.update(changes.get(problem, {}))
         jwt = self.sign(claims, "unknown" if problem == "kid" else self.kid)
         if problem == "signature":
             jwt = jwt[:-12] + ("A" if jwt[-12] != "A" else "B") + jwt[-11:]
-        token = uid()
         self.access[token] = "imposter" if problem == "userinfo" else sub
         return {
             "id_token": jwt,
@@ -166,7 +184,7 @@ def provider(*, port=0):
             elif u.path == "/api/userinfo":
                 token = self.headers.get("Authorization", "").removeprefix("Bearer ")
                 sub = issuer.access.get(token)
-                if not sub or sub in issuer.disabled:
+                if not sub:
                     self.send({}, 401)
                 else:
                     self.send(
@@ -174,6 +192,10 @@ def provider(*, port=0):
                             "sub": sub,
                             "name": "same" if sub.startswith("same-") else sub,
                             "isAdmin": True,
+                            "iss": issuer.issuer,
+                            "aud": CLIENT_ID,
+                            "disabled": sub in issuer.disabled,
+                            **issuer.info_override,
                         }
                     )
             elif u.path == "/login/oauth/authorize":
@@ -460,10 +482,19 @@ def check_login(s):
         "empty",
         "kid",
         "signature",
+        "hash",
         "userinfo",
     ):
         other.finish(other.start("alice", problem=problem), False)
         other.call("GET", API + "/me", status=401)
+    for key_mode in ("duplicate", "encrypt", "rotate", "multiple"):
+        s.issuer.key_mode = key_mode
+        other.finish(other.start("alice"), key_mode in ("rotate", "multiple"))
+    s.issuer.key_mode = ""
+    for wrong in [{"aud": "elsewhere"}, {"iss": s.issuer.issuer + "/other"}]:
+        s.issuer.info_override = wrong
+        other.finish(other.start("alice"), False)
+    s.issuer.info_override = {}
     path = other.start("alice")
     original = other.flow
     Client(s).finish(path, False)
@@ -512,6 +543,26 @@ def check_login(s):
         flush=True,
     )
 
+    # A replacement supersedes only this browser, and only after successful enrollment.
+    assert 0 < owner["expires_at"] - owner["server_time"] <= 900
+    tab = s.login("alice")
+    cached = Client(s)
+    cached.cookie = tab.cookie
+    tab.finish(tab.start("bob") + "&error=access_denied", False)
+    tab.finish(tab.start("unknown"), False)
+    assert tab.cookie == cached.cookie
+    assert cached.call("GET", API + "/me")["id"] == owner["id"]
+    for subject in ("alice", "bob"):
+        cached.cookie = tab.cookie
+        tab.finish(tab.start(subject))
+        assert tab.call("GET", API + "/me")["name"] == subject
+        cached.call("GET", API + "/me", status=401)
+        alice.call("GET", API + "/me")
+    # An expired token does not indicate that the account was suspended.
+    del s.issuer.access[next(reversed(s.issuer.access))]
+    tab.call("POST", API + "/projects", {"name": "token expired"}, 401)
+    tab.call("GET", API + "/me", status=401)
+    s.bob.call("GET", API + "/me")
     # Device-specific and global logout, disable and signed issuer revocation.
     sid = other.call("GET", API + "/me")["session"]
     assert sid in [d["id"] for d in alice.call("GET", API + "/devices")["devices"]]
@@ -568,10 +619,23 @@ def check_login(s):
     for bad in [
         dict(event, nonce=uid()),
         dict(event, aud="elsewhere"),
+        dict(event, aud=[CLIENT_ID, "elsewhere"]),
+        dict(event, sid=""),
+        dict(event, sid=["wrong"]),
+        dict(event, sub=False, sid=uid()),
         dict(event, iat=0),
         dict(event, events={}),
     ]:
         backchannel(bad, 401)
+    c2.call("GET", API + "/me")
+    single = s.login("same-1")
+    session = single.call("GET", API + "/me")["session"]
+    with s.db() as db:
+        sid = db.execute(
+            "SELECT sid FROM login_sessions WHERE id=?", (session,)
+        ).fetchone()[0]
+    backchannel(dict(event, jti=uid(), sid=sid, aud=[CLIENT_ID]), 200)
+    single.call("GET", API + "/me", status=401)
     c2.call("GET", API + "/me")
     backchannel(event, 200)
     backchannel(event, 409)
@@ -581,10 +645,12 @@ def check_login(s):
     alice.call("GET", API + "/me")
     s.issuer.offline = False
     disabled = s.login("same-0")
+    second = s.login("same-0")
     s.issuer.disabled.add("same-0")
     started = time.monotonic()
     disabled.call("POST", API + "/projects", {"name": "must fail"}, 401)
     disabled.call("GET", API + "/me", status=401)
+    second.call("GET", API + "/me", status=401)
     print(
         f"2A04 simulated userinfo rejection to session invalidation {time.monotonic() - started:.3f}s",
         flush=True,
@@ -736,6 +802,7 @@ def main():
             team_tasks.run(suite)
             team_im.check_task_memory(suite)
             team_channels.run(suite)
+            team_revocation.run(suite)
             team_recovery.run(suite)
             print(
                 "6A simulated channel pairing, routing, delivery and recovery passed",
