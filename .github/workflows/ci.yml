@@ -89,7 +89,16 @@ jobs:
         run: |
           chmod +x target/debug/funfleet
           python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
-          PYTHONPATH="$RUNNER_TEMP/team" python3 test/team.py
+          export PYTHONPATH="$RUNNER_TEMP/team"
+          python3 test/team.py --project-grants &
+          projects=$!
+          python3 test/team.py --agent-grants &
+          agents=$!
+          result=0
+          python3 test/team.py --collaboration || result=1
+          wait "$projects" || result=1
+          wait "$agents" || result=1
+          exit "$result"
       - name: Back up a fresh synthetic Hub for an independent Linux VM
         id: export
         run: PYTHONPATH="$RUNNER_TEMP/team" python3 test/team_host_recovery.py

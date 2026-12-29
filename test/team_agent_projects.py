@@ -285,12 +285,20 @@ def run(original):
         inspect_discussion(alice, first, trigger["id"], "running")
         alice.call("POST", pa, assignment(agent, 3, []))
         alice.call("GET", first + preview, status=403)
+        # Use a fresh topic so the existing conversation's stop-in-progress
+        # lock cannot mask the independent Agent authorization check.
         alice.call(
             "POST",
             first + "/messages",
-            {"text": key(), "client_msg_id": key(), "mentions": [agent]},
+            {
+                "text": key(),
+                "client_msg_id": key(),
+                "mentions": [agent],
+                "topic": key(),
+            },
             403,
         )
+        alice.call("POST", pa, assignment(agent, 4, ["mention", "read"], pin(sa)))
     finally:
         model.release.set()
     result = inspect_discussion(alice, first, trigger["id"], "cancelled")

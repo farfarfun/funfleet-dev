@@ -799,6 +799,16 @@ def main():
                     team_channels.browser(suite)
                 return
             suite.restart()
+            # Independent stores prevent a failing scenario or exhausted user
+            # quota from masking the remaining release evidence.
+            if "--project-grants" in sys.argv or "--agent-grants" in sys.argv:
+                suite.alice = suite.login("alice", bootstrap=BOOTSTRAP)
+                suite.bob = suite.login("bob", suite.invite())
+                if "--project-grants" in sys.argv:
+                    team_projects.run(suite)
+                else:
+                    team_agent_projects.run(suite)
+                return
             if "--runner" in sys.argv:
                 import team_runner
 
@@ -810,7 +820,8 @@ def main():
             team_invitations.run(suite)
             team_documents.run(suite)
             team_im.run(suite)
-            team_agent_projects.run(suite)
+            if "--collaboration" not in sys.argv:
+                team_agent_projects.run(suite)
             print(
                 "3A–4A simulated conversations, skills, memory and three-mode assistant checks passed",
                 flush=True,
@@ -819,7 +830,8 @@ def main():
             team_im.check_task_memory(suite)
             team_channels.run(suite)
             team_revocation.run(suite)
-            team_projects.run(suite)
+            if "--collaboration" not in sys.argv:
+                team_projects.run(suite)
             team_recovery.run(suite)
             print(
                 "6A simulated channel pairing, routing, delivery and recovery passed",
