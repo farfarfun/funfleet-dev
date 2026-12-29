@@ -12,6 +12,7 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -46,6 +47,8 @@ class Platforms:
     lock: threading.Condition = field(default_factory=threading.Condition)
     release: threading.Event = field(default_factory=threading.Event)
     release_retry: threading.Event = field(default_factory=threading.Event)
+    exchanging: threading.Event = field(default_factory=threading.Event)
+    finish_exchange: threading.Event = field(default_factory=threading.Event)
     reject_notice: threading.Event = field(default_factory=threading.Event)
     next_id: int = 80
 
@@ -61,9 +64,11 @@ class Platforms:
             )
             return found()
 
-    def grant(self, subject: int = PRIVATE_CHAT, age: int = 0) -> str:
+    def grant(
+        self, subject: int = PRIVATE_CHAT, age: int = 0, *, issued: int | None = None
+    ) -> str:
         fields = {
-            "auth_date": str(int(time.time()) - age),
+            "auth_date": str(int(time.time()) - age if issued is None else issued),
             "query_id": key(),
             "user": json.dumps({"id": subject, "first_name": "Shared name"}),
         }
@@ -227,6 +232,9 @@ def fixture() -> Iterator[Platforms]:
                     self.answer({}, 403)
             elif parsed.path == "/topapi/v2/user/getuserinfo":
                 corp = "corp-a" if args["access_token"] == ["DING"] else "corp-b"
+                if data["code"] == "hold-across-revocation":
+                    fake.exchanging.set()
+                    assert fake.finish_exchange.wait(5)
                 if data["code"] == "wrong-corp":
                     self.answer(
                         {
@@ -1149,6 +1157,44 @@ def check_topic_reassignment(
     )
 
 
+def revocation_second(suite: Suite, provider: str, *, app: bool = False) -> int:
+    with closing(suite.db()) as db:
+        stamp = db.execute(
+            """SELECT max(revoked_at) FROM channel_revocations
+               WHERE json_extract(scope,'$[0]')=? AND (subject_hash='')=?""",
+            (provider, app),
+        ).fetchone()[0]
+    assert stamp is not None
+    return stamp
+
+
+def wait_after_cutoff(timestamp: int) -> None:
+    # The Hub and both synthetic providers share the runner's clock.
+    time.sleep(max(0, timestamp + 1 - time.time()))
+
+
+def check_telegram_revocation(
+    suite: Suite, number: int, subject: int = PRIVATE_CHAT, *, app: bool = False
+) -> None:
+    """A queued Bot command or a still-unused Mini App proof predating revocation."""
+    stamp = revocation_second(suite, "telegram", app=app)
+    grants = []
+    for offset in (0, 5):
+        start = telegram(number + offset, "/start")
+        start["message"]["date"] = stamp + offset
+        # An application revocation also covers identities with no device yet.
+        who = subject + 100 if app and offset == 0 else subject
+        start["message"]["from"]["id"] = start["message"]["chat"]["id"] = who
+        for _ in range(2):
+            assert webhook(suite, start)["state"] == "ignored"
+        grants.append(suite.channels.grant(who, issued=stamp + offset))
+    wait_after_cutoff(stamp + 5)
+    for old in grants:
+        suite.anon.call(
+            "POST", CHANNELS + "/pair/start", {"app": "tg", "code": old}, 410
+        )
+
+
 def check_enterprise_revoke(suite: Suite, ding: Device, room: str) -> None:
     """An enterprise admin controls delivery, not ownership of a staff identity."""
     alice, bob = suite.alice, suite.bob
@@ -1170,13 +1216,26 @@ def check_enterprise_revoke(suite: Suite, ding: Device, room: str) -> None:
     pending = bob.call("POST", CHANNELS + "/pair/preview", {"code": challenge["code"]})
     bob.call("POST", CHANNELS + "/pair/approve", {"id": pending["id"]})
     stop = {"app": "ding", "paused": True}
-    alice.call("POST", CHANNELS + "/admin", stop)
-    queued = send(alice, room, "Pending enterprise delivery")
-    delivery(suite, ding, queued, "pending")
-    alice.call("POST", CHANNELS + "/admin", dict(stop, revoke=True))
-    delivery(suite, ding, queued, "cancelled")
-    ding.call("GET", ROOMS, status=401)
-    alice.call("POST", CHANNELS + "/admin", dict(stop, paused=False))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        inflight = pool.submit(
+            suite.anon.call,
+            "POST",
+            CHANNELS + "/pair/start",
+            {"app": "ding", "code": "hold-across-revocation"},
+            410,
+        )
+        try:
+            assert suite.channels.exchanging.wait(5)
+            alice.call("POST", CHANNELS + "/admin", stop)
+            queued = send(alice, room, "Pending enterprise delivery")
+            delivery(suite, ding, queued, "pending")
+            alice.call("POST", CHANNELS + "/admin", dict(stop, revoke=True))
+            delivery(suite, ding, queued, "cancelled")
+            ding.call("GET", ROOMS, status=401)
+            alice.call("POST", CHANNELS + "/admin", dict(stop, paused=False))
+        finally:
+            suite.channels.finish_exchange.set()
+        inflight.result(timeout=5)
     ding.call("GET", ROOMS, status=401)
     suite.anon.call(
         "POST",
@@ -1190,6 +1249,7 @@ def check_enterprise_revoke(suite: Suite, ding: Device, room: str) -> None:
         if c["id"] == ding.connection
     )
     assert not previous["active"] and not previous["subscriptions"]
+    wait_after_cutoff(revocation_second(suite, "dingtalk", app=True))
     occupied = suite.anon.call(
         "POST", CHANNELS + "/pair/start", {"app": "ding", "code": "wrong-owner"}
     )
@@ -1199,15 +1259,37 @@ def check_enterprise_revoke(suite: Suite, ding: Device, room: str) -> None:
     assert not renewed.call("GET", CHANNELS + "/pending")["pending"]
     assert not renewed.call("GET", CHANNELS)["connections"][0]["subscriptions"]
     bob.call("POST", CHANNELS + "/unlink", {"connection_id": renewed.connection})
+    stamp = revocation_second(suite, "dingtalk")
+    wait_after_cutoff(stamp)
     reassigned = pair(suite, alice, "ding", "approved-transfer")
     assert reassigned.connection != renewed.connection
     assert not reassigned.call("GET", CHANNELS + "/pending")["pending"]
     assert not reassigned.call("GET", CHANNELS)["connections"][0]["subscriptions"]
     renewed.call("GET", ROOMS, status=401)
+    # A delayed callback, even at the upper bound of platform clock skew,
+    # cannot transfer one user's private draft to the next staff-ID owner.
+    for offset in (0, 5):
+        old = dict(event, msgId=key(), createAt=(stamp + offset) * 1000 + 999)
+        suite.anon.call(
+            "POST", DINGTALK, old, 410, headers=suite.channels.ding_headers()
+        )
+    assert not reassigned.call("GET", CHANNELS + "/pending")["pending"]
+    fresh = dict(
+        event,
+        msgId=key(),
+        createAt=max(stamp + 6, int(time.time())) * 1000,
+        text={"content": "New staff message"},
+    )
+    result = suite.anon.call(
+        "POST", DINGTALK, fresh, headers=suite.channels.ding_headers()
+    )
+    assert result["state"] == "choose"
+    drafts = reassigned.call("GET", CHANNELS + "/pending")["pending"]
+    assert [draft["text"] for draft in drafts] == ["New staff message"]
     alice.call("POST", CHANNELS + "/unlink", {"connection_id": reassigned.connection})
     alice.call("POST", CHANNELS + "/admin", stop)
     print(
-        "6A06 enterprise revocation kept identity ownership until personal unlink",
+        "6A06 enterprise revocation kept ownership, rejected in-flight pairing and isolated old staff drafts",
         flush=True,
     )
 
@@ -1291,6 +1373,7 @@ def check_revocation(
     delivery(suite, tg, queued, "cancelled")
     alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": False})
     webhook(suite, telegram(36, "已解绑", thread=11), 403)
+    check_telegram_revocation(suite, 5100)
     again = pair(suite, alice, "tg", fake.grant())
     assert again.connection != tg.connection
     restored = alice.call("GET", CHANNELS)
@@ -1300,6 +1383,12 @@ def check_revocation(
         if c["id"] == again.connection
     )
     assert not again.call("GET", CHANNELS + "/pending")["pending"]
+    alice.call(
+        "POST",
+        CHANNELS + "/preview",
+        {"connection_id": again.connection, "room_id": room, "mode": "full"},
+        409,
+    )
     assert all(queued["text"] not in v["text"] for v in fake.telegram)
     check_bot_commands(suite, again, room)
 
@@ -1333,12 +1422,17 @@ def check_bot_commands(suite: Suite, tg: Device, room: str) -> None:
     )
     alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": False})
     tg.call("GET", ROOMS, status=401)
+    check_telegram_revocation(suite, 5200, app=True)
     fresh = pair(suite, alice, "tg", suite.channels.grant())
     assert fresh.connection == tg.connection
     alice.call("POST", CHANNELS + "/preview", target, 409)
     assert webhook(suite, telegram(107, "/start"))["state"] == "open"
     subscribe(alice, fresh, room, "notice")
     assert webhook(suite, telegram(108, "/stop"))["state"] == "stopped"
+    print(
+        "6A02–03 rejected late Telegram starts and unused proofs after unlink and app revocation",
+        flush=True,
+    )
 
 
 def run(suite: Suite) -> None:

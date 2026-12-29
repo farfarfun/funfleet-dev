@@ -203,6 +203,7 @@ def run(suite):
         404,
     )
     # Pairing cannot transfer ownership or silently resume old subscriptions.
+    channels.check_telegram_revocation(suite, 5300, CHAT)
     occupied = suite.anon.call(
         "POST", CHANNELS + "/pair/start", {"app": "tg", "code": fake.grant(CHAT)}
     )

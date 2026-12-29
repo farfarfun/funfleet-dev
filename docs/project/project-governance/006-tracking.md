@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30 05:12（上海时间），复核 002 的客户群案例。既有四端场景中的微信用户是项目成员，尚不足以证明外部客户可以和同一位老王讨论。按 4A03–05 增加空间 Agent 的可选访客人格、无私有材料的三种讨论、撤销和跨群委托复验。按 6A02–06 增补解绑、换绑、应用撤权前的材料迟到时不能归于新用户，6A08 对照恢复规则。[详细边界](012-rc.md#复核后的实现约束)。
+
 2026-12-30 05:09（上海时间），本轮完成 5/7 组首轮隔离复验。`e0f9716` 补过第 5 组的[在途撤权与审阅](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804939156)和[隔离写入](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804939201)。`03d9900` 的[第 4 组](https://github.com/farfarfun/funfleet-dev/actions/runs/52613361448/job/162809870026)因测试未提交必填的技能列表，在请求解析时得到 422，补齐字段后继续验证 403。第 7 组增加团队站点按 IP 限流、替换专用证书及同端口重启。
 
 2026-12-30 04:53（上海时间），本轮完成 4/7 组首轮隔离复验。第 6 组[四端](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162797302951)和[渠道换绑](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162796797429)已通过。开发版 `07fd5fd` 的[模型策略、任务和中文召回](https://github.com/farfarfun/funfleet-dev/actions/runs/52610604490/job/162800341107)、[客户端](https://github.com/farfarfun/funfleet-dev/actions/runs/52610604490/job/162799537797)和[异机恢复](https://github.com/farfarfun/funfleet-dev/actions/runs/52610604490/job/162801023929)通过。继续第 4、5 组的引擎切换、技能材料与受众变化，第 7 组增加安装文件的版本核对。

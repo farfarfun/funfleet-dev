@@ -158,6 +158,9 @@ def check_quarantine(root: Path) -> None:
             "im_invites": "1",
             "legacy_claims": "1",
             "channel_connections": "active",
+            "channel_control": """NOT paused OR NOT EXISTS(
+                SELECT 1 FROM channel_revocations r WHERE r.scope=channel_control.scope
+                AND r.subject_hash='' AND r.revoked_at>=(SELECT max(created) FROM recovery_checkpoint))""",
             "channel_routes": "1",
             "channel_consents": "1",
             "channel_previews": "1",

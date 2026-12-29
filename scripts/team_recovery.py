@@ -206,6 +206,9 @@ def check_database(db: sqlite3.Connection) -> None:
     expected = TABLES | ({"team_project_agents"} if version >= 3 else set())
     if version >= 4:
         expected.add("team_model_policies")
+        # Early v4 snapshots predate the short-lived channel cutoffs.
+        if "channel_revocations" in tables:
+            expected.add("channel_revocations")
     require(
         tables - V1_EXTENSIONS in (expected, expected | REVIEW),
         "Unexpected team schema. Review the recovery rules for this build",
@@ -443,6 +446,17 @@ def quarantine(db: sqlite3.Connection, owner: str, manifest: dict) -> int:
         "INSERT OR IGNORE INTO channel_control(app,scope,paused) SELECT DISTINCT app,scope,1 FROM channel_connections"
     )
     db.execute("UPDATE channel_control SET paused=1")
+    if db.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='channel_revocations'"
+    ).fetchone():
+        # A late login grant or callback must not attach to the first device
+        # paired after an operator reopens an application.
+        db.execute("""INSERT INTO channel_revocations(scope,subject_hash,revoked_at)
+            SELECT scope,'',unixepoch() FROM (
+                SELECT scope FROM channel_control UNION SELECT scope FROM channel_pairings
+                UNION SELECT scope FROM channel_bots
+            ) WHERE 1 ON CONFLICT(scope,subject_hash) DO UPDATE
+            SET revoked_at=max(revoked_at,excluded.revoked_at)""")
     db.execute("UPDATE channel_connections SET active=0")
     db.execute("""UPDATE channel_deliveries SET state=CASE WHEN state IN ('sending','recalling','recall','unknown')
         THEN 'unknown' ELSE 'cancelled' END, reason='recovery',redact=1
