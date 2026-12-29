@@ -2480,6 +2480,17 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert not api(f"/api/sessions/{leader}/external-refs",peers)["externalRefs"]
         secondary=dict(ref,number=9,url="https://github.com/Org/Repo/pull/9",role="secondary")
         assert len(api(refs+"/upsert",peers,dict(ref=secondary))["externalRefs"])==2
+        primary=refs+"/primary"
+        updated=api(primary,peers,dict(expected=ref["url"],input="org/repo#10"),method="PUT")["externalRefs"]
+        assert [r["number"] for r in updated]==[9,10] and updated[1]["source"]=="user"
+        for old,value,status in [(ref["url"],None,409),(updated[1]["url"],"https://github.com.evil/org/repo/pull/10",400)]:
+            try:
+                api(primary,peers,dict(expected=old,input=value),method="PUT")
+                raise AssertionError("invalid primary link edit")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==status
+        assert api(primary,peers,dict(expected=updated[1]["url"],input=None),method="PUT")["externalRefs"]==updated[:1]
+        assert api(primary,peers,dict(expected=None,input="Org/Repo#8"),method="PUT")["externalRefs"][1]["number"]==8
         assert api(refs+"/remove-primary",peers,method="POST")["externalRefs"][0]["number"]==9
         for who,data,status in [(team,[],404),(peers,[ref,ref],400),(peers,[dict(ref,number=9)],400)]:
             try:
