@@ -4,6 +4,7 @@ import struct
 import zlib
 import json
 import os
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -45,6 +46,7 @@ ping_observed = threading.Event()
 mention_observed = threading.Event()
 peer_target = str(uuid.uuid4())
 allow_completion = threading.Event()
+stop_ready = threading.Event()
 claude_complete = threading.Event()
 
 
@@ -205,6 +207,7 @@ class Model(BaseHTTPRequestHandler):
                 event("response.output_item.added", output_index=0,item=dict(item,content=[]))
                 event("response.output_text.delta",item_id="msg_1",output_index=0,content_index=0,delta="first segment")
                 self.wfile.flush()
+                stop_ready.set()
                 allow_completion.wait(20)
             event("response.output_item.done", output_index=0, item=item)
             event("response.completed", response=dict(response, status="completed", output=[item], usage=dict(input_tokens=10,output_tokens=1,total_tokens=11,input_tokens_details=dict(cached_tokens=2),output_tokens_details=dict(reasoning_tokens=0))))
@@ -460,6 +463,68 @@ def verify_desktop(tmp, env):
         server.wait(timeout=10)
 
 
+def verify_readonly(config):
+    # Run with an empty Hub and only the Codex CLI plus its runtime and Git on PATH.
+    with tempfile.TemporaryDirectory() as root:
+        base=Path(root)
+        tools=base/"bin"
+        tools.mkdir()
+        for name in ("codex","node","git"):
+            (tools/name).symlink_to(Path(shutil.which(name)).resolve())
+        (base/"config.toml").write_bytes(config.read_bytes())
+        work=base/"project"
+        subprocess.run(["git","init","-q",work],check=True)
+        tracked=work/"tracked.txt"
+        tracked.write_text("original\n")
+        subprocess.run(["git","add","tracked.txt"],cwd=work,check=True)
+        subprocess.run(["git","-c","user.name=CI","-c","user.email=ci@example.org","commit","-qm","fixture"],cwd=work,check=True)
+        tracked.write_text("preserve this edit\n")
+        def status():
+            return subprocess.check_output(["git","status","--porcelain"],cwd=work)
+        before=status()
+        local=dict(FUNFLEET_TOKEN=token,FUNFLEET_RUNNER_TOKEN=node)
+        def send(*options):
+            return json.loads(subprocess.check_output([binary,"codex",*options,"--json"],cwd=root,env=local,timeout=20))
+        hub=subprocess.Popen([binary,"hub"],cwd=root,env=dict(FUNFLEET_TOKEN=token,
+            FUNFLEET_CODEX_ONLY="1",FUNFLEET_RUNNERS=json.dumps({"test":node})))
+        runner=subprocess.Popen([binary,"runner","start-sync",work],cwd=root,env=dict(
+            HOME=root,CODEX_HOME=root,PATH=str(tools),FUNFLEET_RUNNER_TOKEN=node,
+            FUNFLEET_CODEX_ONLY="1",FUNFLEET_PROJECT="1"))
+        try:
+            assert wait_for(lambda:api("fleet")["machines"])[0]["agents"]==["codex"]
+            for options,expected in [((),"ack-turn-one"),(("resume","--last"),"history-ok")]:
+                prompt="prompt-turn-two" if options else "prompt-turn-one"
+                turn=send(*options,"--prompt",prompt)
+                if not options:
+                    thread=turn["thread"]
+                assert turn["thread"]==thread
+                def latest():
+                    return api("fleet?thread="+thread)["messages"][0]
+                wait_for(lambda:latest()["state"] not in ("queued","running"))
+                result=latest()
+                assert result["id"]==turn["id"] and result["state"]=="done" and result["output"]==expected,result
+            route="machines/test/project"
+            assert "+preserve this edit" in api(route,dict(action="diff"))["output"]
+            try:
+                api(route,dict(action="write",path="tracked.txt",content="unexpected"))
+                raise AssertionError("write accepted through read-only project API")
+            except urllib.error.HTTPError as error:
+                assert error.code in (400,422)
+            active=send("--prompt","native-steer-start")
+            assert stop_ready.wait(30)
+            api("sessions/"+active["id"]+"/cancel",{})
+            allow_completion.set()
+            wait_for(lambda:api("fleet?thread="+active["thread"])["messages"][0]["state"]=="cancelled")
+            assert status()==before and tracked.read_text()=="preserve this edit\n"
+            print("Codex-only Hub and Runner: history, diff, rejected write and cancellation passed",flush=True)
+        finally:
+            allow_completion.set()
+            for process in (runner,hub):
+                process.terminate()
+                process.wait(timeout=10)
+            allow_completion.clear()
+
+
 binary = Path("target/debug/funfleet").resolve()
 token, node = uuid.uuid4().hex, uuid.uuid4().hex
 with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as pool, ThreadingHTTPServer(("127.0.0.1", 0), Model) as model:
@@ -556,6 +621,8 @@ context_window = 200000
         shared = Path(pool)/source
         shared.mkdir()
         env[f"FUNFLEET_{source.upper()}_HISTORY"] = str(shared)
+    if not acp_agent and os.environ.get("FUNFLEET_TEST_PERMISSIONS")!="1":
+        verify_readonly(home/"config.toml")
     target_node=uuid.uuid4().hex
     hub = subprocess.Popen([binary, "hub"], cwd=tmp, env=dict(
         FUNFLEET_TOKEN=token, FUNFLEET_RUNNERS=json.dumps({"test": node,"transfer":target_node})))
