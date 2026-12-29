@@ -206,7 +206,9 @@ class Browser:
             self.hub.call("GET", API + "/me", status=401)
             return None
         me = self.hub.call("GET", API + "/me")
-        assert me["name"] == user and 0 < me["expires_at"] - me["server_time"] <= 900
+        # In Casdoor, name is the profile display name, not the login handle.
+        assert me["name"] == "Team"
+        assert 0 < me["expires_at"] - me["server_time"] <= 900
         return me
 
     def logout(self, all_sessions):
