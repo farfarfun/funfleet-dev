@@ -51,7 +51,7 @@ if sys.argv[1] == "--version":
     sys.exit()
 assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
 assert "FUNFLEET_GITHUB_KEY" not in os.environ
-assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY")) for k in os.environ)
+assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY")) for k in os.environ)
 if sys.argv[1:] == ["app-server"]:
     def read():
         return json.loads(sys.stdin.readline())
@@ -264,6 +264,7 @@ else:
         import threading
         from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
         translated_inputs=[]
+        title_inputs=[]
         bot_notices=[]
         recordings=[]
         class Translator(BaseHTTPRequestHandler):
@@ -297,6 +298,15 @@ else:
                     self.end_headers()
                     self.wfile.write(json.dumps(result).encode())
                     return
+                if self.path=="/title":
+                    assert self.headers["Authorization"]=="Bearer title-fixture"
+                    payload=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    assert payload["max_tokens"]==64 and payload["model"]=="title"
+                    title_inputs.append(payload["messages"][-1]["content"])
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(json.dumps(dict(choices=[dict(message=dict(content='Title: “建议”\nignore'))])).encode())
+                    return
                 if self.path=="/v1/audio/transcriptions":
                     assert self.headers["Authorization"]=="Bearer voice-fixture"
                     raw=self.rfile.read(int(self.headers["Content-Length"]))
@@ -325,6 +335,8 @@ else:
             "FUNFLEET_TRANSCRIPTION_MODEL":"voice-model","FUNFLEET_TRANSCRIPTION_KEY":"voice-fixture",
             "FUNFLEET_TRANSLATION_URL":f"http://127.0.0.1:{translator.server_port}/v1/chat/completions",
             "FUNFLEET_TRANSLATION_MODEL":"fixture","FUNFLEET_TRANSLATION_KEY":"fixture",
+            "FUNFLEET_TITLE_URL":f"http://127.0.0.1:{translator.server_port}/title",
+            "FUNFLEET_TITLE_MODEL":"title","FUNFLEET_TITLE_KEY":"title-fixture",
             "FUNFLEET_MAX_UPLOAD_BYTES":"5242880",
             "FUNFLEET_TOOL_DETAILS":"1",
             "TELEGRAM_BOT_TOKEN":bot_token,
@@ -684,7 +696,7 @@ else:
         assert notices(136,age=15)=={}  # delayed opt-in must not undo the opt-out
         assert api("poll",runner,dict(poll,busy=True,progress=dict(id=task["id"],output=""))) is None
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
-        service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY"))}
+        service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY"))}
         processes.append(subprocess.Popen([binary, "runner", "start-sync", directory],
             cwd=directory, env={**service_keys,"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
@@ -692,6 +704,18 @@ else:
         until(lambda:len(bot_notices)>=5)
         assert len(bot_notices)==5 and bot_notices[-1]["chat_id"]==12346 and "完成" in bot_notices[-1]["text"]
         assert "关闭" in notices(134,12346,False)["text"]
+        suggest=f"/api/sessions/{task['id']}/title-suggestion"
+        original_title=api("fleet")["sessions"][0]["title"]
+        for _ in range(5):
+            assert api(suggest,admin,{})==dict(title="建议")
+        for who,code in [(admin,429),(node,401),(team,422),(peers,404)]:
+            try:
+                api(suggest,who,{})
+                raise AssertionError("unexpected title generation")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code,exc.code
+        assert title_inputs==["User: "+task["prompt"]+"\nAssistant: "+task["prompt"]]*5,title_inputs
+        assert api("fleet")["sessions"][0]["title"]==original_title
         machines_url="/api/machines"
         machine_url=machines_url+"/alpha"
         def machine_details(who=admin):
@@ -1761,7 +1785,7 @@ print('visible text')
         cli("job","set",peer,"progress","--label","sync","--run-id","x")
         assert cli("job","clear",peer,"progress","--expected-run-id","x")["ok"]
         subprocess.run([binary,"job","run",peer,"fixture","--label","key isolation","--progress","unknown","--","/usr/bin/python3","-c",
-            'import os; assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY")) for k in os.environ)'],
+            'import os; assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY")) for k in os.environ)'],
             cwd=directory,env={**service_keys,"FUNFLEET_TOKEN":admin},check=True,timeout=10)
         for command,expected in [("/bin/true","completed"),("/bin/false","failed")]:
             job=subprocess.run([binary,"job","run",peer,"fixture","--label","runtime","--progress","unknown","--",command],

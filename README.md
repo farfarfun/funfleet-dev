@@ -253,3 +253,7 @@ funfleet terminal 会话ID --new-tmux --allow-input
 自托管 Hub 可显式设置 `FUNFLEET_PUSH_RELAY_URL=https://你的中继域名`，默认关闭。只连接可信的兼容中继，Hub 会向其 `/v1/push` 发送设备令牌、平台、优先级和加密信封。中继可看到设备令牌与发送时间。信封包含 Hub 与会话编号、会话路径、通用提示和待处理请求编号，不含用户消息、工具详情或模型回复。
 
 设备须在启用后经 HTTPS 向 `/api/devices/register` 注册，提供 phone 或 ios 平台、设备编号、推送令牌和每台设备独立随机生成的 32 字节 Base64 密钥。更换空间令牌或中继地址后需重新注册。将 `preferences.ready`、`preferences.permissionRequest` 或 `preferences.inputRequest` 设为 false 可分别停止对应提醒，注销不能撤回已发出的通知。Hub 数据库含设备密钥，务必保护数据库及备份。每次最多通知 32 个设备，Hub 并发上限 32，超限或网络失败时跳过，不补发。Flutter 预览客户端尚未接入系统推送 SDK。
+
+### 会话标题建议
+
+默认关闭。在 Hub 单独设置 `FUNFLEET_TITLE_URL`（完整的 HTTPS Chat Completions 地址）、`FUNFLEET_TITLE_MODEL` 和 `FUNFLEET_TITLE_KEY` 后，各空间用户可选择“生成标题建议”。确认后发送该会话最近 100 个已完成轮次中的文本，最多 16000 字符。对话文本可能含私人信息，服务商可能收费。每会话每 10 分钟最多 5 次。建议最多 80 字符，需手动保存才改名。
