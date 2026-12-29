@@ -170,6 +170,7 @@ def check_quarantine(root: Path) -> None:
             "team_proposals": "expires>0",
             "im_discussions": "status IN('running','queued','stopping')",
             "team_assets": "enabled AND NOT builtin",
+            "team_project_agents": "actions!='[]' OR skills!='[]'",
             "team_memories": "status='active'",
         }.items():
             assert db.execute(

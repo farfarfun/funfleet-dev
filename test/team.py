@@ -23,8 +23,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+import team_agent_projects
 import team_channels
 import team_im
+import team_projects
 import team_recovery
 import team_revocation
 import team_tasks
@@ -420,6 +422,14 @@ def check_migration(suite):
     (suite.root / "clean.sqlite").replace(path)
     with suite.db() as db:
         db.execute("PRAGMA user_version=1")
+        db.execute("DROP TABLE team_project_agents")
+        db.execute("DROP TABLE im_invites")
+        db.execute(
+            "CREATE TABLE im_invites(digest BLOB PRIMARY KEY,room TEXT,version INTEGER,expires INTEGER,used_by TEXT,generation INTEGER)"
+        )
+        db.execute(
+            "INSERT INTO im_invites VALUES(randomblob(32),'old-room',1,unixepoch()+600,NULL,NULL)"
+        )
         db.execute("ALTER TABLE team_assets DROP COLUMN scope_since")
         db.execute("ALTER TABLE team_proposals DROP COLUMN source_digest")
         db.execute("ALTER TABLE team_proposals DROP COLUMN agent_snapshot")
@@ -429,7 +439,8 @@ def check_migration(suite):
         )
     suite.restart()
     with suite.db() as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert not db.execute("SELECT 1 FROM im_invites").fetchall()
         assert db.execute(
             "SELECT scope_since FROM team_assets WHERE id='codex'"
         ).fetchone() == (1,)
@@ -795,6 +806,7 @@ def main():
             check_login(suite)
             check_projects(suite)
             team_im.run(suite)
+            team_agent_projects.run(suite)
             print(
                 "3A–4A simulated conversations, skills, memory and three-mode assistant checks passed",
                 flush=True,
@@ -803,6 +815,7 @@ def main():
             team_im.check_task_memory(suite)
             team_channels.run(suite)
             team_revocation.run(suite)
+            team_projects.run(suite)
             team_recovery.run(suite)
             print(
                 "6A simulated channel pairing, routing, delivery and recovery passed",

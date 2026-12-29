@@ -188,8 +188,8 @@ def no_sidecars(path: Path) -> None:
 
 def check_database(db: sqlite3.Connection) -> None:
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    require(version in (1, 2), "Unsupported team database version")
-    if version == 2:
+    require(version in (1, 2, 3), "Unsupported team database version")
+    if version >= 2:
         require(
             db.execute(
                 "SELECT 1 FROM team_assets WHERE scope_since IS NULL OR scope_since NOT BETWEEN 1 AND head LIMIT 1"
@@ -203,8 +203,9 @@ def check_database(db: sqlite3.Connection) -> None:
             "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         )
     }
+    expected = TABLES | ({"team_project_agents"} if version >= 3 else set())
     require(
-        tables - V1_EXTENSIONS in (TABLES, TABLES | REVIEW),
+        tables - V1_EXTENSIONS in (expected, expected | REVIEW),
         "Unexpected team schema. Review the recovery rules for this build",
     )
     triggers = {
@@ -398,6 +399,11 @@ def quarantine(db: sqlite3.Connection, owner: str, manifest: dict) -> int:
     db.execute("DELETE FROM space_members WHERE space!='default' OR user!=?", (owner,))
     db.execute("DELETE FROM project_members")
     db.execute("UPDATE projects SET version=version+1")
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+        # Deleting a policy would silently restore defaults for that Agent.
+        db.execute(
+            "UPDATE team_project_agents SET version=version+1,actions='[]',skills='[]'"
+        )
     db.execute(
         "UPDATE project_resources SET enabled=0,token=lower(hex(randomblob(32)))"
     )

@@ -142,11 +142,17 @@ async function verifyChat(alice, bob, room, {agent, skill}) {
   const path = '/conversations/' + room.id;
   await reopen(alice);
   await go(bob, '消息');
+  stage = 'review project membership and AI policy on the narrow invitation';
+  await label(bob, room.name).waitFor();
+  await button(bob, '查看并加入').click();
+  await displayed(bob, '允许模型使用群内可见内容', 'read model policy before joining');
+  await displayed(bob, '外部渠道 · 关闭', 'read external policy before joining');
+  const accepted = await action(bob, '加入群聊', '/conversations/invites/respond');
+  assert.equal(accepted.id, room.id);
+  assert.ok(accepted.visible_from > 0);
   stage = 'open the same room in two browsers';
-  for (const page of [alice, bob]) {
-    await label(page, room.name).click();
-    await button(page, /^会话设置/).waitFor();
-  }
+  await label(alice, room.name).click();
+  for (const page of [alice, bob]) await button(page, /^会话设置/).waitFor();
   stage = 'recover one missing acknowledgement';
   const url = origin + '/api/v2' + path + '/messages';
   const sent = [];
@@ -349,13 +355,23 @@ async function verify(browser) {
   await alice.setViewportSize({width:1320, height:1450});
   await fixture(alice, endpoint, {user:member.id, role:'developer'});
   const setup = await selectSkill(alice, bob);
-  const human = {kind:'user', id:member.id};
+  stage = 'invite instead of adding a user to both groups';
+  const contacts = await fixture(alice, '/conversations/contacts');
+  assert.ok(contacts.users.find(user => user.id === member.id).projects.includes(project.id));
   const room = await fixture(alice, '/conversations', {
     kind:'group', name:'Ocean engineering', project_id:project.id, allow_model:true,
-    members:[human, {kind:'agent',id:setup.agent}],
+    members:[{kind:'agent',id:setup.agent}], invitees:[member.id],
   });
+  assert.equal(room.members.some(user => user.id === member.id), false);
   const destination = await fixture(alice, '/conversations', {
-    kind:'group', name:'Ocean customer', members:[human],
+    kind:'group', name:'Ocean customer', invitees:[member.id],
+  });
+  const pending = await fixture(bob, '/conversations');
+  assert.equal(pending.conversations.length, 0);
+  assert.equal(pending.invitations.length, 2);
+  const customer = pending.invitations.find(item => item.id === destination.id);
+  await fixture(bob, '/conversations/invites/respond', {
+    invitation_id:customer.invitation_id, accept:true,
   });
   const source = await verifyChat(alice, bob, room, setup);
   await verifyTask(alice, bob, project, source, destination, setup);
