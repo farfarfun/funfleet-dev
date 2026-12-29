@@ -1480,7 +1480,11 @@ else:
         assert api("fleet?q=" + peer)["sessions"][0]["thread"] == peer
 
         local_env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNER_TOKEN=node)
-        available=subprocess.check_output([binary,"resume"],env=local_env,text=True,timeout=10)
+        listed=subprocess.run([binary,"resume"],env=local_env,input="",capture_output=True,text=True,timeout=10)
+        assert listed.returncode==1 and "funfleet resume <session-id>" in listed.stderr
+        assert listed.stdout.startswith("1. ") and any(line.endswith("  "+peer) for line in listed.stdout.splitlines())
+        assert not api("fleet?thread="+peer)["terminalControlled"]
+        available=subprocess.check_output([binary,"resume","--json"],env=local_env,text=True,timeout=10)
         assert peer in [json.loads(line)["id"] for line in available.splitlines()]
         import pty
         master,slave=pty.openpty()

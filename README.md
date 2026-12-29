@@ -122,6 +122,8 @@ Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小�
 
 ## Runner 管理
 
+脚本迁移提示：无交互终端时，`funfleet resume` 现在输出带编号的本机会话列表并以 1 退出。原来解析 JSON 行的脚本请改用 `funfleet resume --json`，成功列出时退出码为 0。指定会话 ID 的用法不变。
+
 仅在外部进程管理器能在进程正常退出后自动拉起时，为单槽前台 `runner start-sync` 设置 `FUNFLEET_RUNNER_SUPERVISED=1`。同空间用户可在机器菜单确认请求重启。Hub 只接受空闲执行机的请求，15 秒内由原进程领取并正常退出。请求成功不保证新进程已上线。后台 `runner start` 和多槽执行机不支持此操作。
 
 使用机器令牌运行 funfleet runner status 查看心跳和能力，funfleet runner list 仅列出本机排队或执行中的轮次。funfleet runner stop-session 后接 thread 标识会取消该会话全部排队和运行中的任务，无法撤销执行机已完成的操作。funfleet doctor 检查 Hub 健康、机器认证和可发现的 Agent，不输出令牌。runner start 在后台启动，重启会先等待旧进程结束。runner stop 停止领取新任务并等待当前任务上报，runner logs 显示日志文件。默认状态目录为用户主目录下的 .funfleet，可用 FUNFLEET_STATE_DIR 指定隔离的绝对路径。原有前台脚本请使用 runner start-sync。
