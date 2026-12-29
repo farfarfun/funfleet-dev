@@ -162,8 +162,28 @@ def check_project(suite, host, first, second):
     guest_offer = pending(second, group)[0]
     assert guest_offer["project_bound"] and guest_offer["project_id"] is None
     assert project not in json.dumps(guest_offer)
+    # The sender has not received the new audience event yet. Only an
+    # already committed send may be acknowledged under the earlier version.
+    draft = {
+        "client_msg_id": "lost-response",
+        "text": "For the internal group",
+        "generation": dev["generation"],
+        "room_version": dev["version"],
+    }
+    inbox = path + "/messages"
+    original = first.call("POST", inbox, draft)
     guest = decide(second, guest_offer)
     assert guest["project_bound"] and not guest["internal"]
+    assert first.call("POST", inbox, draft)["id"] == original["id"]
+    first.call("POST", inbox, dict(draft, client_msg_id="unsent"), 409)
+    first.call("POST", inbox, dict(draft, text="different"), 409)
+    assert first.call("GET", path)["seq"] == guest["seq"]
+    assert not second.call("GET", inbox)["messages"]
+    visible = post(
+        first, path, "Reviewed for this audience", room_version=guest["version"]
+    )
+    assert visible["seq"] == guest["seq"] + 1
+    assert [m["id"] for m in second.call("GET", inbox)["messages"]] == [visible["id"]]
     assert project not in json.dumps(
         guest
     ) and "Internal project title" not in json.dumps(guest)
@@ -215,6 +235,6 @@ def run(suite):
     check_independent(suite, host, first, second, other)
     check_project(suite, host, first, second)
     print(
-        "3A01–04 contacts, scoped consent, onboarding, revocation, ownership and re-entry verified",
+        "3A01–04 contacts, scoped consent, onboarding, stale sends, lost acknowledgements, revocation, ownership and re-entry verified",
         flush=True,
     )
