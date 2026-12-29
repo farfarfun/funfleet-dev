@@ -1274,6 +1274,10 @@ context_window = 200000
         assert reply["state"]=="done" and reply["sentFrom"]=="hapi-system" and "ack-turn-one" in reply["prompt"]
         child=reply["prompt"].split("/sessions/",1)[1].split()[0]
         assert str(uuid.UUID(child))==child
+        spawned=api("fleet?exact="+child)["sessions"][0]
+        assert spawned["metadata"]["groupLeaderId"]==sender
+        assert (spawned["agent"],spawned["machine"],spawned["workspace"])==("codex","test","default")
+        assert not api("/api/v2/writes?thread="+child)["tasks"]
         child_turn=api("fleet?thread="+child)["messages"][0]
         assert child_turn["prompt"]==f"## Parent\n[Parent](/sessions/{sender})\n\nfixture child request" and child_turn["state"]=="done",child_turn
         print("Codex MCP spawned a child and resumed on the Hub receipt",flush=True)

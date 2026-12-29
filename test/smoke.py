@@ -175,7 +175,10 @@ def check_codex_policy(root):
             finally:
                 process.terminate()
 
+    settings="/api/hub-settings"
     with hub("0"):
+        api(settings,admin,dict(sessionSummaryContract=True,piSummaryContract=True,
+            peerSpawnDefaults=dict(agent="claude",permissionMode="plan",models={"claude":"sonnet"})),method="PUT")
         for name in ("codex","claude"):
             cli=Path(root)/name
             cli.write_text(f'#!/bin/sh\necho "$1" >> "{root}/{name}.calls"\n')
@@ -199,9 +202,23 @@ def check_codex_policy(root):
 
     with hub("1"):
         assert api("poll",node,mixed) is None
+        view=api(settings)
+        assert view["sessionSummaryContract"] is None and view["piSummaryContract"] is None
+        assert view["peerSpawnDefaults"]==dict(agent="codex",permissionMode="default",models={})
+        for invalid in (dict(sessionSummaryContract=True), dict(piSummaryContract=True),
+                        dict(peerSpawnDefaults=dict(agent="claude")),
+                        dict(peerSpawnDefaults=dict(models={"pi":"unsupported"}))):
+            try:
+                api(settings,admin,invalid,method="PUT")
+                raise AssertionError("restricted settings changed")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==400
+        api(settings,admin,dict(peerSpawnDefaults=dict(models={"codex":"gpt-5.4"})),method="PUT")
         machine=api("fleet")["machines"][0]
         assert machine["agents"]==["codex"] and not machine["toolApprovalAgents"]
         base="/api/machines/alpha"
+        implicit=api(base+"/spawn",admin,dict(directory="default"))["sessionId"]
+        assert api("/api/sessions/"+implicit)["session"]["model"]=="gpt-5.4"
         available=api(base+"/agent-availability")["agents"]
         assert all(a["reason"]=="disabled_by_policy" for a in available if a["agent"]!="codex")
         assert api(base+"/spawn",admin,dict(directory="default",agent="claude"))["code"]=="agent_unavailable"
@@ -226,6 +243,10 @@ def check_codex_policy(root):
             assert exc.code==409
 
     with hub("0"):
+        restored=api(settings)
+        assert restored["sessionSummaryContract"] and restored["piSummaryContract"]
+        assert restored["peerSpawnDefaults"]==dict(agent="claude",permissionMode="plan",
+            models={"claude":"sonnet","codex":"gpt-5.4"})
         job=api("poll",node,mixed)
         assert job["id"]==task["id"] and job["agent"]=="claude"
         with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
@@ -2035,9 +2056,24 @@ print('visible text')
             subprocess.run(["tmux","set-window-option","synchronize-panes","on"],env=tmux_env,check=True,timeout=5)
             assert sharing.wait(timeout=8)!=0
             until(frame_expired)
+            subprocess.run(["tmux","set-window-option","synchronize-panes","off"],env=tmux_env,check=True,timeout=5)
+            sharing=subprocess.Popen([binary,"terminal",peer,"--share-tmux",target,"--allow-input"],
+                env=dict(tmux_env,**local_env),stderr=subprocess.PIPE,text=True)
+            code=input_code(sharing)
+            until(interactive_frame)
+            old_input=dict(code=code,challenge=interactive_frame()["challenge"],input=dict(text="old process"))
+            subprocess.run(["tmux","respawn-pane","-k","-t",target,"exec cat"],env=tmux_env,check=True,timeout=5)
+            assert sharing.wait(timeout=8)!=0
+            until(frame_expired)
+            try:
+                api(screen+"/input",owner_jwt,old_input)
+                raise AssertionError("input accepted after pane process changed")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==404
             screen=second_screen
             sharing=subprocess.Popen([binary,"terminal",peer,"--new-tmux","--allow-input"],cwd=directory,
-                env=dict(tmux_env,**local_env,FUNFLEET_TERMINAL_SLOT="2"),stderr=subprocess.PIPE,text=True)
+                env=dict(tmux_env,**local_env,FUNFLEET_TERMINAL_SLOT="2",
+                         FUNFLEET_WRITE_MODEL_KEY="fixture",FUNFLEET_WRITE_ROOT=directory),stderr=subprocess.PIPE,text=True)
             code=input_code(sharing)
             until(interactive_frame)
             def deliver_terminal(**action):
@@ -2045,7 +2081,7 @@ print('visible text')
                 assert api(screen+"/input",owner_jwt,dict(code=code,challenge=current,input=action))["queued"]
             deliver_terminal(resize=[80,24])
             until(lambda:interactive_frame()["cols"]==80 and interactive_frame()["rows"]==24)
-            deliver_terminal(text='test -z "$FUNFLEET_TOKEN$FUNFLEET_RUNNER_TOKEN" && echo isolated-$$')
+            deliver_terminal(text='test -z "$(env | grep ^FUNFLEET_)" && echo isolated-$$')
             until(lambda:"echo isolated-" in interactive_frame()["text"])
             deliver_terminal(key="Enter")
             until(lambda:any(line.startswith("isolated-") and line[9:].isdigit() for line in interactive_frame()["text"].splitlines()))
@@ -3910,3 +3946,104 @@ stopasgroup=true
         for process in reversed(processes):
             process.terminate()
             process.wait(timeout=5)
+
+
+def check_delegated_write_boundaries(root):
+    env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNERS=json.dumps({"alpha":node}),
+             FUNFLEET_CODEX_ONLY="1",FUNFLEET_WRITES="1")
+    poll=dict(agents=["codex","claude"],busy=False,peers=True,project=True,
+              write_isolation=True,workspaces=["default"],parallel=1)
+    parent=str(uuid.uuid4())
+    scope=dict(thread=parent,machine="alpha",workspace="default",path="sample.py",
+               prompt="edit",model="gpt-5.4",head="a"*40,digest="b"*64)
+    writes="/api/v2/writes"
+    claim="/api/v2/runner/writes/claim"
+    terminal=f"sessions/{parent}/terminal"
+    auth={"X-FunFleet-Runner":node}
+
+    def denied(path,token,body,code=401,headers=None):
+        try:
+            api(path,token,body,headers=headers)
+            raise AssertionError("unauthorized operation: "+path)
+        except urllib.error.HTTPError as exc:
+            assert exc.code==code,(path,exc.code)
+
+    with subprocess.Popen([binary,"hub"],cwd=root,env=env) as process:
+        try:
+            until(lambda:api("fleet"))
+            assert api("poll",node,poll) is None
+            api("sessions",admin,dict(id=parent,agent="codex",machine="alpha",prompt="delegate",allowPeerWrites=True))
+            delegate=api("poll",node,poll)["peer_token"]
+            spawn=dict(name="spawn_peer",arguments=dict(message="inspect only"))
+            for field in (dict(agent="claude"),dict(allowPeerWrites=True),dict(scope=scope)):
+                denied("peer",delegate,dict(spawn,arguments=dict(spawn["arguments"],**field)),400)
+            body=dict(id=str(uuid.uuid4()),scope=scope)
+            pending=api(writes,admin,body)
+            path=writes+"/"+pending["id"]
+            confirm=dict(generation=pending["generation"],scope=scope)
+            new=dict(id=str(uuid.uuid4()),scope=scope)
+            def reject_write_access(token):
+                denied(writes,token,new)
+                denied(path+"/approve",token,confirm)
+                denied(claim,token,{})
+            reject_write_access(delegate)
+            child=api("peer",delegate,spawn)["sessionId"]
+            def finish(turn):
+                report=dict(id=turn,success=True,output="done",resume=str(uuid.uuid4()))
+                assert api("poll",node,dict(poll,report=report)) is None
+            finish(parent)
+            job=api("poll",node,poll)
+            assert job["id"]==child and job["agent"]=="codex" and job["workspace"]=="default"
+            reader=job["peer_token"]
+            assert api("peer",reader,dict(name="list_peers",arguments={}))["caller"]==child
+            denied("peer",reader,spawn,403)
+            reject_write_access(reader)
+            ticket=api(terminal,admin,{},headers=auth)["control"]
+            old={"X-FunFleet-Control":ticket}
+            reject_write_access(ticket)
+            denied(writes,admin,new,409,old)
+            denied(path+"/approve",admin,confirm,409,old)
+            assert api(path)==pending
+            assert api(f"/api/sessions/{parent}/switch",admin,{})["ok"]
+            approved=api(path+"/approve",admin,confirm)
+            assert approved["state"]=="approved"
+            assert not api(writes+"?thread="+child)["tasks"]
+            current=api(terminal,admin,{},headers=auth)["control"]
+            denied(terminal,admin,{},409,{**auth,**old})
+            assert api(claim,node,{}) is None and api(path)==approved
+            # The lease is stored in the Hub's temporary table and lasts 30 real seconds.
+            for _ in range(36):
+                if not api("fleet?thread="+parent)["terminalControlled"]:
+                    break
+                api("poll",node,dict(poll,busy=True))
+                time.sleep(1)
+            else:
+                raise AssertionError("terminal lease did not expire")
+            stale=dict(id=str(uuid.uuid4()),thread=parent,agent="codex",machine="alpha",prompt="expired")
+            denied("sessions",admin,stale,409,{"X-FunFleet-Control":current})
+            for token in (delegate,reader,current):
+                denied(claim,token,{})
+            finish(child)
+            assignment=api(claim,node,{})
+            assert assignment["id"]==pending["id"] and assignment["scope"]==scope
+            report=dict(generation=assignment["generation"],lease=assignment["lease"],state="failed")
+            api("/api/v2/runner/writes/"+assignment["id"]+"/report",node,report)
+            task=dict(stale,id=str(uuid.uuid4()),thread=child,prompt="in flight")
+            api("sessions",admin,task)
+            active=api("poll",node,poll)
+            assert active["id"]==task["id"]
+            route=f"sessions/{parent}/dissolve"
+            preview=api(route)
+            assert [t for row in preview["sessions"] for t in row["tasks"]]==[active["id"]]
+            api(route,admin,preview)
+            denied("peer",active["peer_token"],dict(name="list_peers",arguments={}))
+            finish(active["id"])
+            cancelled=api("fleet?thread="+child)["messages"][0]
+            assert cancelled["id"]==active["id"] and cancelled["state"]=="cancelled" and not cancelled["output"]
+            print("Peer, terminal and write authorities stayed independent through lease expiry",flush=True)
+        finally:
+            process.terminate()
+
+
+with tempfile.TemporaryDirectory() as delegated_root:
+    check_delegated_write_boundaries(delegated_root)

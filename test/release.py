@@ -386,6 +386,7 @@ def verify(temp: Path, port: int) -> None:
                 notes,
                 owner,
                 {"entryId": "draft", "createdAt": 12345, "attachments": [file]},
+                status=201,
             )
             attachment = notes + "/attachments/" + file["id"]
             assert site.request(attachment, owner, raw=True) == SAMPLE
