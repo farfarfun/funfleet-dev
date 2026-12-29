@@ -98,6 +98,10 @@ if sys.argv[1:] == ["app-server"]:
             defaultReasoningEffort="medium",credentials="private"),dict(model="invalid argument"),dict(model="hidden",hidden=True)]))
         sys.exit()
     if request["method"]=="thread/resume":
+        assert request["params"]["sandbox"]=="read-only" and request["params"]["approvalPolicy"]=="never"
+        if os.path.exists(os.path.join(os.path.dirname(__file__),"missing-thread")):
+            emit(id=2,error=dict(code=-32000,message="Codex thread not found"))
+            sys.exit()
         assert request["params"]["serviceTier"] is None
         assert "capabilities" not in init["params"]
         thread=request["params"]["threadId"]
@@ -226,6 +230,9 @@ if sys.argv[0].endswith("claude"):
     print(json.dumps(dict(type="result", session_id=key, result=prompt, is_error=False, usage=dict(input_tokens=7, cache_read_input_tokens=3, output_tokens=2))))
 else:
     assert "read-only" in sys.argv
+    if prompt=="wrong-thread":
+        assert sys.argv[-3:] == ["resume", key, "-"]
+        key = "12345678-1234-1234-1234-123456789abd"
     print(json.dumps(dict(type="thread.started", thread_id=key)))
     for phase in ("started","completed"):
         print(json.dumps(dict(type="item."+phase,item=dict(type="command_execution",id="item_2",command="omit"))))
@@ -2082,6 +2089,15 @@ print('visible text')
         assert len(api("fleet?active=true")["sessions"])==2
         (Path(directory) / "complete").touch()
         until(lambda: not api("fleet?active=true")["sessions"])
+        original = str(uuid.uuid4())
+        api("sessions", admin, dict(task, id=original))
+        original_url = "fleet?thread=" + original
+        until(lambda: api(original_url)["messages"][0]["state"] == "done")
+        api("sessions", admin, dict(task, id=str(uuid.uuid4()), thread=original, prompt="wrong-thread"))
+        until(lambda: api(original_url)["messages"][0]["state"] == "failed")
+        rejected, previous = api(original_url)["messages"]
+        assert rejected["output"] == "Codex did not resume the requested thread" and not rejected["tools"]
+        assert previous["output"] == task["prompt"]
 
         agy=Path(directory)/"agy"
         agy.write_text("""#!/usr/bin/python3
@@ -2249,6 +2265,12 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             raise AssertionError("replayed a question resolved in the original CLI")
         except urllib.error.HTTPError as exc:
             assert exc.code==409
+        missing = Path(directory) / "missing-thread"
+        missing.touch()
+        api("sessions", admin, dict(task, id=str(uuid.uuid4()), thread=question_id, machine="beta"))
+        until(lambda: api("fleet?thread="+question_id)["messages"][0]["state"] == "failed")
+        assert api("fleet?thread="+question_id)["messages"][0]["output"] == "Codex thread not found"
+        missing.unlink()
         # The auxiliary runner has not polled during the primary runner's tests.
         assert not api("fleet", team)["machines"][0]["online"]
         first_report = dict(id=root, success=True, resume=str(uuid.uuid4()), output="isolated")

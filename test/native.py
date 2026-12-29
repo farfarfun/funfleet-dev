@@ -100,6 +100,8 @@ class Model(BaseHTTPRequestHandler):
             answer="skill expanded" if "skill-body-marker" in text else "unexpanded skill"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
+            if agent == "codex":
+                self.server.codex_followup = json.loads(text)
         if "copilot-interactive-again" in text:
             messages=json.loads(text)["messages"]
             current=next(m for m in reversed(messages) if m["role"]=="user")
@@ -962,6 +964,10 @@ context_window = 200000
             root = str(uuid.uuid4())
             for prompt, expected in [("prompt-turn-one", "ack-turn-one"), ("prompt-turn-two", "history-ok")]:
                 task = dict(agent=agent, machine="test", prompt=prompt, id=root)
+                if agent == "codex" and prompt == "prompt-turn-one":
+                    marker = uuid.uuid4().hex
+                    task["prompt"] += " " + marker
+                    model.codex_followup = None
                 if mode=="claude":
                     task.update(workspace="docs")
                 if mode=="codex" and expected=="ack-turn-one":
@@ -1037,6 +1043,12 @@ context_window = 200000
                     assert api("/api/sessions/"+root)["session"]["permissionMode"]=="default"
                 if agent=="codex" and expected=="history-ok":
                     assert xhigh_observed.is_set(), "missing xhigh effort on Responses request"
+                    followup = model.codex_followup
+                    assert followup["model"] == task["model"], mode
+                    assert any(item.get("role") == "user" and marker in str(item["content"])
+                               for item in followup["input"]), (mode, "missing first-turn marker")
+                    assert any(item.get("role") == "assistant" and "ack-turn-one" in str(item["content"])
+                               for item in followup["input"]), (mode, "missing first-turn answer")
                 if mode=="claude" and expected=="ack-turn-one":
                     assert api(f"/api/sessions/{root}/skills")==dict(success=True,skills=[dict(name="format"),dict(name="review")])
                     index.write_bytes(plugin_manifest)
