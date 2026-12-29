@@ -185,6 +185,10 @@ jobs:
           path: apps/funfleet-client/build/web
   isolation:
     needs: [linux, web]
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [notices, writes]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -204,17 +208,18 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - if: inputs.candidate_run_id
+      - if: matrix.suite == 'writes' && inputs.candidate_run_id
         uses: ./.github/actions/load-candidate
         with:
           run-id: ${{ inputs.candidate_run_id }}
       - run: npm install --prefix "$RUNNER_TEMP/codex" --ignore-scripts --no-audit --no-fund @openai/codex@0.154.0 playwright-core@1.66.1
       - name: Verify browser notification privacy and activity isolation
+        if: matrix.suite == 'notices'
         run: |
           export NODE_PATH="$RUNNER_TEMP/codex/node_modules" CHROME_BIN="$(command -v google-chrome)"
           xvfb-run -a node test/browser-notices.cjs
       - name: Test offline container and write authorization
-        if: always() && !cancelled()
+        if: matrix.suite == 'writes'
         run: |
           export NODE_PATH="$RUNNER_TEMP/codex/node_modules" CHROME_BIN="$(command -v google-chrome)" FUNFLEET_TEST_WEB="$PWD/web"
           if [[ -f "$RUNNER_TEMP/candidate/artifacts.json" ]]; then

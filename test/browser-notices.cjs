@@ -73,7 +73,10 @@ async function verify(context, page) {
   const other = await context.newPage();
   await page.bringToFront();
   await context.grantPermissions(['notifications'], {origin});
-  const cdp = await context.newCDPSession(page);
+  // Chromium keeps a tab visible for each CDP session emulating focus. Release
+  // Playwright's own capture, since a second session cannot release it.
+  // shortcut: pinned Playwright 1.66.1 internals, replace when a public switch exists.
+  const cdp = page._connection.toImpl(page).delegate._mainFrameSession._client;
   await cdp.send('Emulation.setFocusEmulationEnabled', {enabled: false});
   page.setDefaultTimeout(25000);
   const button = name => page.getByRole('button', {name, exact: typeof name === 'string', disabled: false});
@@ -97,7 +100,8 @@ async function verify(context, page) {
   });
   async function background() {
     await other.bringToFront();
-    await page.waitForFunction(() => document.hidden, null, {polling: 50});
+    await page.waitForFunction(() => document.hidden && document.visibilityState === 'hidden',
+      null, {polling: 50, timeout: 5000});
     console.log('Background mode: real Chromium tab switch');
   }
   async function foreground() {
@@ -108,6 +112,7 @@ async function verify(context, page) {
     await toggle.click();
     // Wait for the real asynchronous permission and worker handshake in share.js.
     await page.waitForFunction(on => Boolean(activityTag) === on, enabled);
+    console.log('Flutter background alerts', enabled ? 'enabled' : 'disabled');
   }
   const tag = await page.evaluate(async () => {
     const channel = new MessageChannel();
