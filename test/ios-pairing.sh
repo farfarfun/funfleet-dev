@@ -5,6 +5,7 @@ import json,sys
 print(next(device["udid"] for runtime,devices in json.load(sys.stdin)["devices"].items() if "iOS-" in runtime for device in devices if device["name"].startswith("iPhone")))
 ')
 source test/maestro.sh
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 xcrun simctl boot "$device"
 trap 'xcrun simctl shutdown "$device"' EXIT
 xcrun simctl bootstatus "$device" -b
