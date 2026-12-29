@@ -71,7 +71,7 @@ Codex CLI 由执行机安装并登录。首版兼容目标是通过 Runner 调�
 
 Hub 默认关闭写入。启用时由个人版所有者在现有 Codex 会话中选择一个已跟踪的普通文本文件。此次授权仅允许在独立副本修改该文件，不继承到普通消息、协作任务或后续轮次。原有会话、旧 Runner 与旧 API 沿用只读执行路径。没有经过隔离验证的 Runner 不得领取写入。工作树会话、桌面只读会话和归档会话不开放该入口。
 
-- `POST /api/v2/writes` 提交 UUID 格式的 id 和 scope。scope 固定 thread、machine、workspace、path、head、digest、prompt 和可选 model。head 为仓库提交，digest 为选中文件当前字节的 SHA-256。服务端核对在线机器、会话与登记目录，返回 id、generation、expires、scope 和 state。提交本身不执行。
+- `POST /api/v2/writes` 提交 UUID 格式的 id 和 scope。scope 固定 thread、machine、workspace、path、head、digest、prompt 和 model。写入请求必须指定具体模型。head 为仓库提交，digest 为选中文件当前字节的 SHA-256。服务端核对在线机器、会话与登记目录，返回 id、generation、expires、scope 和 state。提交本身不执行。
 - `POST /api/v2/writes/{id}/approve` 必须回传相同的 generation 和完整 scope。幂等键绑定首次请求，同键变更返回 409。新范围必须新建并显式确认。审批和领取前重新核对范围，Runner 在复制时再次检查基线。确认窗口为 15 分钟，过期不得重新激活。
 - `GET /api/v2/writes/{id}` 读取单项。请求、读取与批准均只接受默认空间所有者的控制台身份。执行机凭据只用于独立的领取和回报协议。代次由 Hub 持久化生成，旧任务不自动转换，切回旧版前需先停止写入并核对未完成任务。
 - 状态从 requested 经 approved、claimed、running 到 review，按所有者选择进入 kept 或 discarded。未领取时可 cancelled 或 expired。执行期间停止进入 stopping，进程状态不明进入 unknown。确认已退出才能核对副本或定为 failed。失败与未知不自动重跑。

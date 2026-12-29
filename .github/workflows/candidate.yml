@@ -4,18 +4,15 @@ on:
     branches: [master, 'development/**']
     paths:
       - '.github/workflows/candidate.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/shortcuts.yml'
+      - '.github/actions/load-candidate/action.yml'
       - 'apps/*'
       - 'Cargo.*'
       - 'scripts/release*'
       - 'scripts/artifacts.py'
       - 'scripts/write.Dockerfile'
-      - 'test/release*.py'
-      - 'test/writes.py'
-      - 'test/write_cli.py'
-      - 'test/browser-writes.cjs'
-      - 'test/browser-input.cjs'
-      - 'test/candidate_online.*'
-      - 'test/codex_tools.py'
+      - 'test/**'
       - '.github/workflows/online.yml'
       - 'docs/project/project-governance/008-release.md'
   workflow_dispatch:

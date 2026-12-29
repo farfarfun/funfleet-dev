@@ -1,7 +1,13 @@
 name: FunFleet keyboard checks
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: Use a successful release candidate from this commit instead of rebuilding
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -11,15 +17,24 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --locked --bin funfleet
-      - uses: subosito/flutter-action@v2
+      - if: inputs.candidate_run_id == ''
+        uses: dtolnay/rust-toolchain@stable
+      - if: inputs.candidate_run_id == ''
+        uses: Swatinem/rust-cache@v2
+      - if: inputs.candidate_run_id == ''
+        run: cargo build --locked --bin funfleet
+      - if: inputs.candidate_run_id == ''
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
           cache: true
-      - working-directory: apps/funfleet-client
+      - if: inputs.candidate_run_id == ''
+        working-directory: apps/funfleet-client
         run: flutter build web --release --no-web-resources-cdn
+      - if: inputs.candidate_run_id
+        uses: ./.github/actions/load-candidate
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
       - run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright-core@1.66.1
           export NODE_PATH="$RUNNER_TEMP/browser/node_modules"

@@ -73,6 +73,9 @@ def verify_approval(root):
         api("/api/v1/poll", poll, runner)
         for path in ("../secret", "/etc/passwd", ".git/config", ".env", "a//b", "x/.github/ci"):
             api(writes, dict(body, scope=dict(scope, path=path)), status=400)
+        api(writes, dict(body, scope={k:v for k,v in scope.items() if k!="model"}), status=400)
+        for model in (None, "", "--help"):
+            api(writes, dict(body, scope=dict(scope, model=model)), status=400)
         for key, value in [("machine","beta"), ("workspace","other")]:
             api(writes, dict(body, scope=dict(scope, **{key:value})), status=409)
         task = api(writes, body)
@@ -163,7 +166,7 @@ def verify_isolation(image):
             assert machine["writeIsolation"]==0
             sid = api("/api/machines/alpha/spawn", dict(agent="codex",directory="default"))["sessionId"]
             scope = dict(thread=sid,machine="alpha",workspace="default",path="main.rs",
-                         head="a"*40,digest="b"*64,prompt="fix this file")
+                         head="a"*40,digest="b"*64,prompt="fix this file",model="gpt-5.4")
             api(writes,dict(id=unique(),scope=scope),status=409)
     print("Offline Codex isolation and unavailable-image read-only fallback passed", flush=True)
 

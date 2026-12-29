@@ -1,8 +1,8 @@
 # FunFleet
 
-FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。当前为开发预览。查看[验收证据与未对齐项](docs/001-overview.md)。
+FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。个人版面向单一可信所有者。请按[候选构件安装与恢复](docs/project/project-governance/008-release.md)核对 Linux x64、Web 和隔离镜像，并查看[验收状态与未验证项](docs/001-overview.md)。
 
-## 快速开始
+## 在本机试用调试构件
 
 从 [Actions](https://github.com/farfarfun/funfleet-dev/actions/workflows/ci.yml) 的同一次成功运行下载 Linux x64 和 Web 构件。将前者解压至空目录、后者解压至该目录的 web/，确认 web/index.html 存在。不要在 web/ 内放入私有文件。仅在可信环境使用。
 
@@ -36,6 +36,12 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
     ./funfleet codex resume --last --prompt "解释差异" --json
 
 退出码 0 表示请求成功或终端正常退出，2 表示参数、身份或目标不可用，3 表示冲突，4 表示网络、超时或服务异常。请求超时后先在控制台核对会话，重新运行新建命令会使用新的请求键。
+
+## 授权单文件修改
+
+普通消息默认只读。开启[隔离写入](docs/project/project-governance/008-release.md#显式开启受控写入)后，在已有 Codex 会话中选“单次写入”，或按[命令行操作](apps/funfleet-cli/README.md#codex-单文件授权)申请。批准前请核对机器、目录、文件、指令、模型和未提交的修改。批准仅对本次副本有效，文件内容和指令将发送至配置的模型服务。
+
+执行结束后先看实际差异。保留副本后，文件在执行机的 `$FUNFLEET_WRITE_ROOT/<任务 ID>/candidate`，原始内容在同一目录的 `base`。请自行审查再应用。丢弃只清理指定副本。任务在停止中或状态未知时先恢复对应的 Runner，核对实际退出情况，避免重复提交。
 
 ## 仅运行 Codex
 
@@ -162,7 +168,7 @@ Flutter 在内存中保留访问令牌，连接后使用 /api/auth 换取 4 小�
 
 ## Codex 交互模式
 
-设置 FUNFLEET_CODEX_APP_SERVER=1 后再启动 Runner，可改用 Codex app-server。默认仍走 exec。两种方式均限制为只读。交互模式拒绝提升工具权限，支持回答非敏感问题，等待回答的时间计入任务时限。切勿把密钥填入回答框。
+设置 FUNFLEET_CODEX_APP_SERVER=1 后再启动 Runner，可改用 Codex app-server。默认仍走 exec。普通会话的两种方式均限制为只读，独立授权的副本任务只使用隔离容器内的 exec。交互模式拒绝提升工具权限，支持回答非敏感问题，等待回答的时间计入任务时限。切勿把密钥填入回答框。
 
 Claude 可设置 FUNFLEET_CLAUDE_CONTROL=1 使用双向 JSON 控制通道，仅启用 AskUserQuestion 单选与文本问答。Codex app-server 启用后会尝试发现可用模型。快速模式由用户单轮选择，可能产生额外费用。
 

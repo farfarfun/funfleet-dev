@@ -45,6 +45,29 @@ export FUNFLEET_WRITE_IMAGE="$image"
 
 Hub 和 Runner 均显式设置 `FUNFLEET_WRITES=1`。Runner 设置 `FUNFLEET_PROJECT=1`、`FUNFLEET_WRITE_ROOT`、`FUNFLEET_WRITE_MODEL_URL` 和 `FUNFLEET_WRITE_MODEL_KEY`。副本根目录需位于全部登记仓库之外，使用执行用户拥有的绝对路径，权限 0700，路径不超过 57 字节。模型端点使用受信任的 HTTPS Responses 地址，密钥由 Runner 单独注入。核对机器上报 `writeIsolation=1` 后再发起单文件确认。仅 Codex exec 支持此路径，app-server 保持只读。保留副本不会自动合并、推送或发布。隔离失败时关闭写入，禁止绕过探测。
 
+模型地址需以 `/v1/responses` 结尾。容器没有直接外网权限，Runner 只转发一次模型请求。副本根目录禁止软链接、冒号和逗号。一次选择一个已纳入 Git 的 UTF-8 文件，最大 32 KiB，扩展名限 rs、dart、py、ts、js、go、java、c、cpp、h、md 和 txt。路径中不允许隐藏目录、隐藏文件及链接。请事先排除凭据和不允许发送到模型的内容。文件识别无法检查所有秘密。
+
+### 从申请到处置
+
+在 Web 中进入已有的 Codex 会话，选择“单次写入”。若使用命令行，则先用所有者凭据连接同一 HTTPS 入口，在仓库外的私有目录准备指令文件。以下示例使用已安装的 `funfleet`，`THREAD` 为 FunFleet 会话 ID，`MODEL` 为本次模型 ID。
+
+```bash
+umask 077
+funfleet codex write request "$THREAD" src/main.rs --model "$MODEL" < instruction.txt > request.json
+cat request.json
+```
+
+核对机器、工作目录、文件、HEAD、摘要、指令和模型，特别注意未提交的修改。15 分钟内确认后方可领取。仅在决定批准后执行下一段，`ID` 和 `GENERATION` 分别取自原回执的 id 和 generation。请保护回执和输出，避免进入共享日志。
+
+```bash
+funfleet codex write approve "$ID" --confirm < request.json
+funfleet codex write get "$ID"
+```
+
+- 申请或确认超时时先用 `funfleet codex write list "$THREAD"` 核对。重复确认使用原回执。需要中止时用 `funfleet codex write stop "$ID" "$GENERATION"`。停止中或失联时不清理副本，先恢复同一 Runner 的原镜像、目录和权限，等到 Hub 核对退出。
+- 状态为 review 后，用 `funfleet codex write diff "$ID"` 查看差异。若 drift 为 true，请先核对原文件的后续修改。没有差异也应核对停止原因。保留使用 `funfleet codex write keep "$ID" "$GENERATION"`。候选文件在执行机 `$FUNFLEET_WRITE_ROOT/<任务 ID>/candidate`，基线为同目录的 base。若执行中断，可能只有基线。保留副本后由所有者负责后续使用和清理。
+- 确认不需要时使用 `funfleet codex write discard "$ID" "$GENERATION"`。丢弃不可撤销。回执丢失时仅可重试原决定。遇到额外文件或归属不明时清理会被拒绝，先保全并核对副本。待处理任务应在归档会话或解散关联会话组之前处理完毕。
+
 ## 升级、备份与恢复
 
 1. 关闭新入口、调度和外发，等待在途任务核对完成，保全未确认退出任务及副本。记录 `readlink "$FUNFLEET_HOME/current"` 的旧版本、Hub ID、各空间清单、待核对任务及构件摘要。停止 Runner 和 Hub。盘点执行机工作目录、写入副本和 Codex 原生历史，按独立权限保全。Hub 备份不会携带这些执行机文件。
