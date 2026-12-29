@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 开发基线 `4d00143`，API `6250aa9`、CLI `a7aa874`、Core `cbbcb15`、Flutter `e69a63a`。接续二到六期全部 35 项。按用户要求在 `development/team-collaboration` 并行开发，主线从 2A01 验收。隔离环境中的验证与真实账号、真机和生产开放分栏记录。既有 24/59 项通过。
+2026-12-29 开发基线 `4d00143`，API `6250aa9`、CLI `a7aa874`、Core `cbbcb15`、Flutter `e69a63a`。接续二到六期全部 35 项。按用户要求在 `development/team-collaboration` 并行开发，2A01 已通过，主线从 2A02 继续验收。隔离环境中的验证与真实账号、真机和生产开放分栏记录。已验收 25/59 项。
 
 2026-12-29 所有者批准一期个人版正式发布，随后接入 FunDeploy，默认端口 8820。此项为一期交付的补充工作，沿用 59 项计划。FunDeploy 仅合入主分支，不发布它的新版本。保持单一可信所有者和回环监听，未授权生产部署。
 
@@ -38,7 +38,7 @@
 | 1C03 | 已验收 | 线上验收维护者 | dev 2d7e6bb | [手动预演](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561725) · [真实两轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52512179884) | 两次 HTTP 200，刷新重连后无漏轮或重复 |
 | 1C04 | 已验收 | 集成维护者 | dev 2d7e6bb | [同包集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561825) · [功能证据](007-evidence.md) · [上线检查](002-codex-launch.md) | 集成 7/7、功能 95/95、上线检查 12/12 均通过 |
 | 1C05 | 已验收 | 发布维护者 | dev 2d7e6bb → ce6ad8a | [正式发布](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0) · [交付记录](009-personal-release.md) · [安装与回退](008-release.md) | 1C01–04 在正式版本重新通过。只发布轻量包和对应校验清单。Docker 镜像随临时 Actions 构件自然过期 |
-| 2A01 | 进行中 | 身份与集成维护者 | dev 4d00143，API 6250aa9 | [旧入口边界与迁移](010-team-contract.md) | 新协作库、旧接口隔离和失败恢复 |
+| 2A01 | 已验收 | 身份与集成维护者 | dev cc9693d，API 346138b | [旧入口边界](010-team-contract.md) · [首轮迁移与旧凭据断言](https://github.com/farfarfun/funfleet-dev/actions/runs/52558072830/job/162618276424) | 独立库迁移失败事务回滚，旧库保留。后续钉钉断言失败单列 |
 | 2A02–08 | 并行开发 | 身份与集成维护者 | API 2e854e1，Flutter 60608cb | [OIDC 和项目](010-team-contract.md) | 独立数据库、项目和会话，Actions 待验 |
 | 3A01–4A08 | 并行开发 | IM、Agent 和客户端维护者 | API 2e854e1，Core d009f2d | [协作任务单](005-collaboration-backlog.md) | 首批群聊和讨论，隔离验证准备中 |
 | 5A01–05 | 并行开发 | 执行与客户端维护者 | 任务契约 | [任务方案](../../005-im.md) | 确认、受控执行和摘要发布 |
@@ -93,6 +93,8 @@
 - 仅核对到 online.yml 使用的仓库模型地址变量和凭据条目已配置，未读取密钥、调用线上模型或确认余额。模型可用性、预算和测试账号范围待 1C03 前确认。
 
 ## 候选复验问题记录
+
+- 2026-12-30 协作分支首次 [接口集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52556566068)。10cd5f3 的讨论参数与调用方未一同纳入，Rust 格式和发布构建被拒，346138b 已修复。Flutter 撤权组件测试没有使用逻辑屏幕尺寸，c4dd327 调整测试视口。cc9693d 的 [团队作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52558072830/job/162618276424) 通过身份、项目与两群讨论隔离，模拟禁用重验至失效为 0.005 秒。钉钉毫秒过期校验失败，833c5e5 使用毫秒并预留请求时延。
 
 - 1B09 的 [无头环境](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) 只模拟页面隐藏。改用有界面 Chromium 后，[首次](https://github.com/farfarfun/funfleet-dev/actions/runs/52505284663/job/162439858356)与[第二次](https://github.com/farfarfun/funfleet-dev/actions/runs/52506092511/job/162441320471)仍未真正切到后台。关闭 Playwright 原调试连接的强制前台设置后，[五次标签页切换](https://github.com/farfarfun/funfleet-dev/actions/runs/52506889221/job/162444004509)及隐私检查通过。
 - df61ee2 的 [Chromium 跨端检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52508348358/job/162447464319)在页面已有两轮时截获了较早发出的快照请求，只读到一轮。04476f2 改为只取 CLI 回报后发起的请求，保留两轮 ID 顺序并同时断言两次输出，[首次复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52509023970)通过。

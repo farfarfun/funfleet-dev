@@ -366,3 +366,424 @@ def run(suite: Suite) -> None:
     bob_id = suite.bob.call("GET", "/api/v2/me")["id"]
     check_history(suite, bob_id)
     check_discussion(suite, bob_id)
+    agents = check_catalog(suite, bob_id)
+    check_memory(suite, bob_id, agents)
+    for mode in ["mention", "host", "active"]:
+        check_mode(suite, bob_id, agents, mode)
+
+
+SKILLS = "/api/v2/skills"
+AGENTS = "/api/v2/agents"
+ROLES = "/api/v2/roles"
+MEMORIES = "/api/v2/memories"
+
+
+def asset_action(
+    client: Client, collection: str, asset: dict, action: str, **payload: object
+) -> dict:
+    return client.call(
+        "POST",
+        collection + "/" + asset["id"] + "/action",
+        {"version": asset["version"], "action": action, **payload},
+    )
+
+
+def check_catalog(suite: Suite, bob_id: str) -> list[str]:
+    alice, bob = suite.alice, suite.bob
+    first_marker, second_marker = key(), key()
+    sample = {
+        "name": "architecture",
+        "source": "local",
+        "scope": "space",
+        "category": "review",
+        "content": first_marker,
+        "path": "SKILL.md",
+        "files": [{"path": "references/notes.md", "content": "Only plain text"}],
+    }
+    for invalid in [
+        {"path": "../SKILL.md"},
+        {"files": [{"path": "install.sh", "content": "exit"}]},
+        {"files": [{"path": "data.txt", "content": "data", "link": "outside"}]},
+        {"content": "[external](https://example.invalid/)"},
+        {"content": "---\nrequires: [shell]\n---\nNo"},
+        {"dependencies": ["missing"]},
+        {"content": "X" * 100_000},
+    ]:
+        alice.call("POST", SKILLS, {**sample, **invalid}, 400)
+    for repo, commit in [
+        ("https://127.0.0.1/org/repo", "a" * 40),
+        ("https://github.com/example/skill", "main"),
+    ]:
+        alice.call(
+            "POST",
+            SKILLS,
+            {"name": "pinned", "source": "git", "repository": repo, "commit": commit},
+            400,
+        )
+    personal = alice.call("POST", SKILLS, {**sample, "scope": "personal"})
+    bob.call("GET", SKILLS + "/" + personal["id"], status=404)
+    skill = bob.call("POST", SKILLS, sample)
+    assert skill["status"] == "draft" and len(skill["digest"]) == 64
+    pin = {"id": skill["id"], "version": 1, "policy": "always"}
+    alice.call("POST", AGENTS, {"name": "premature", "skills": [pin]}, 404)
+    bob.call(
+        "POST",
+        SKILLS + "/" + skill["id"] + "/action",
+        {"action": "publish", "version": 1},
+        403,
+    )
+    skill = asset_action(alice, SKILLS, skill, "publish")
+    assert skill["status"] == "published"
+    matches = alice.call("GET", SKILLS + "?q=architecture&category=review&scope=space")[
+        "skills"
+    ]
+    assert [s["id"] for s in matches] == [skill["id"]]
+    manual = asset_action(
+        alice,
+        SKILLS,
+        alice.call(
+            "POST",
+            SKILLS,
+            {"name": "special", "content": "MANUAL_LOGIC", "scope": "space"},
+        ),
+        "publish",
+    )
+    demand = asset_action(
+        alice,
+        SKILLS,
+        alice.call(
+            "POST",
+            SKILLS,
+            {
+                "name": "database",
+                "tags": ["数据库"],
+                "content": "DEMAND_LOGIC",
+                "scope": "space",
+            },
+        ),
+        "publish",
+    )
+    pins = [
+        pin,
+        {"id": manual["id"], "version": 1, "policy": "manual"},
+        {"id": demand["id"], "version": 1, "policy": "demand"},
+    ]
+    alice.call(
+        "POST", ROLES, {"name": "conflict", "scope": "space", "skills": [pin, pin]}, 409
+    )
+    role = alice.call(
+        "POST",
+        ROLES,
+        {
+            "name": "engineer",
+            "scope": "space",
+            "persona": "架构和数据库设计",
+            "rules": "cite facts",
+            "skills": pins,
+        },
+    )
+    profile = {
+        "name": "老王",
+        "scope": "space",
+        "role_id": role["id"],
+        "role_version": 1,
+        "proactive": True,
+        "model": "codex-test",
+    }
+    agents = [alice.call("POST", AGENTS, profile) for _ in range(3)]
+    ids = [agent["id"] for agent in agents]
+    assert len(set(ids)) == 3 and all(agent["skills"] == pins for agent in agents)
+    agent = agents[0]
+    renamed = alice.call(
+        "PATCH", AGENTS + "/" + ids[0], {"version": 1, "name": "reviewer"}
+    )
+    assert renamed["id"] == agent["id"] and renamed["version"] == 2
+    restored = asset_action(alice, AGENTS, renamed, "rollback", target_version=1)
+    assert (
+        restored["name"] == agent["name"]
+        and restored["version"] == 3
+        and restored["id"] == ids[0]
+    )
+    updated = bob.call(
+        "PATCH", SKILLS + "/" + skill["id"], {"version": 1, "content": second_marker}
+    )
+    assert updated["status"] == "draft" and updated["published_version"] == 1
+    impact = alice.call("GET", SKILLS + "/" + skill["id"] + "/versions")
+    assert {r["id"] for r in impact["references"]}.issuperset(ids)
+    assert (
+        impact["diff"]["before"]["content"] == first_marker
+        and impact["diff"]["after"]["content"] == second_marker
+    )
+    latest = asset_action(alice, SKILLS, updated, "publish")
+    room = project_room(suite, bob_id, ids)
+    path = room + "/agents/" + ids[0] + "/preview"
+    assert [s["loaded"] for s in alice.call("GET", path)["skills"]] == [
+        True,
+        False,
+        False,
+    ]
+    preview = alice.call(
+        "POST", path, {"text": "数据库如何设计？", "skills": [manual["id"]]}
+    )
+    assert [s["loaded"] for s in preview["skills"]] == [True, True, True]
+    alice.call("POST", path, {"text": "test", "skills": [key()]}, 422)
+    trigger = post(
+        bob, room, "数据库如何设计？", mentions=[ids[0]], skills=[manual["id"]]
+    )
+    outcome = inspect_discussion(alice, room, trigger["id"], "completed")
+    assert (
+        outcome["turns"][0]["version"] == 3
+        and outcome["turns"][0]["model"] == "codex-test"
+    )
+    payload = suite.model.calls[-1]["input"]
+    assert first_marker in payload and second_marker not in payload
+    assert "DEMAND_LOGIC" in payload and "MANUAL_LOGIC" in payload
+    recovered = asset_action(alice, SKILLS, latest, "rollback", target_version=1)
+    assert recovered["version"] == 3 and recovered["content"] == first_marker
+    asset_action(alice, SKILLS, recovered, "disable")
+    bob.call("GET", path, status=422)
+    asset_action(alice, SKILLS, recovered, "enable")
+    assert alice.call("GET", path)["skills"][0]["version"] == 1
+    asset_action(alice, SKILLS, personal, "archive")
+    return ids
+
+
+def check_memory(suite: Suite, bob_id: str, ids: list[str]) -> None:
+    from urllib.parse import quote
+
+    alice, bob = suite.alice, suite.bob
+    room = project_room(suite, bob_id, ids)
+    details = alice.call("GET", room)
+    source = post(alice, room, "积分兑换后限制退款")
+    record = {
+        "scope": "group",
+        "agent_id": ids[0],
+        "target_id": details["id"],
+        "source_id": source["id"],
+        "text": "积分兑换后不退积分",
+        "kind": "relationship",
+    }
+    fact = alice.call("POST", MEMORIES, record)
+    path = MEMORIES + "/" + fact["id"]
+    assert bob.call("GET", path)["source_id"] == source["id"]
+    results = bob.call("GET", MEMORIES + "?q=" + quote("兑换"))["memories"]
+    assert fact["id"] in {entry["id"] for entry in results}
+    assert not bob.call("GET", MEMORIES + "?agent_id=" + ids[1])["memories"]
+    bob.call("PATCH", path, {"version": 1, "action": "edit", "text": "wrong"}, 403)
+    corrected = alice.call(
+        "PATCH", path, {"version": 1, "action": "edit", "text": "以订单退款规则为准"}
+    )
+    assert corrected["version"] == 2
+    personal = alice.call(
+        "POST",
+        MEMORIES,
+        {"scope": "user", "agent_id": ids[0], "text": "PRIVATE " + key()},
+    )
+    bob.call("GET", MEMORIES + "/" + personal["id"], status=404)
+    project = alice.call(
+        "POST",
+        MEMORIES,
+        {
+            "scope": "project",
+            "agent_id": ids[0],
+            "target_id": details["project_id"],
+            "text": "internal " + key(),
+        },
+    )
+    preview = room + "/agents/" + ids[0] + "/preview"
+    relevant = bob.call("GET", preview)["memory_ids"]
+    assert (
+        fact["id"] in relevant
+        and project["id"] in relevant
+        and personal["id"] not in relevant
+    )
+    direct = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "kind": "direct",
+            "name": "private assistant",
+            "members": [{"kind": "agent", "id": ids[0]}],
+        },
+    )
+    session = alice.call(
+        "POST",
+        MEMORIES,
+        {
+            "scope": "session",
+            "agent_id": ids[0],
+            "target_id": direct["id"],
+            "text": "Only this conversation",
+        },
+    )
+    private = alice.call(
+        "GET", ROOMS + "/" + direct["id"] + "/agents/" + ids[0] + "/preview"
+    )["memory_ids"]
+    assert (
+        personal["id"] in private
+        and session["id"] in private
+        and fact["id"] not in private
+    )
+    alice.call("DELETE", room + "/messages/" + source["id"] + "?version=1")
+    bob.call("GET", path, status=404)
+    assert fact["id"] not in alice.call("GET", preview)["memory_ids"]
+    proposal = alice.call(
+        "POST",
+        MEMORIES,
+        {
+            "scope": "self",
+            "agent_id": ids[0],
+            "kind": "experience",
+            "text": "requires review",
+        },
+    )
+    assert (
+        proposal["status"] == "pending"
+        and proposal["id"] not in alice.call("GET", preview)["memory_ids"]
+    )
+    change = MEMORIES + "/" + proposal["id"]
+    alice.call(
+        "PATCH",
+        change,
+        {"version": 1, "action": "approve", "text": "password=example"},
+        400,
+    )
+    approved = alice.call(
+        "PATCH",
+        change,
+        {"version": 1, "action": "approve", "text": "Check idempotency"},
+    )
+    assert approved["status"] == "active"
+    assert proposal["id"] in alice.call("GET", preview)["memory_ids"]
+    duplicate = asset_action(
+        alice, AGENTS, alice.call("GET", AGENTS + "/" + ids[0]), "copy"
+    )
+    assert not alice.call("GET", MEMORIES + "?agent_id=" + duplicate["id"])["memories"]
+    alice.call("PATCH", change, {"version": 2, "action": "forget"})
+    alice.call("GET", change, status=404)
+    suggestion = alice.call(
+        "POST",
+        MEMORIES,
+        {"scope": "self", "agent_id": ids[0], "kind": "skill", "text": "candidate"},
+    )
+    rejected = alice.call(
+        "PATCH", MEMORIES + "/" + suggestion["id"], {"version": 1, "action": "reject"}
+    )
+    assert (
+        rejected["status"] == "rejected"
+        and suggestion["id"] not in alice.call("GET", preview)["memory_ids"]
+    )
+    source = post(alice, room, "Old source")
+    old = alice.call("POST", MEMORIES, {**record, "source_id": source["id"]})
+    current = alice.call("GET", room)
+    alice.call("DELETE", room + f"/members/user/{bob_id}?version={current['version']}")
+    current = alice.call("GET", room)
+    alice.call(
+        "POST",
+        room + "/members",
+        {"version": current["version"], "kind": "user", "id": bob_id},
+    )
+    bob.call("GET", MEMORIES + "/" + old["id"], status=404)
+    assert old["id"] not in alice.call("GET", preview)["memory_ids"]
+    current = alice.call("GET", room)
+    alice.call("PATCH", room, {"external": "full", "version": current["version"]})
+    assert project["id"] not in alice.call("GET", preview)["memory_ids"]
+
+
+def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
+    alice, bob, model = suite.alice, suite.bob, suite.model
+    options = {"mode": mode}
+    if mode == "host":
+        options["host_id"] = agents[0]
+    room = project_room(suite, bob_id, agents, **options)
+    model.participants = agents[1:]
+
+    def begin(prefix: str, topic: str, **limits: int) -> str:
+        text = f"{prefix}架构讨论 {key()}"
+        if mode == "mention":
+            return post(alice, room, text, mentions=agents, topic=topic, limits=limits)[
+                "id"
+            ]
+        trigger = post(alice, room, text, topic=topic)["id"]
+        data = {
+            "conversation_id": room.split("/")[-1],
+            "trigger_id": trigger,
+            **options,
+            **limits,
+        }
+        record = alice.call("POST", DISCUSSIONS, data)
+        assert alice.call("POST", DISCUSSIONS, data)["id"] == record["id"]
+        return trigger
+
+    normal = begin("review-", key())
+    done = inspect_discussion(alice, room, normal, "completed")
+    expected = 4 if mode == "host" else 3
+    assert done["calls"] == expected and done["tokens"] == expected * 95
+    assert {turn["agent_id"] for turn in done["turns"]} == set(agents)
+    assert (
+        len(
+            [
+                m
+                for m in bob.call("GET", room + "/messages")["messages"]
+                if m["author_kind"] == "agent"
+            ]
+        )
+        == 3
+    )
+    count = len(model.calls)
+    short = begin("budget-", key(), budget=8)
+    failed = inspect_discussion(alice, room, short, "failed")
+    assert (
+        failed["reason"] == "BUDGET_EXHAUSTED"
+        and failed["calls"] == 0
+        and len(model.calls) == count
+    )
+
+    if mode == "host":
+        model.participants = ["not-a-member"]
+        invalid = begin("not-member-", key())
+        assert (
+            inspect_discussion(alice, room, invalid, "failed")["reason"]
+            == "INVALID_PROPOSAL"
+        )
+        model.participants = agents[1:]
+    if mode == "active":
+        empty = post(alice, room, key(), topic=key())
+        no_match = alice.call(
+            "POST",
+            DISCUSSIONS,
+            {
+                "conversation_id": room.split("/")[-1],
+                "trigger_id": empty["id"],
+                "mode": "active",
+            },
+        )
+        assert no_match["reason"] == "NO_MATCH" and no_match["calls"] == 0
+
+    for reason in ["STOPPED", "TIMEOUT", "AUDIENCE_CHANGED"]:
+        topic = key()
+        model.entered.clear()
+        model.release.clear()
+        try:
+            trigger = begin("hold-", topic, timeout=2 if reason == "TIMEOUT" else 30)
+            assert model.entered.wait(5)
+            active = inspect_discussion(alice, room, trigger, "running")
+            url = DISCUSSIONS + "/" + active["id"] + "/stop"
+            if reason == "STOPPED":
+                post(bob, room, "真人插话", topic=topic)
+                bob.call("POST", url, {"generation": active["generation"]}, 403)
+                alice.call("POST", url, {"generation": active["generation"] + 1}, 409)
+                alice.call("POST", url, {"generation": active["generation"]})
+            elif reason == "AUDIENCE_CHANGED":
+                record = alice.call("GET", room)
+                alice.call(
+                    "DELETE",
+                    room + f"/members/agent/{agents[0]}?version={record['version']}",
+                )
+            stopped = inspect_discussion(alice, room, trigger, "cancelled", "failed")
+            assert stopped["reason"] == reason and stopped["calls"] == 1
+            assert not stopped["preview"]
+        finally:
+            model.release.set()
+        final = alice.call("GET", room + "/messages?topic=" + topic)
+        assert all(m["author_kind"] == "user" for m in final["messages"])

@@ -603,7 +603,7 @@ def check_ding(suite: Suite, ding: Device, other: Device, room: str) -> None:
 
 def check_wechat(suite: Suite, wx: Device, room: str) -> None:
     fake = suite.channels
-    wc = {"connection_id": wx.connection, "template": "notice-safe"}
+    wc = {"connection_id": wx.connection, "room_id": room, "template": "notice-safe"}
     wx.call(
         "POST",
         CHANNELS + "/preview",
