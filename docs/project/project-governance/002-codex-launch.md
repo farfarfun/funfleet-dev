@@ -6,7 +6,7 @@
 
 建议首发为**单一所有者自用版**。Linux x64 运行一个 Hub，先接一台可信 Runner 和一个明确授权的 Git 仓库，发布前扩展到多机、多目录和并行会话。电脑和手机使用同源 Flutter Web 或 PWA。域名走 HTTPS，访问限制到所有者和指定机器，管理接口不对公众开放。需要让第二个人登录时，先完成二期独立身份、资源授权和隔离，禁止共用管理员令牌。
 
-Codex CLI 由执行机安装并登录。首版兼容目标是通过 Runner 调用真实 `codex`，支持新建、续聊、模型与推理强度、进度、交互问答和停止。以已测版本 0.154.0 为起点，固定验证版本。复用现有 `exec` 和 `app-server`，按能力显示选项。先复验现有命令，再补 `funfleet codex` 启动、恢复和参数检查。当前只有后端未提交草稿，不能计为完成。
+Codex CLI 由执行机安装并登录。首版兼容目标是通过 Runner 调用真实 `codex`，支持新建、续聊、模型与推理强度、进度、交互问答和停止。以已测版本 0.154.0 为起点，固定验证版本。复用现有 `exec` 和 `app-server`，按能力显示选项。先复验现有命令，再补 `funfleet codex` 启动、恢复和参数检查。启动与恢复接口从原有草稿接续，执行状态见 [006](006-tracking.md)。
 
 ## 12 项验收清单
 
@@ -20,7 +20,7 @@ Codex CLI 由执行机安装并登录。首版兼容目标是通过 Runner 调�
 | 04 | Web 创建、历史、续聊和窄屏 | 已有基础证据，原 037–039、049、074、075、105。历史可查，刷新后可继续，重复提交不多建任务 |
 | 05 | 运行进度、取消与重连 | 已有基础证据，原 057–059、062–066、068。Web 断线后补取状态，取消与执行机真正退出分开验收，写入场景见 12 |
 | 06 | 查看文件、Git 状态和差异 | 已有基础证据，原 099–102。仅限已登记仓库，工作树可分开修改，跨项目安全隔离仍需另验 |
-| 07 | 首发环境只需 Codex | 待补。Runner 目前默认探测 Codex、Claude 和 Pi。验证只装 Codex 即可使用，Hub 的首发策略能够限制其他引擎，旧 API 和协作工具也要遵守。终端输入与协作写入默认关闭，所有者显式授权后独立验证。保留其他版本已有能力 |
+| 07 | 首发环境只需 Codex | 1A07 已验证 FUNFLEET_CODEX_ONLY=1 限制普通派发、旧 API 和派生，默认仍探测 Codex、Claude 和 Pi。1A10 复核同版仅安装 Codex 的链路。终端输入与协作写入默认关闭，所有者显式授权后独立验证。保留其他版本已有能力 |
 | 08 | 同版正式构件和安装 | 待补。`ci.yml` 目前上传 Linux 调试二进制。交付同一提交的 Linux release 和 Web、版本及校验摘要，空机安装后检查登录、健康检查和机器注册。Codex 发布验证独立于其他厂商的登录或可用性 |
 | 09 | 受限 HTTPS 入口和恢复演练 | 待补。在目标环境验证域名、证书、访问限制、SSE 代理、秘密轮换和日志脱敏。实测备份、恢复、升级及回退，核对会话和附件。Hub 备份不含执行机上的原生记录，缺失时明确提示无法原地续聊 |
 | 10 | 一次完整线上验收 | 待补。Actions 通过受限测试入口，用无敏感数据的仓库和限额模型，从 Web 创建会话，第二轮引用第一轮随机内容，断开重连后核对结果。覆盖凭据失效、取消、超时、Runner 失联和迟到回报，不盲目重发 |
@@ -57,3 +57,12 @@ Codex CLI 由执行机安装并登录。首版兼容目标是通过 Runner 调�
 现有 [Runner 执行与引擎发现](../../../apps/funfleet-api/src/runner.rs)、[Codex 交互与权限](../../../apps/funfleet-api/src/codex.rs)、[Hub 任务生命周期](../../../apps/funfleet-api/src/hub.rs)、[集成构件](../../../.github/workflows/ci.yml)、[线上检查](../../../.github/workflows/online.yml)。
 
 历史样本包括 [真实 CLI 两轮回环](https://github.com/farfarfun/funfleet-dev/actions/runs/52209792146)、[Codex 线上短答](https://github.com/farfarfun/funfleet-dev/actions/runs/52259396480)、[流式输出与转向](https://github.com/farfarfun/funfleet-dev/actions/runs/52221985743)、[工作树隔离](https://github.com/farfarfun/funfleet-dev/actions/runs/52224293661)。候选版应记录提交号、环境、版本、Actions 链接、通过范围和例外。
+
+
+## 1A08 启动和恢复契约
+
+两个入口都要求控制台 Bearer 令牌和同空间的 `X-FunFleet-Runner` 令牌。机器由后者决定。客户端不传机器名，也不传真实文件路径。
+
+- `POST /api/v1/codex` 要求 `Idempotency-Key` 为规范小写 UUID。请求体沿用 spawn 字段，例如 `{"agent":"codex","directory":"default","model":"gpt-5.4","effort":"high"}`。目录为登记别名。成功返回 `{"type":"success","sessionId":"…"}`，状态为 waiting，首条消息另发。同机同键重试返回原会话，选项改变或已归档返回 409。映射与会话在同一事务写入，随会话删除。沿用 spawn 的业务错误时 HTTP 200 仍可能返回 type=error，调用方必须检查。
+- `GET /api/v1/codex/resume?native=<UUID>` 精确查找根会话或续接的原生 ID。另可用 `?last=true` 查默认目录，追加 `&all=true` 扩至本机全部目录。最近按最后插入轮次的顺序定义。查询不切换控制权。成功返回 sessionId。互斥参数错误为 400，跨机、已归档、只读桌面和无匹配为 404，精确匹配多条、运行中、排队中、已有终端控制或当前目录不可用为 409。最近一条不可用时不自动选更旧记录。
+- 交互终端继续使用 `POST /api/v1/sessions/{id}/terminal` 申请独占租约。已有租约只能凭票续租。保留通用终端接管运行中审批的行为，桌面只读记录不能接管。接口查询和租约申请分两步，申请失败时不能继续发送。

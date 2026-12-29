@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1A08**。已验收 7/59 项。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 建立任务基线。**下一项为 1A09**。已验收 8/59 项。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -15,7 +15,8 @@
 | 1A05 | 已验收 | dev 集成维护者 | 5df40ee → 0f6a533 | [首次专项失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52452634529) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52453224416) · [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582) | Firefox 离线模式未触发预期提示，改为中断快照请求，恢复两轮无重漏，同版三组通过 |
 | 1A06 | 已验收 | dev 集成维护者 | 3ecfa98 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927) · [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52455565438) | 14 项通过，含第二块失败清理及重试，详见 007 |
 | 1A07 | 已验收 | API 与 dev 集成维护者 | dev a7ed038，API 196f1af | [Linux、Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944) | 限定策略与关闭回退通过，详见 007 |
-| 1A08 | 进行中 | API 与 dev 集成维护者 | dev a7ed038，API 196f1af | 待验 | 核对启动与恢复草稿 |
+| 1A08 | 已验收 | API 与 dev 集成维护者 | dev d4401bf，API 4bf40e3 | [Linux、Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489) | 草稿已合入，契约见 002，证据见 007 |
+| 1A09 | 进行中 | CLI、API 与 dev 集成维护者 | dev d4401bf，API 4bf40e3，CLI c7812ab | 待验 | 接入命令行 |
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
 

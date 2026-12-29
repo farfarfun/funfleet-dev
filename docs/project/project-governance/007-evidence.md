@@ -128,3 +128,7 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 ## 1A07 首发策略
 
 dev a7ed038、API 196f1af 的 [Ubuntu Linux 和 Web 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944) 通过。S:46–119 的临时 Hub、SQLite 和本地 CLI 替身覆盖 Runner 只探测 Codex、doctor 检出混装、旧 Runner 上报多引擎时的能力过滤、旧 spawn、普通提交、续聊、分支拒绝、Codex 正常交付、已排队 Claude 和后台唤醒被拦截及解除后的恢复。默认多引擎回环套件通过。本项属于上线检查 07，不重复计入 95 项。
+
+## 1A08 启动与恢复
+
+dev d4401bf、API 4bf40e3 的 [Linux、Web 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489) 通过。S:46–113 的本地 Hub 与 SQLite 夹具核对双凭据、目录拒绝、同键重放与冲突、等待态终端租约、默认与全部目录最近会话、跨机、归档、桌面、续接 ID 歧义、控制权与目录撤销。CLI 端到端另在 1A09 验收。

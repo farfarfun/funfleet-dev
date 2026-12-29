@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1A08 在 dev d4401bf、API 4bf40e3 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489)。核对 [启动和恢复契约](project/project-governance/002-codex-launch.md#1a08-启动和恢复契约) 的隔离、幂等和冲突样本。未验证跨公网并发接管、生产旧库回退。
+
 1A07 在 dev a7ed038、API 196f1af 通过 [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944)。配置见 [README](../README.md#仅运行-codex)。策略控制 Hub 派发和 Runner 执行，已核对页面消费的机器能力数据。限制模式下的浏览器实机操作、真实厂商配额和生产滚动切换未验证。
 
 1A06 在 3ecfa98 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927) 和 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52455565438)。核对登记工作树、原有修改、路径拒绝与 Git 差异、技能提示、渲染、引用与快捷键。Chromium 第二块上传返回 503 后，取消上传成功且未派发任务，原样重试后 Runner 收到完整 9 MiB。360×740 双引用发送仅验证 Flutter 组件，真实手机、系统键盘和真实网络中断未验证。
