@@ -1,41 +1,98 @@
 # 008 · 个人版安装与恢复
 
-适用范围为 Linux x64、单一所有者、单 Hub、可信执行机和同源 Flutter Web。正式附件由 `farfarfun/funfleet-dev` 的 `.github/workflows/candidate.yml` 构建和重解核对，按版本发布到 [FunFleet Releases](https://github.com/farfarfun/funfleet/releases)。验收进度见工作区 `docs/project/project-governance/006-tracking.md`。
+适用于 Linux x64、单一可信所有者、单 Hub、可信执行机和同源 Flutter Web。[FunFleet v0.1.0 正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)的发行附件只有轻量包和对应的单行校验文件。**运行 Hub、Web、CLI 和常规只读 Runner 均不需要 Docker 镜像。** 只有显式开启受控写入的执行机才需要同版隔离镜像，获取条件见[取得同版构件](#取得同版构件)。
 
 ## 安装正式版本
 
-轻量包 `funfleet-linux-x64.tar.gz` 内含 `funfleet`、`web/` 和 `artifacts.json`，可直接在新建的私有目录解包使用。完整包额外包含隔离镜像、锁文件和版本切换安装器。二者采用同一份已验收程序和 Web。安装完整包需要 Python 3.11+ 和 unzip。由正式发布说明取得完整包 SHA-256、工作区完整提交 SHA 和包内清单 SHA-256，分别设置 `BUNDLE_SHA256`、`SHA`、`SUMS_SHA256`。不要把产品入口仓库的提交当作工作区 SHA。首次安装示例如下，升级前须先停服和备份。
+### 下载并校验 v0.1.0
+
+| 正式附件 | SHA-256 |
+| --- | --- |
+| [funfleet-linux-x64.tar.gz](https://github.com/farfarfun/funfleet/releases/download/v0.1.0/funfleet-linux-x64.tar.gz) | `f4556aa93703fcf284c1c2d95b878b4124d042ad266983ed52c2639327082f7a` |
+| [SHA256SUMS](https://github.com/farfarfun/funfleet/releases/download/v0.1.0/SHA256SUMS) | `9c824d6f413b95b30e76c3cd7c8e14cf1817d15ed82ecfe1524c0012830f796a` |
+
+程序和 Web 来自 [Actions 52534028665](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665) 第 1 次尝试，工作区提交为 [ce6ad8a](https://github.com/farfarfun/funfleet-dev/tree/ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c)，版本目录为 `525340286650011`。该提交的历史构件内嵌了旧版 `008-release.md`，其中的完整 ZIP 下载说明已过时。正式附件名和摘要以本节和正式发布页为准。历史 Actions 的多文件清单不能用于校验正式下载。
+
+用可信的普通用户在同一 Bash 会话执行。先核对校验文件自身，再用它校验压缩包。任一步失败都停止安装。
 
 ```bash
 set -euo pipefail
 umask 077
-export FUNFLEET_HOME="$HOME/.local/share/funfleet"
-bundle="$(mktemp -d)"
-archive=funfleet-linux-x64-bundle.zip
-curl -fL --retry 3 -o "$archive" "https://github.com/farfarfun/funfleet/releases/download/v0.1.0/$archive"
-printf '%s  %s\n' "$BUNDLE_SHA256" "$archive" | sha256sum --check --strict
-unzip -q "$archive" -d "$bundle"
+[[ "$(id -u)" != 0 ]]
+base=https://github.com/farfarfun/funfleet/releases/download/v0.1.0
+archive=funfleet-linux-x64.tar.gz
+download="$(mktemp -d "$HOME/.funfleet-download.XXXXXXXX")"
 (
-  cd "$bundle"
-  printf '%s  SHA256SUMS\n' "$SUMS_SHA256" | sha256sum --check --strict
+  cd "$download"
+  for file in SHA256SUMS "$archive"; do
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$file" "$base/$file"
+  done
+  printf '%s  SHA256SUMS\n' '9c824d6f413b95b30e76c3cd7c8e14cf1817d15ed82ecfe1524c0012830f796a' |
+    sha256sum --check --strict
   sha256sum --check --strict SHA256SUMS
-  python3 -B release_install.py . "$SHA"
 )
-"$FUNFLEET_HOME/current/funfleet" --help
 ```
 
-FunDeploy 接入使用轻量包，Hub 入口为 `127.0.0.1:8820`。手动部署时可显式设置 `FUNFLEET_PORT=8820`，未设置沿用 7310。Hub 只允许回环监听。反向代理上游、本机 CLI 和本机 Runner 的 `FUNFLEET_URL` 应与选择的端口一致，远程客户端使用受限 HTTPS 入口。不同安装方式的数据目录独立，切换前按下文备份和恢复，避免两个 Hub 共用一份库。
+### 在私有目录安装或升级
+
+轻量包顶层是 `funfleet`、`web/` 和 `artifacts.json`。首次试用也可按[产品 README](https://github.com/farfarfun/funfleet#linux-x64-个人版)在新的私有目录直接解包，用 `./funfleet hub` 启动。该布局的 `web/` 是实际目录。下文采用版本目录，便于同时切换程序和 Web。两种布局请分开管理，迁移时先停服、备份，在新的私有目录安装后恢复数据，保留原目录。
+
+**升级前先完成[停服与备份](#升级备份与恢复)的前两步。** 以下示例需要 GNU tar、coreutils 和 jq。只在可信账号独占的绝对路径中操作。同一时刻只运行一次安装。已有同名版本目录、非私有目录或未知链接时，先核对来历，不要覆盖或删除。升级到其他版本时，从该版本的发布记录重新取得下载地址、校验值、工作区 SHA 和数字版本号。
+
+```bash
+export FUNFLEET_HOME="${FUNFLEET_HOME:-$HOME/.local/share/funfleet}"
+version=525340286650011
+(
+  set -euo pipefail
+  umask 077
+  [[ "$FUNFLEET_HOME" == /* && ! -L "$FUNFLEET_HOME" ]]
+  mkdir -p -- "$FUNFLEET_HOME"
+  cd "$FUNFLEET_HOME"
+  [[ -O . && "$(stat -c %a .)" == 700 && ! -e "$version" && ! -L "$version" ]]
+  if [[ -L current ]]; then
+    old="$(readlink current)"
+    [[ "$old" =~ ^[0-9]+$ && -d "$old" && ! -L "$old" ]]
+    printf '请记录旧版本目录 %s\n' "$old"
+  else
+    [[ ! -e current ]]
+  fi
+  if [[ -L web ]]; then
+    [[ "$(readlink web)" == current/web ]]
+  else
+    [[ ! -e web ]]
+  fi
+  stage="$(mktemp -d .install.XXXXXXXX)"
+  mkdir "$stage/release"
+  tar --no-same-owner --no-same-permissions -xzf "$download/$archive" -C "$stage/release"
+  [[ -x "$stage/release/funfleet" && -f "$stage/release/web/index.html" ]]
+  jq -e --arg version "$version" '
+    .role == "candidate" and .version == $version and
+    .workspace == "ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c"
+  ' "$stage/release/artifacts.json" >/dev/null
+  mv -T -- "$stage/release" "$version"
+  ln -s "$version" "$stage/next"
+  if [[ ! -L web ]]; then ln -sT current/web web; fi
+  mv -Tf -- "$stage/next" current
+  rmdir "$stage"
+  ./current/funfleet --help
+)
+```
+
+保留 `$download` 内的原包、校验文件和旧版本目录。`current` 指向 `$FUNFLEET_HOME` 下的数字目录，`web → current/web` 跟随版本切换。始终在 `$FUNFLEET_HOME` 内启动 Hub，让数据库留在安装根目录。首次启动请继续阅读[启动只读版](#启动只读版)。升级后先在受限入口只读复核健康、Hub ID、会话、附件、机器和任务，再恢复调度和外发。
+
+FunDeploy 使用轻量包，Hub 默认入口为 `127.0.0.1:8820`。手动部署可显式设置 `FUNFLEET_PORT=8820`，未设置沿用 7310。Hub 只允许回环监听。反向代理上游、本机 CLI 和本机 Runner 的 `FUNFLEET_URL` 应与所选端口一致，远程客户端使用受限 HTTPS 入口。FunDeploy 有独立的数据目录和服务管理命令，请勿对它的安装目录套用上面的手动切换步骤。不同安装方式之间迁移须先备份和恢复，避免两个 Hub 共用一份库。
 
 ## 取得同版构件
 
-选定成功的 **FunFleet release candidate** 运行，核对仓库、分支、运行 ID、尝试次数和完整工作区 SHA。构件名为 `funfleet-candidate-<工作区 SHA>`，保存 30 天。另一个 `funfleet-baseline-…` 只供回退演练。不要混用普通 CI 的调试包或从不同运行拼接文件。
+本节供有构件读取权限、需要核验历史候选或配置隔离写入的管理员使用。**含镜像的完整候选仅在 GitHub Actions 保存 30 天，正式发布页不提供镜像或完整 ZIP。** 请在过期前将经核对的原始构件和独立摘要存入受限归档。若无法取得匹配的可信归档，保持只读。
 
-运行摘要中的 candidate 行给出 `SHA256SUMS` 文件自身的 SHA-256。先从受信任的 GitHub Actions 页面独立取得此值，再执行以下命令。需要 Linux x64、Python 3.11+、Git、GitHub CLI 的构件只读权限，示例环境为 Ubuntu 24.04。先设置 `RUN_ID`、`SHA` 和 `SUMS_SHA256`。重复安装前按下文停服备份。
+在 `farfarfun/funfleet-dev` 选择成功的 **FunFleet release candidate** 运行，核对仓库、分支、运行 ID、尝试次数和完整工作区 SHA。v0.1.0 对应上文的运行和工作区提交。构件名为 `funfleet-candidate-<工作区 SHA>`，`funfleet-baseline-…` 只供回退演练。不要使用产品入口仓库的提交、普通 CI 调试包或其他运行中的镜像。相同提交重新构建后仍须核对运行、摘要和镜像。
+
+需要 Linux x64、Python 3.11+、Git 和具有构件只读权限的 GitHub CLI，示例环境为 Ubuntu 24.04。先设置 `RUN_ID`、`SHA` 和 `SUMS_SHA256`。最后一个值须从受信任的该次 Actions 运行摘要的 **candidate** 行独立取得，它是完整候选内部 `SHA256SUMS` 文件的 SHA-256。切勿使用上文正式附件的单行校验文件摘要。不要执行未经校验的包内脚本。
 
 ```bash
 set -euo pipefail
 umask 077
-export FUNFLEET_HOME="$HOME/.local/share/funfleet"
 bundle="$(mktemp -d)"
 gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
   --name "funfleet-candidate-$SHA" --dir "$bundle"
@@ -43,12 +100,18 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
   cd "$bundle"
   printf '%s  SHA256SUMS\n' "$SUMS_SHA256" | sha256sum --check --strict
   sha256sum --check --strict SHA256SUMS
-  python3 -B release_install.py . "$SHA"
 )
+```
+
+已有同版轻量安装、只需导入镜像时，保留已核验的 `$bundle`，直接按[显式开启受控写入](#显式开启受控写入)操作。需要安装完整候选时，首次使用独立私有目录，升级前先停服、备份，再执行随包安装器。
+
+```bash
+export FUNFLEET_HOME="${FUNFLEET_HOME:-$HOME/.local/share/funfleet}"
+python3 -B "$bundle/release_install.py" "$bundle" "$SHA"
 "$FUNFLEET_HOME/current/funfleet" --help
 ```
 
-`artifacts.json` 记录工作区、五个组件提交、Actions 运行与尝试次数、Rust、Flutter、CLI、客户端、Codex 版本、构建机的镜像 ID、文件系统层摘要和两个 ZIP 摘要。构件附带 `Cargo.lock`、本次解析的 `pubspec.lock`、安装脚本、写入镜像和本说明。安装器核对文件清单、提交和 ZIP 摘要，解包到私有版本目录，最后切换 `current`。Web 跟随 `web → current/web`。数据库位于安装根目录。相同提交重新构建后需重新核对运行、摘要和镜像，保留已验证构件及其独立摘要。
+完整候选的 `artifacts.json` 记录工作区、五个组件提交、Actions 运行与尝试次数、Rust、Flutter、CLI、客户端、Codex 版本、构建机的镜像 ID、文件系统层摘要和两个 ZIP 摘要。另附 `Cargo.lock`、本次解析的 `pubspec.lock`、安装脚本、写入镜像和当时的说明。历史安装器核对文件清单、提交和 ZIP 摘要，解包程序与 Web，最后切换 `current`。其数字目录只有 `funfleet` 和 `web/`，`artifacts.json` 留在候选构件中。安装根目录的 `web` 链接和数据库位置与上述手动版本目录布局相同。
 
 ## 启动只读版
 
@@ -59,7 +122,7 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
 
 ## 显式开启受控写入
 
-只用于已验证 Docker 隔离的 Linux x64 单槽 Runner。保留专用凭据，确保模型接收方与所选文件已获授权。仅由可信管理员在核验上述摘要后导入本次镜像。导入时使用运行 Runner 的可信账号，确认该账号有权通过 `/usr/bin/docker` 访问本机默认 Docker 服务。确认该账号的 Docker 配置未将当前上下文持久设为远程服务。安装器和 Runner 均清除 Docker 子进程的环境变量，临时指定的 `DOCKER_HOST`、`DOCKER_CONTEXT` 或 `DOCKER_CONFIG` 不会生效。不要向模型或非可信系统账号授予 Docker 权限。
+只用于已验证 Docker 隔离的 Linux x64 单槽 Runner。保留专用凭据，确保模型接收方与所选文件已获授权。仅由可信管理员在 Runner 主机按[取得同版构件](#取得同版构件)核验完整候选及摘要后导入本次镜像。下文的 `$bundle` 是已核验的候选目录，`$SHA` 是对应的完整工作区提交号。导入时使用运行 Runner 的可信账号，确认该账号有权通过 `/usr/bin/docker` 访问本机默认 Docker 服务。确认该账号的 Docker 配置未将当前上下文持久设为远程服务。安装器和 Runner 均清除 Docker 子进程的环境变量，临时指定的 `DOCKER_HOST`、`DOCKER_CONTEXT` 或 `DOCKER_CONFIG` 不会生效。不要向模型或非可信系统账号授予 Docker 权限。
 
 ```bash
 image="$(python3 -B "$bundle/release_install.py" "$bundle" "$SHA" --load-write-image)"
@@ -95,10 +158,28 @@ funfleet codex write get "$ID"
 
 ## 升级、备份与恢复
 
-1. 关闭新入口、调度和外发，等待在途任务核对完成，保全未确认退出任务及副本。记录 `readlink "$FUNFLEET_HOME/current"` 的旧版本、Hub ID、各空间清单、待核对任务及构件摘要。停止 Runner 和 Hub。盘点执行机工作目录、写入副本和 Codex 原生历史，按独立权限保全。Hub 备份不会携带这些执行机文件。
-2. 以私有权限保存每个 `funfleet*.sqlite`，用 SQLite 一致性备份 API，或安装 sqlite3 命令行工具后执行 `sqlite3 funfleet.sqlite ".backup 'snapshot.sqlite'"`。校验 `PRAGMA integrity_check` 返回 ok，`PRAGMA foreign_key_check` 为空，记录 SHA-256。当前消息与草稿附件都在 SQLite 中。核对附件内容、配置、Skill 和数据版本，保存加密异机副本。密钥及吊销记录独立管理。按前文安装同版程序和 Web。
+1. 关闭新入口、调度和外发，等待在途任务核对完成，保全未确认退出任务及副本。用 `readlink "$FUNFLEET_HOME/current"` 记录旧数字目录名，直接解包的安装则记录原目录和版本。另记 Hub ID、各空间清单、待核对任务及构件摘要。停止 Runner 和 Hub。盘点执行机工作目录、写入副本和 Codex 原生历史，按独立权限保全。Hub 备份不会携带这些执行机文件。
+2. 以私有权限保存每个 `funfleet*.sqlite`，用 SQLite 一致性备份 API，或安装 sqlite3 命令行工具后在数据库所在目录执行 `sqlite3 funfleet.sqlite ".backup 'snapshot.sqlite'"`。为每个库和每次升级选择不同的快照名。校验 `PRAGMA integrity_check` 返回 ok，`PRAGMA foreign_key_check` 为空，记录 SHA-256。当前消息与草稿附件都在 SQLite 中。核对附件内容、配置、Skill 和数据版本，保存加密异机副本。密钥及吊销记录独立管理。常规升级完成备份后，回到[安装正式版本](#安装正式版本)切换同版程序和 Web，保留旧数字目录。
 3. 恢复时隔离现有库及其 WAL、SHM，保留故障前后的增量数据。在干净目录还原同组快照，复核摘要、完整性和访问权限。在受限环境配置新的管理员与各机令牌，重新签发证书并核对信任链。先仅启动 Hub，保持新写入关闭，验证旧令牌、旧登录会话、旧机器凭据失效。用新凭据核对健康、Hub ID、历史、附件内容和任务代次。在确认原执行机状态前，禁止重发有副作用的操作。缺失原生历史时保留 Hub 记录并新建会话。
-4. 回退前再次停止入口和进程，备份升级后的最新数据库并确认旧程序可读。只在安装根目录内对已核验的旧版本数字目录执行 `ln -s "$OLD_VERSION" .switch && mv -Tf .switch current`。复核新旧会话、附件和新增记录，再按相同步骤切回候选核对写入状态。若数据库结构不兼容或有未确认任务，保持受限，先对账修复。禁止直接用升级前的快照覆盖新数据。
+4. 回退前再次停止入口和进程，备份升级后的最新数据库，在隔离副本上确认旧程序可读。若数据库结构不兼容或有未确认任务，保持受限，先对账修复。**禁止直接用升级前的快照覆盖新数据。** 手动版本目录安装可将 `OLD_VERSION` 设为第 1 步记录并复核的旧数字目录名，按下方命令切换程序和 Web。直接解包的安装需保留原程序及同版 Web，在独立私有目录中按第 3 步恢复经核验的数据副本。
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  [[ "$(id -u)" != 0 && "$FUNFLEET_HOME" == /* && ! -L "$FUNFLEET_HOME" ]]
+  cd "$FUNFLEET_HOME"
+  [[ -O . && "$(stat -c %a .)" == 700 && -L current && -L web ]]
+  [[ "$(readlink current)" =~ ^[0-9]+$ && "$(readlink web)" == current/web ]]
+  [[ "$OLD_VERSION" =~ ^[0-9]+$ && -d "$OLD_VERSION" && ! -L "$OLD_VERSION" ]]
+  [[ -x "$OLD_VERSION/funfleet" && -f "$OLD_VERSION/web/index.html" ]]
+  ln -sT "$OLD_VERSION" .switch
+  mv -Tf -- .switch current
+  readlink current
+)
+```
+
+先仅启动旧版 Hub，复核新旧会话、附件和升级后新增的记录。恢复 Runner 前逐一核对任务代次和执行机副本。需要切回新版时再次停服、备份，按同样步骤切换到已核验的新版目录并核对写入状态。
 
 ## 演练范围
 

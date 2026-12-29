@@ -1,6 +1,24 @@
 # 009 · FunFleet 一期个人版交付记录
 
-2026-12-29 · **可发布候选，95/95 项功能与 12/12 项上线检查通过** · 尚未合入 master、打标签、公开发布或部署到生产环境。
+## v0.1.0 正式发布
+
+2026-12-29，**[下载 FunFleet 个人版](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)** · [安装、升级与恢复](008-release.md) · [正式版复验](007-evidence.md#v010-正式版复验)。已合入 master，未部署生产服务器。仅限 Linux x64、可信单一所有者和受控访问。
+
+| 正式附件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| [funfleet-linux-x64.tar.gz](https://github.com/farfarfun/funfleet/releases/download/v0.1.0/funfleet-linux-x64.tar.gz) | 22,463,457 | `f4556aa93703fcf284c1c2d95b878b4124d042ad266983ed52c2639327082f7a` |
+| [SHA256SUMS](https://github.com/farfarfun/funfleet/releases/download/v0.1.0/SHA256SUMS) | 92 | `9c824d6f413b95b30e76c3cd7c8e14cf1817d15ed82ecfe1524c0012830f796a` |
+
+[工作区 ce6ad8a](https://github.com/farfarfun/funfleet-dev/tree/ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c) 在 [Actions 52534028665](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665) 第 1 次构建，安装版本目录 `525340286650011`。固定产品入口 f6b5306、API 6250aa9、CLI a7aa874、Flutter e69a63a、Core cbbcb15。产品仓库标签 `v0.1.0` 位于 260d89e，仅更新 README 说明。安装包所用程序、Web 和版本清单与受检构件一致。
+
+- 默认安装包只含程序、Web 与构建清单。Hub、CLI 与普通 Runner 均无需 Docker。FunDeploy 使用 `127.0.0.1:8820`，手动运行可配置 `FUNFLEET_PORT`，未配置时保留 7310。跨主机连接须设置受限 HTTPS。
+- 个人版 95/95 项功能、12/12 项上线检查通过，含另配镜像的隔离写入。受限 TLS 实测 SSE 刷新 0.004 秒，SQLite 样本 454,656 字节，备份 0.004 秒、还原并核对 0.144 秒。真实模型仅执行 2 次随机短请求，和首轮累计 4/6 次。
+- [本次完整候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665/artifacts/18148494104)的内层 `SHA256SUMS` 自身摘要为 `5b5de86cdef11c4c4f3dd9a4bb7b65abb8f51608640d7bfcbc6d2acb9e587fcc`。包含镜像的构件仅在 Actions 临时保留，预计 2027-01-28 21:50（上海时间）到期。正式页只放轻量包和该包的单行校验值。
+- 真实模型写入、生产负载、手机真机和关页推送未验证。通用 Web Push 默认关闭，Flutter 仍有 10 条点击警告。详见[未验证范围](../../001-overview.md)。
+
+## 历史候选 2d7e6bb
+
+以下为 2026-12-29 首轮通过记录。原始构件、运行号和摘要仅用于追溯，正式版请使用上方链接。
 
 [下载本次候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288492/artifacts/18138639984) · [安装与回退](008-release.md) · [95 项证据](007-evidence.md) · [上线检查](002-codex-launch.md) · [未验证范围](../../001-overview.md)
 
@@ -12,7 +30,7 @@
 
 ## 下载与独立核对
 
-使用有 Actions 构件读取权限的 GitHub 登录。此次 [构建](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288492/job/162454075492) 为第 1 次尝试，版本目录 `525102884920011`，构件 ID `18138639984`，ZIP 大小 256,447,385 字节。GitHub 标注过期时间为 **2027-01-28 19:27:17（上海时间）**。建议在到期前将原包与独立摘要归档到受信位置。重新构建会产生另一套摘要和运行号，需重新核对。
+使用有 Actions 构件读取权限的 GitHub 登录。此次 [构建](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288492/job/162454075492) 为第 1 次尝试，版本目录 `525102884920011`，构件 ID `18138639984`，ZIP 大小 256,447,385 字节。GitHub 标注过期时间为 **2027-01-28 19:27:17（上海时间）**。本次保留原到期策略。重新构建会产生另一套摘要和运行号，需重新核对。
 
 在可信的 Linux x64 主机设定下面三个变量，再按[取得同版构件](008-release.md#取得同版构件)执行下载、校验和安装。不要执行未经校验的包内脚本。
 

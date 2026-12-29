@@ -4,6 +4,17 @@
 
 [一期个人版构件与摘要](009-personal-release.md) · [上线检查](002-codex-launch.md)
 
+## v0.1.0 正式版复验
+
+工作区 `ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c` 修改 Hub 监听端口和 CLI 帮助，新增端口验收和附件导出。下表 95 个编号沿用原用例与分组，I、K、R、O 均在新提交重新执行，**95/95 项功能与 12/12 项上线检查通过**。验收包含临时镜像及隔离写入环境，公开轻量包默认只读。
+
+| 代号 | 正式版 GitHub Actions | 结论 |
+| --- | --- | --- |
+| R | [构建与恢复](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665/job/162536311931) | 8820 回环监听、鉴权、Web、非法端口、默认 7310 兼容、HTTPS、升级与回退、隔离镜像、两种附件重解和比对均通过 |
+| I | [同包集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52535626293) · [源码](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028557) | 两组均为 7/7 个作业通过。[单独的 external_owner](https://github.com/farfarfun/funfleet-dev/actions/runs/52535626293/job/162540586667) 通过。Flutter 点击未命中警告仍为 10 条 |
+| K | [同包浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52535625982) · [源码](https://github.com/farfarfun/funfleet-dev/actions/runs/52534025819) | Chromium 与 Firefox 通过 |
+| O | [回环](https://github.com/farfarfun/funfleet-dev/actions/runs/52535626320) · [真实两轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52536065524/job/162541585363) | 线上请求 2 次，刷新、续聊和断线恢复通过。故障注入仍为回环 |
+
 ## 1C04 同版复核
 
 同版复验使用 dev `2d7e6bb7f9ab3d777751878bf5db9c3e922e6e30`。构建与 HTTPS 验收用 Ubuntu 24.04 x64，安装包集成复验用 GitHub 的 Ubuntu 26.04 镜像。Rust 1.101.0，Flutter 3.50.4，Codex CLI 0.154.0。按 [003 的首发范围](003-hapi-scope.md)核对，95 个不同编号按一期范围通过，失败、未复验、降级均为 0。原清单 008、036、104、111、113、115、118、119 仍为部分，原 119 项的历史口径不变。另验的 12 项上线检查不叠加进功能数。

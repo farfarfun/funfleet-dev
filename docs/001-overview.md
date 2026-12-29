@@ -1,12 +1,14 @@
 # FunFleet 功能验收
 
-对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前单一可信所有者个人版候选已通过一期验收。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
+对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前发布版本为单一可信所有者个人版 v0.1.0。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
 
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
 
-## 一期个人版候选
+## 一期个人版 v0.1.0
 
-2026-12-29，工作区 `2d7e6bb` 通过一期 [95/95 项功能复验](project/project-governance/007-evidence.md)及 [12/12 项上线检查](project/project-governance/002-codex-launch.md)。[下载、校验与回退](project/project-governance/009-personal-release.md)提供原始构件、组件版本和限制。未合入 master、打标签、公开发布或部署生产。
+2026-12-29，工作区 `ce6ad8a` 在原候选 `2d7e6bb` 基础上支持配置 Hub 回环端口，重新通过一期 [95/95 项功能复验](project/project-governance/007-evidence.md)及 [12/12 项上线检查](project/project-governance/002-codex-launch.md)。[下载、校验与回退](project/project-governance/009-personal-release.md)提供原始构件、组件版本和限制。[正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)只提供轻量包和校验文件。未部署生产。
+
+- [端口专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665/job/162536311931)验证 `127.0.0.1:8820`、Web 与鉴权，端口无效时拒绝启动，不创建数据库。未设置时保留 7310。正式附件不含写入镜像，普通安装默认只读。
 
 - 仅验 Linux x64、单一可信所有者、同源 Web 与 CLI。GitHub Actions 临时单域名采用专用证书和受限 HTTPS，已验升级、小样本 SQLite 备份恢复、回退与切回。未验生产 DNS、公网负载、长期续证、异机灾备、执行机资料迁移或手机真机安装。
 - 真实模型仅验两轮短答、刷新续聊与断线恢复。隔离写入使用真实 Codex exec 和回环模型，每次只改一个已跟踪的 UTF-8 文件副本，最大 32 KiB。普通会话和 app-server 只读。未验真实模型改代码、多文件写入或自动合并。
