@@ -207,6 +207,12 @@ async function verifyExport(page, path, source) {
     assert.deepEqual(JSON.parse(await readFile(await download.path(), 'utf8')), body);
     const {id, seq, version, author_name, author_kind, text, created} = source;
     assert.deepEqual(body.messages, [{id, seq, version, author_name, author_kind, text, created}]);
+    stage = 'release the temporary browser download URL';
+    assert.ok(download.url().startsWith('blob:'));
+    await page.waitForFunction(async url => {
+      try { return !(await fetch(url)).ok; }
+      catch { return true; }
+    }, download.url(), {polling:250, timeout:6000});
   } finally {
     await download.delete();
   }
