@@ -165,24 +165,35 @@ jobs:
           python-version: '3.13'
       - run: python3 -m pip install -q kimi-cli==1.51.0
       - run: PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/native.py
-  web:
+  flutter:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
+    defaults: &client-directory
       run:
         working-directory: apps/funfleet-client
     steps:
-      - uses: actions/checkout@v6
+      - &client-checkout
+        uses: actions/checkout@v6
         with:
           submodules: true
           persist-credentials: false
-      - uses: subosito/flutter-action@v2
+      - &flutter-sdk
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
           cache: true
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+  # A widget failure must fail CI without masking separate browser and Runner failures.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: *client-directory
+    steps:
+      - *client-checkout
+      - *flutter-sdk
+      - run: flutter pub get
       - if: inputs.candidate_run_id == ''
         run: flutter build web --release --no-web-resources-cdn
       - if: inputs.candidate_run_id == ''

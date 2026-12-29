@@ -374,7 +374,18 @@ def run(suite):
     report("cancelled")
     assert alice.call("GET", path)["state"] == "cancelled"
     assert not guest.call("GET", internal + "/messages")["messages"]
+    version = alice.call("GET", internal)["version"]
+    assert alice.call("DELETE", f"{internal}?version={version}")["closed"]
+    bob.call("GET", internal + "/messages", status=404)
+    with suite.db() as db:
+        assert (
+            db.execute(
+                "SELECT state FROM team_tasks WHERE id=? AND recipient=?",
+                [path.split("/")[-1], request["recipient"]],
+            ).fetchone()[0]
+            == "cancelled"
+        )
     print(
-        "5A01–05 confirmation, task scope, approvals, unknown outcome, late report, card and audience checks passed",
+        "5A01–05 confirmation, task scope, approvals, unknown outcome, late report, card, audience and closed-room task retention checks passed",
         flush=True,
     )
