@@ -95,34 +95,13 @@ async function verify(context, page) {
       return show.apply(this, args);
     };
   });
-  let simulated = false;
   async function background() {
     await other.bringToFront();
-    if (!simulated) {
-      await page.waitForFunction(() => document.hidden, null, {polling: 50, timeout: 1500})
-        .catch(error => {
-          if (error.name !== 'TimeoutError') throw error;
-          simulated = true;
-        });
-    }
-    if (simulated) {
-      // Some headless Chrome versions force all attached targets to remain visible.
-      await page.evaluate(() => {
-        Object.defineProperty(document, 'hidden', {value: true, configurable: true});
-        Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
-        document.dispatchEvent(new Event('visibilitychange'));
-      });
-    }
-    assert.equal(await page.evaluate(() => document.hidden), true);
-    console.log('Background mode', simulated ? 'simulated document visibility' : 'real Chromium tab switch');
+    await page.waitForFunction(() => document.hidden, null, {polling: 50});
+    console.log('Background mode: real Chromium tab switch');
   }
   async function foreground() {
     await page.bringToFront();
-    if (simulated) await page.evaluate(() => {
-      delete document.hidden;
-      delete document.visibilityState;
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
     await page.waitForFunction(() => !document.hidden, null, {polling: 50});
   }
   async function notifications(enabled) {
@@ -261,7 +240,7 @@ async function check() {
       await delay(100);
     }
     context = await chromium.launchPersistentContext('', {
-      executablePath: process.env.CHROME_BIN, viewport: {width: 1440, height: 1400},
+      executablePath: process.env.CHROME_BIN, headless: false, viewport: {width: 1440, height: 1400},
     });
     page = await context.newPage();
     await verify(context, page);
