@@ -207,7 +207,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 119 新增 runner start 与 start-sync 的 --workspace-root，可重复指定并按原顺序去重。显式目录替代环境变量登记，首项为 default，后续为 root-2 等。Hub 仍只接收别名，无法按任意绝对路径启动。新增子命令帮助及 resume 未知参数拒绝。52408121526 的冒烟已通过前台启动、后台重启、目录列表和错误参数。
 
-119 新增 auth status，仅显示本机配置的 Hub 来源和三类环境令牌是否存在，不发网络请求。connect 和 notify 在直连模式退出码为 1。Unix 新增 auth login 和 logout，控制台令牌以 0600 明文保存并限定 Hub 来源，不保存 Runner 和任务凭据，待验。未覆盖 Windows。
+119 新增 auth status，仅显示本机配置的 Hub 来源和三类环境令牌是否存在，不发网络请求。connect 和 notify 在直连模式退出码为 1。Unix 新增 auth login 和 logout，控制台令牌以 0600 明文保存并限定 Hub 来源，不保存 Runner 和任务凭据。52432830906 的冒烟已通过伪终端隐藏输入、权限检查、同源使用和退出清除。Windows 新增按来源使用系统凭据管理器，待验。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。52382920085 的 smoke 已验证 spawn-peer 选项顺序、等号参数、重复选项与任务限制退出码 2、创建冲突退出码 3。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。机器模式新增 --wait 和 HAPI_WAIT_ACTIVE_SECS，默认 60 秒回读首条消息，超时退出码 4，保留原会话并输出编号。52391845448 的冒烟已通过参数验证、回读超时和创建请求不重复。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。
 
@@ -299,7 +299,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 | Hub 设置 113 | Cursor 临时模型错误自动处理和设置兼容性 |
 | 配额 115 | 自定义模板、更多提供商、真实订阅账户 |
 | REST 118 | 共享 Codex 操作、Agent 专用接口、消息游标与自定义配额契约 |
-| CLI 119 | 参数和退出码差异、Windows 本地凭据管理 |
+| CLI 119 | 参数和退出码差异、Windows 交互登录验证 |
 
 ### 构建与交付
 
