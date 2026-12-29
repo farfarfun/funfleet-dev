@@ -853,7 +853,7 @@ def check_outbox(suite: Suite, tg: Device, wx: Device, first: str, second: str) 
 
 
 def check_configuration(
-    suite: Suite, wx: Device, ding: Device, other: Device, room: str
+    suite: Suite, tg: Device, wx: Device, ding: Device, other: Device, room: str
 ) -> None:
     """Change operational grants across an actual process restart."""
     fake = suite.channels
@@ -861,6 +861,8 @@ def check_configuration(
     old_hook = suite.env["FUNFLEET_CHANNEL_HOOK"]
     choices = json.loads(original)
     for item in choices:
+        if item["app"] == "tg":
+            item["topics"] = False
         if item["app"] == "wx":
             item["template"] = "notice-next"
         if item["app"] == "ding":
@@ -891,6 +893,16 @@ def check_configuration(
         assert (
             suite.anon.call("POST", TELEGRAM, start, headers=headers)["state"] == "open"
         )
+        # A previously authorized topic becomes ambiguous after a capability
+        # downgrade, even if its old route and receipt remain in the database.
+        for event in (
+            telegram(38, "关闭话题后重新选群", thread=11),
+            telegram(39, "旧话题引用仍需确认", reply=81),
+        ):
+            result = suite.anon.call("POST", TELEGRAM, event, headers=headers)
+            assert result["state"] == "choose"
+            text = event["message"]["text"]
+            assert select(tg, text, room)["text"] == text
     finally:
         suite.env["FUNFLEET_CHANNELS"] = original
         suite.env["FUNFLEET_CHANNEL_HOOK"] = old_hook
@@ -962,6 +974,31 @@ def check_revocation(
     )
     assert not again.call("GET", CHANNELS + "/pending")["pending"]
     assert all(queued["text"] not in v["text"] for v in fake.telegram)
+    check_bot_commands(suite, again, room)
+
+
+def check_bot_commands(suite: Suite, tg: Device, room: str) -> None:
+    """Delayed commands within a single second must respect private-chat order."""
+    alice = suite.alice
+    target = {"connection_id": tg.connection, "room_id": room, "mode": "full"}
+    assert webhook(suite, telegram(100, "/start"))["state"] == "open"
+    preview = alice.call("POST", CHANNELS + "/preview", target)
+    stop = telegram(102, "/stop")
+    assert webhook(suite, stop)["state"] == "stopped"
+    late = telegram(101, "/start")
+    late["message"]["date"] = stop["message"]["date"]
+    assert webhook(suite, late)["state"] == "ignored"
+    alice.call("POST", CHANNELS + "/preview", target, 409)
+    start = telegram(104, "/start")
+    assert webhook(suite, start)["state"] == "open"
+    alice.call("POST", CHANNELS + "/confirm", {"id": preview["id"]}, 410)
+    subscribe(alice, tg, room, "full")
+    delayed = telegram(103, "/stop")
+    delayed["message"]["date"] = start["message"]["date"]
+    assert webhook(suite, delayed)["state"] == "ignored"
+    assert tg.call("GET", CHANNELS)["connections"][0]["subscriptions"]
+    assert webhook(suite, telegram(105, "/stop"))["state"] == "stopped"
+    assert not tg.call("GET", CHANNELS)["connections"][0]["subscriptions"]
 
 
 def run(suite: Suite) -> None:
@@ -972,7 +1009,7 @@ def run(suite: Suite) -> None:
     check_wechat(suite, wx, first, second)
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)
-    check_configuration(suite, wx, ding, other, second)
+    check_configuration(suite, tg, wx, ding, other, second)
     check_revocation(suite, tg, wx, ding, other, first)
 
 

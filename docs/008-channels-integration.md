@@ -54,14 +54,14 @@
 - 申请独立测试 Bot，在 BotFather 配置 HTTPS Mini App 和菜单入口 `https://fleet.example.com/channels/telegram/?app=tg`。`app_id` 填 Bot 的数字 ID，密钥填完整 Bot Token。Webhook 使用另外生成的 32 到 256 位字母、数字、下划线或连字符。通过官方 [setWebhook](https://core.telegram.org/bots/api#setwebhook) 为该 Bot 配置 `https://fleet.example.com/callbacks/telegram/tg`，将同一回调密钥设为 `secret_token`，只接收 `message`。不要给同一 Bot 同时配置旧版回调。
 - 在和 Bot 的私聊中发送 `/start`，从按钮打开小程序。Hub 按 [Mini App 身份规范](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) 核对 `initData` 的签名、时间和用户 ID。打开超过五分钟、签名不符或已使用的登录参数不能再次发起配对，关闭后重新进入。
 - 启用 `push` 仍需用户逐群授权。只有确已开启平台私聊话题功能的 Bot 才配置 `topics: true`。用户可为完整文本路由填写已核实的数字话题 ID，同一连接内话题不能指向两个群。引用已投递消息时，以连接、私聊和消息编号查回执。无引用时只接受已登记的完整文本话题。引用不可用、目标冲突或普通自由文本都会等待用户在 Mini App 选群、预览和确认。
-- `/stop` 停止该私聊的新投递并清除对应路由。要解除账号关联，在登录后的网页解绑。支持正文区分真人与 AI，关闭网页链接预览。文件、图片降级为通用提醒，任务卡片不投递。撤回时按平台能力尝试删除旧副本。
+- `/stop` 停止该私聊的新投递并清除对应路由和待确认订阅。按平台消息时间和同一私聊内的编号判断启停先后，迟到的旧指令不能覆盖新的决定。停用话题后，旧话题和相关引用需要重新选群。要解除账号关联，在登录后的网页解绑。正文区分真人与 AI，关闭网页链接预览。文件、图片降级为通用提醒，任务卡片不投递。撤回时按平台能力尝试删除旧副本。
 
 ### 微信小程序
 
 - 工程在 `apps/funfleet-client/channels/wechat/`。将 `project.config.json` 的演示 AppID 换成获准的小程序 AppID，同时更新 Hub 的 `app_id`，在 `app.js` 配置 `origin` 和 `app` 别名。登记 HTTPS 合法请求域名，核对主体、地区、备案、类目、隐私指引和分享权限。校验合法域名的开关保持启用。
 - 通过 [wx.login](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html) 取得临时代码，Hub 使用小程序密钥换取 OpenID。前端收不到 `session_key`。首次登录需先有有效的团队邀请和 Casdoor 登录。群邀请和团队准入分别校验。群主可创建十分钟邀请卡片，卡片只携带随机邀请标识。接受前显示群名、可读起点、AI 和外发范围。
 - 未审批模板时保留 `push: false`。获准后仅支持能用一个短文本字段展示“群聊有新消息”的模板，设置 `"push": true, "template": "已获批模板ID", "field": "thing1"`，按实际模板替换字段编号。缺少必填字段或类目不符时不要开启。用户在所选群点击申请提醒，核对目标后调用 [requestSubscribeMessage](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/subscribe-message.html)。一次同意仅用于该群后续的一次提醒尝试。微信独立核实授权次数。拒绝、用尽或没有模板时仍可前台聊天。
-- 点击提醒只进入 `pages/index/index`，重新验证会话和可见群。无需读取微信的个人窗口，不保证后台逐条送达。
+- 同意记录限定群和模板。更换模板后须重新申请，升级前没有记录模板 ID 的授权自动失效。微信返回 `43101` 时取消本次提醒，新同意可用于之后的消息，无需补发被拒的旧提醒。点击提醒只进入 `pages/index/index`，重新验证会话和可见群。无需读取微信的个人窗口，不保证后台逐条送达。
 
 ### 钉钉
 

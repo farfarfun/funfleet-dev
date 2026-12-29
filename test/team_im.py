@@ -9,7 +9,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
@@ -178,6 +178,24 @@ def fixture() -> Iterator[Model]:
                 self.wfile.flush()
 
             try:
+                if prompt.startswith("split-"):
+                    # Split a multibyte character across writes and stop the
+                    # stream after a second preview, without a terminal frame.
+                    event = json.dumps(
+                        {"type": "response.output_text.delta", "delta": "片段"},
+                        ensure_ascii=False,
+                    ).encode()
+                    cut = event.index("片".encode()) + 1
+                    self.wfile.write(b"data: " + event[:cut])
+                    self.wfile.flush()
+                    time.sleep(0.02)
+                    self.wfile.write(event[cut:] + b"\r\n\r\n")
+                    self.wfile.flush()
+                    time.sleep(0.24)
+                    emit({"type": "response.output_text.delta", "delta": "续写"})
+                    model.entered.set()
+                    model.release.wait(10)
+                    return
                 emit({"type": "response.output_text.delta", "delta": "partial"})
                 if prompt.startswith("hold-"):
                     model.entered.set()
@@ -340,8 +358,33 @@ def check_history(suite: Suite, bob_id: str) -> None:
     alice.call("GET", private + "/attachments/" + attachment["id"], status=404)
     alice.call("DELETE", room + "/messages/" + image["id"] + "?version=1")
     bob.call("GET", file, status=404)
+    # Real 1x1 PNG. Binary data is absent from chat JSON and fetched separately.
+    png = {
+        "name": "示例.png",
+        "mime": "image/png",
+        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    }
+    photo = alice.call("POST", room + "/attachments", png)
+    download = room + "/attachments/" + photo["id"]
+    bob.call("GET", download, status=404)
+    bob.call(
+        "POST",
+        room + "/messages",
+        {"client_msg_id": key(), "attachments": [photo["id"]]},
+        404,
+    )
+    picture = post(alice, room, "", attachments=[photo["id"]])
+    assert picture["kind"] == "image" and png["data"] not in json.dumps(picture)
+    assert bob.call("GET", download)["data"] == png["data"]
+    alice.call(
+        "POST",
+        room + "/messages",
+        {"client_msg_id": key(), "attachments": [photo["id"]]},
+        404,
+    )
     member_path = room + "/members/user/" + bob_id
     bob.call("DELETE", member_path + f"?version={c['version']}")
+    bob.call("GET", download, status=404)
     for suffix in ["", "/messages", "/events?after=0", "/messages?q=item"]:
         bob.call("GET", room + suffix, status=404)
     assert c["id"] not in {
@@ -357,6 +400,9 @@ def check_history(suite: Suite, bob_id: str) -> None:
     joined = bob.call("POST", ROOMS + "/invites/accept", invite)
     assert joined["generation"] == me["generation"] + 1 and joined["unread"] == 0
     assert not bob.call("GET", room + "/messages")["messages"]
+    bob.call("GET", download, status=404)
+    alice.call("DELETE", room + "/messages/" + picture["id"] + "?version=1")
+    alice.call("GET", download, status=404)
     bob.call("PUT", room + "/receipt", receipt, 409)
     alice.call("DELETE", room + f"?version={joined['version']}")
     bob.call("GET", room, status=404)
@@ -503,6 +549,7 @@ def run(suite: Suite) -> None:
     check_memory(suite, bob_id, agents)
     for mode in ["mention", "host", "active"]:
         check_mode(suite, bob_id, agents, mode)
+    check_source_invalidation(suite, bob_id, agents)
 
 
 SKILLS = "/api/v2/skills"
@@ -957,6 +1004,114 @@ def check_memory(suite: Suite, bob_id: str, ids: list[str]) -> None:
     assert project["id"] not in alice.call("GET", preview)["memory_ids"]
 
 
+def check_source_invalidation(suite: Suite, bob_id: str, agents: list[str]) -> None:
+    from urllib.parse import quote
+
+    room = project_room(suite, bob_id, ["codex", *agents[:2]])
+    topic = key()
+    marker = "核对积分兑换与退款规则-" + key()
+    original = post(suite.alice, room, "积分用于抵扣", topic=key())
+    data = {
+        "scope": "group",
+        "target_id": room.split("/")[-1],
+        "agent_id": "codex",
+        "source_id": original["id"],
+        "source_version": original["version"],
+        "text": marker,
+    }
+    memory = suite.alice.call("POST", MEMORIES, data)
+    search = MEMORIES + "?agent_id=codex&q=" + quote("积分兑换")
+    assert [r["id"] for r in suite.bob.call("GET", search)["memories"]] == [
+        memory["id"]
+    ]
+
+    def answer(agent: str, subject: str) -> dict:
+        trigger = post(
+            suite.bob, room, "check-" + key(), mentions=[agent], topic=subject
+        )
+        inspect_discussion(suite.bob, room, trigger["id"], "completed")
+        rows = suite.alice.call("GET", room + "/messages?topic=" + subject)["messages"]
+        return next(row for row in rows if row["reply_to"] == trigger["id"])
+
+    first = answer("codex", topic)
+    assert marker in suite.model.calls[-1]["input"]
+    second = answer(agents[0], topic)
+    assert (
+        marker not in suite.model.calls[-1]["input"]
+        and first["text"] in suite.model.calls[-1]["input"]
+    )
+    manual = post(suite.alice, room, "人工独立意见", topic=topic, reply_to=second["id"])
+    independent = answer(agents[1], key())
+    # Model an older v1 database that has turn records, but no reverse index.
+    # Repeat login because upstream grants never survive a real Hub restart.
+    suite.stop()
+    with closing(suite.db()) as db:
+        sql = "SELECT kind,source,reply FROM im_reply_inputs ORDER BY kind,source,reply"
+        inputs = db.execute(sql).fetchall()
+        assert ("memory", memory["id"], first["id"]) in inputs
+        assert ("message", first["id"], second["id"]) in inputs
+        db.execute("DROP TABLE im_reply_inputs")
+        db.commit()
+    suite.restart()
+    suite.alice = alice = suite.login("alice")
+    suite.bob = bob = suite.login("bob")
+    with closing(suite.db()) as db:
+        assert db.execute(sql).fetchall() == inputs
+    before = bob.call("GET", room)["seq"]
+    alice.call("DELETE", room + "/messages/" + original["id"] + "?version=1")
+    events = bob.call("GET", room + f"/events?after={before}")["events"]
+    assert {e["message"]["id"] for e in events if e["kind"] == "withdraw"} == {
+        original["id"],
+        first["id"],
+        second["id"],
+    }
+    bob.call("GET", MEMORIES + "/" + memory["id"], status=404)
+    assert not bob.call("GET", search)["memories"]
+    for m in [first, second]:
+        visible = bob.call("GET", room + "/messages/" + m["id"])
+        assert visible["withdrawn"] and not visible["text"] and visible["version"] == 2
+    for m in [manual, independent]:
+        assert bob.call("GET", room + "/messages/" + m["id"])["text"] == m["text"]
+    assert [
+        m["id"] for m in bob.call("GET", room + "/messages?q=Reply")["messages"]
+    ] == [independent["id"]]
+    assert "reply.invalidate" in json.dumps(alice.call("GET", "/api/v2/audit"))
+    answer("codex", topic)
+    payload = suite.model.calls[-1]["input"]
+    assert (
+        marker not in payload
+        and first["text"] not in payload
+        and manual["text"] in payload
+    )
+    # A manual correction/forget must purge only the replies that read it.
+    note = alice.call(
+        "POST",
+        MEMORIES,
+        {
+            "scope": "group",
+            "target_id": data["target_id"],
+            "agent_id": "codex",
+            "text": marker,
+        },
+    )
+    path = MEMORIES + "/" + note["id"]
+    previous = answer("codex", key())
+    assert marker in suite.model.calls[-1]["input"]
+    alice.call("PATCH", path, {"version": 1, "action": "edit", "text": "已更正"})
+    assert bob.call("GET", room + "/messages/" + previous["id"])["withdrawn"]
+    current = answer("codex", key())
+    assert (
+        "已更正" in suite.model.calls[-1]["input"]
+        and marker not in suite.model.calls[-1]["input"]
+    )
+    alice.call("PATCH", path, {"version": 2, "action": "forget"})
+    assert bob.call("GET", room + "/messages/" + current["id"])["withdrawn"]
+    print(
+        "4A05 exact Chinese search, v1 reverse index rebuild, source withdrawal, indirect reply invalidation, correction and forgetting verified",
+        flush=True,
+    )
+
+
 def check_task_memory(suite: Suite) -> None:
     """Run after the task suite's initial empty-list check. No Runner is started."""
     from team_tasks import confirm, resource
@@ -1097,6 +1252,41 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
         )
         assert no_match["reason"] == "NO_MATCH" and no_match["calls"] == 0
 
+    topic = key()
+    before = len(model.calls)
+    model.release.clear()
+    model.entered.clear()
+    try:
+        trigger = begin("split-", topic)
+        assert model.entered.wait(5)
+        deadline = time.monotonic() + 4
+        while True:
+            active = inspect_discussion(bob, room, trigger, "running")
+            if mode == "host":
+                assert active["preview"] is None
+                break
+            if active["preview"] == "片段续写":
+                break
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        bob.call(
+            "POST",
+            room + "/messages",
+            {
+                "client_msg_id": key(),
+                "text": "busy",
+                "topic": topic,
+                "mentions": [agents[0]],
+            },
+            409,
+        )
+    finally:
+        model.release.set()
+    failed = inspect_discussion(alice, room, trigger, "failed")
+    assert failed["reason"] == "INCOMPLETE" and failed["preview"] is None
+    assert len(model.calls) == before + 1 and failed["calls"] == 1
+    assert len(bob.call("GET", room + "/messages?topic=" + topic)["messages"]) == 1
+
     for reason in ["STOPPED", "TIMEOUT", "AUDIENCE_CHANGED"]:
         topic = key()
         model.entered.clear()
@@ -1124,3 +1314,7 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
             model.release.set()
         final = alice.call("GET", room + "/messages?topic=" + topic)
         assert all(m["author_kind"] == "user" for m in final["messages"])
+    print(
+        f"4A08 {mode} two people, three agents, frozen topic, failed stream, timeout, budget, cancellation and revocation verified",
+        flush=True,
+    )

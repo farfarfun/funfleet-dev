@@ -72,6 +72,9 @@ TABLES = {
     "task_publications",
 }
 REVIEW = {"recovery_checkpoint", "recovery_items"}
+# Older v1 snapshots predate the reverse source index. The Hub rebuilds it
+# from the stored turn inputs during the first transactional upgrade.
+REBUILDABLE = {"im_reply_inputs"}
 
 
 class Refused(Exception):
@@ -190,7 +193,7 @@ def check_database(db: sqlite3.Connection) -> None:
         )
     }
     require(
-        tables == TABLES or tables == TABLES | REVIEW,
+        tables - REBUILDABLE in (TABLES, TABLES | REVIEW),
         "Unexpected team schema. Review the recovery rules for this build",
     )
     triggers = {

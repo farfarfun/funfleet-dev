@@ -255,6 +255,15 @@ def run(suite):
     report("cancelled")
     assert alice.call("GET", path)["result"] is None
     path, decision, report = launch(suite, request, token, worker)
+    alice.call("POST", path + "/cancel", {"generation": decision["generation"]})
+    assert report("unknown")["stop"]
+    assert alice.call("GET", path)["state"] == "unknown"
+    alice.call(
+        "POST",
+        path + "/resolve",
+        {"generation": decision["generation"], "outcome": "cancelled"},
+    )
+    path, decision, report = launch(suite, request, token, worker)
     with suite.db() as db:
         db.execute("UPDATE team_tasks SET seen=0 WHERE id=?", [path.split("/")[-1]])
     # Reconciliation may run before the Runner's next heartbeat.
