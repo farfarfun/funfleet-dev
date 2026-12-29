@@ -173,8 +173,10 @@ def fixture() -> Iterator[Platforms]:
                     seen = sum(v["text"] == text for v in fake.telegram)
                     fake.telegram.append(data)
                     fake.lock.notify_all()
-                if "slow-recipient" in text:
-                    fake.release.wait(5)
+                if "slow-recipient" in text and fake.release.wait(8):
+                    # The Hub was terminated after handing off this request.
+                    # Deliberately drop its receipt on the closed socket.
+                    return
                 if "retry-limited" in text and not seen:
                     self.answer(
                         {
@@ -603,7 +605,7 @@ def check_ding(suite: Suite, ding: Device, other: Device, room: str) -> None:
     assert message["text"] in json.loads(fake.ding[-1]["msgParam"])["content"]
 
 
-def check_wechat(suite: Suite, wx: Device, room: str) -> None:
+def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
     fake = suite.channels
     wc = {"connection_id": wx.connection, "room_id": room, "template": "notice-safe"}
     wx.call(
@@ -617,7 +619,11 @@ def check_wechat(suite: Suite, wx: Device, room: str) -> None:
     denied = send(suite.alice, room, "用户拒绝订阅")
     delivery(suite, wx, denied, "cancelled")
     assert not fake.wechat
+    subscribe(wx, wx, other, "notice")
     wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+    elsewhere = send(suite.alice, other, "不得借用另一群的微信授权")
+    delivery(suite, wx, elsewhere, "cancelled")
+    assert not fake.wechat
     next_message = send(suite.alice, room, "不能放进微信提醒的敏感正文")
     delivery(suite, wx, next_message, "sent")
     assert fake.wechat == [
@@ -639,6 +645,7 @@ def check_wechat(suite: Suite, wx: Device, room: str) -> None:
 def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
     """The same ordered, attributed room is read with four independent sessions."""
     from team_im import inspect_discussion
+    from team_tasks import publish_case
 
     alice = suite.alice
     agent = alice.call(
@@ -694,10 +701,15 @@ def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
     assert "AI · 老王" in suite.channels.telegram[-1]["text"]
     subscribe(ding, ding, room, "full")
     approved = "经核对，退款按原支付组成处理。"
-    published = send(alice, room, approved)
-    assert published["text"] == approved
+    published = publish_case(
+        suite, room, [need["id"], note["id"]], agent["id"], approved
+    )
+    assert published["kind"] == "summary" and published["author_kind"] == "system"
+    assert published["text"] == approved and published["task_id"] is None
     delivery(suite, ding, published, "sent")
     assert approved in json.loads(suite.channels.ding[-1]["msgParam"])["content"]
+    delivery(suite, tg, published, "sent")
+    assert len(suite.channels.wait(approved)) == 1
     observed = []
     for client in (alice, tg, wx, ding):
         reported = history(client, room)
@@ -723,6 +735,18 @@ def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
 
 def check_outbox(suite: Suite, tg: Device, wx: Device, first: str, second: str) -> None:
     fake = suite.channels
+    file = wx.call(
+        "POST",
+        f"{ROOMS}/{first}/attachments",
+        {
+            "name": "private-notes.txt",
+            "mime": "text/plain",
+            "data": base64.b64encode(b"private-data").decode(),
+        },
+    )
+    attached = send(wx, first, "私有附件说明", attachments=[file["id"]])
+    delivery(suite, tg, attached, "sent")
+    assert fake.telegram[-1]["text"] == "群聊有新消息，请登录 FunFleet 查看。"
     limited = send(wx, first, "retry-limited")
     assert delivery(suite, tg, limited, "sent")[2] == 2
     assert len(fake.wait("retry-limited", 2)) == 2
@@ -780,6 +804,19 @@ def check_revocation(
 ) -> None:
     alice, bob = suite.alice, suite.bob
     fake = suite.channels
+    # Renew one identity without transferring its device proof or approvals.
+    old = tg
+    pending = old.call("GET", CHANNELS + "/pending")["pending"][0]
+    preview = old.call(
+        "POST", CHANNELS + "/pending/preview", {"id": pending["id"], "room_id": room}
+    )
+    tg = pair(suite, alice, "tg", fake.grant())
+    assert old.connection == tg.connection
+    old.call("GET", ROOMS, status=401)
+    tg.call("POST", CHANNELS + "/pending/confirm", {"id": preview["id"]}, 410)
+    tg.call("POST", CHANNELS + "/unlink", {"connection_id": tg.connection}, 403)
+    tg.call("POST", CHANNELS + "/admin", {"app": "ding", "paused": True}, 403)
+    assert tg.call("GET", CHANNELS + "/pending")["pending"][0]["id"] == pending["id"]
     alice.call(
         "POST", CHANNELS + "/admin", {"app": "ding", "paused": True, "revoke": True}
     )
@@ -812,7 +849,7 @@ def run(suite: Suite) -> None:
     first, second = create_rooms(suite, wx)
     check_routing(suite, tg, wx, ding, first, second)
     check_ding(suite, ding, other, first)
-    check_wechat(suite, wx, first)
+    check_wechat(suite, wx, first, second)
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)
     check_revocation(suite, tg, wx, ding, other, first)

@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import team_channels
 import team_im
+import team_tasks
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
@@ -673,7 +674,11 @@ def main():
             check_login(suite)
             check_projects(suite)
             team_im.run(suite)
-            print("3A simulated conversations and assistant checks passed", flush=True)
+            print(
+                "3A–4A simulated conversations, skills, memory and three-mode assistant checks passed",
+                flush=True,
+            )
+            team_tasks.run(suite)
             team_channels.run(suite)
             print(
                 "6A simulated channel pairing, routing, delivery and recovery passed",
