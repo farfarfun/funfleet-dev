@@ -75,6 +75,8 @@ OpenCode 需要 Runner 同时启用 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_OPENCODE_
 
 ## 可选命名空间
 
+在可信 Unix 终端可运行 `funfleet auth login` 保存当前 Hub 来源的控制台令牌。此操作替换 `~/.funfleet/console-auth.json` 中原有的单个令牌，目录权限须为 0700。文件为 0600 明文，同一系统用户运行的程序仍可读取，勿在不可信 Agent 所在的账号中保存。登录只保存，不验证令牌。`funfleet auth status` 查看配置来源，`funfleet auth logout` 仅删除本地文件，不撤销服务端凭据。环境变量优先，设置 `FUNFLEET_NO_SAVED_AUTH=1` 禁止自动使用文件。Windows 请使用环境变量。
+
 可通过 Hub 环境变量 FUNFLEET_NAMESPACES 配置额外空间。JSON 的键为小写字母、数字或连字符组成的空间名，值包含 token 和 runners 两个字段，分别对应独立的控制台令牌和机器令牌映射。所有令牌至少 32 字符，跨空间也不能重复。各空间使用独立的 funfleet-空间名.sqlite，默认空间保留 funfleet.sqlite。不要将凭据写入仓库。若在同一台机器运行不同空间的 Runner，请隔离系统用户、工作目录和原生 Agent 数据。
 
 ## 可选 Git 查看

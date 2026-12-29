@@ -1543,7 +1543,44 @@ else:
         assert not api("fleet?thread="+peer)["terminalControlled"]
         available=subprocess.check_output([binary,"resume","--json"],env=local_env,text=True,timeout=10)
         assert peer in [json.loads(line)["id"] for line in available.splitlines()]
-        import pty
+        import pty, select, termios
+        with tempfile.TemporaryDirectory() as home:
+            auth_env={"HOME":home}
+            saved=Path(home)/".funfleet/console-auth.json"
+            denied_login=subprocess.run([binary,"auth","login"],input="fake",text=True,env=auth_env,capture_output=True,timeout=5)
+            assert denied_login.returncode!=0 and not saved.exists()
+            master,slave=pty.openpty()
+            login=subprocess.Popen([binary,"auth","login"],env=auth_env,stdin=slave,stderr=slave,stdout=slave)
+            try:
+                prompt=b""
+                while b"Enter token:" not in prompt:
+                    assert select.select([master],[],[],5)[0]
+                    prompt+=os.read(master,2048)
+                assert not termios.tcgetattr(slave)[3]&termios.ECHO
+                os.write(master,admin.encode()+b"\n")
+                assert login.wait(timeout=5)==0
+                assert termios.tcgetattr(slave)[3]&termios.ECHO
+                assert admin.encode() not in os.read(master,2048)
+            finally:
+                if login.poll() is None:
+                    login.kill()
+                    login.wait()
+                os.close(master)
+                os.close(slave)
+            assert saved.stat().st_mode&0o777==0o600 and saved.parent.stat().st_mode&0o777==0o700
+            def auth_status(**extra):
+                result=subprocess.check_output([binary,"auth","status"],env=dict(auth_env,**extra),text=True,timeout=5)
+                assert admin not in result
+                return result
+            assert "set (saved)" in auth_status()
+            assert "set (saved)" not in auth_status(FUNFLEET_URL="https://other.example")
+            assert "set (saved)" not in auth_status(FUNFLEET_NO_SAVED_AUTH="1")
+            assert "set (environment)" in auth_status(FUNFLEET_TOKEN="fixture")
+            assert peer in subprocess.check_output([binary,"inspect-peer",peer],env=auth_env,text=True,timeout=5)
+            saved.chmod(0o644)
+            assert subprocess.run([binary,"auth","status"],env=auth_env,capture_output=True,timeout=5).returncode!=0
+            subprocess.run([binary,"auth","logout"],env=auth_env,check=True,timeout=5)
+            assert not saved.exists() and "set (saved)" not in auth_status()
         master,slave=pty.openpty()
         picker=subprocess.Popen([binary,"resume"],env=local_env,stdin=slave,stdout=slave)
         os.close(slave)
