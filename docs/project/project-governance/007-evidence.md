@@ -19,6 +19,9 @@
 | L4 | 0f6a533 | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582)，API 0c93774，队列、超时、真实 CLI 回环 |
 | W4 | 0f6a533 | [ci.yml · web](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582)，Flutter 故障回退、输入与渲染 |
 | K4 | 0f6a533 | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52453224416)，Firefox 快照请求中断补拉、Chromium 恢复与分块上传 |
+| L5 | 3ecfa98 | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927)，Ubuntu、API 0c93774、临时 Git 工作树与回环 CLI |
+| W5 | 3ecfa98 | [ci.yml · web](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927)，Flutter 组件测试 |
+| K5 | 3ecfa98 | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52455565438)，Chromium 注入上传失败、双浏览器快捷键 |
 
 S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [test/native.py](../../../test/native.py) 的真实 CLI 与回环模型，F 指 [conversation_test.dart](../../../apps/funfleet-client/test/conversation_test.dart) 的模拟 API。行号基于表中提交。其余 Dart 用例相对 apps/funfleet-client/test，脚本相对 test。标为「待验」的行只指出可复用入口和下一步，不以整个作业成功推断全部验收条件已满足。
 
@@ -86,15 +89,15 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 076 | CLI 模型和推理强度参数传递 | 1A03 | L3 | N:986、1044–1051 | 通过。模型与 xhigh 进入第二轮请求 |
 | 077 | Web 模型与推理强度设置 | 1A03 | W3 | F:1188–1194、1989–1990 | 通过。模型强度设置和清除 |
 | 078 | 动态发现模型和快速模式 | 1A03 | L3 | N:939–958、S:2198–2213 | 通过。模型目录、快速模式和无效强度拒绝 |
-| 079 | 附件上传与发送 | 1A06 | L+K | S:3074–3169、browser-reads.cjs | 待验。分块失败清理、防重和逐字节核对 |
-| 080 | 生成图片展示 | 1A06 | W | response_test.dart:32 | 待验。有界本地 PNG，拒绝非法图片 |
-| 081 | Markdown 与代码块 | 1A06 | W | response_test.dart:46 | 待验。Markdown 和代码块，外部图片默认关闭 |
-| 082 | 数学公式 | 1A06 | W | response_test.dart:72 | 待验。行内与块级公式 |
-| 083 | 斜杠命令和技能提示 | 1A06 | L | N:688–714 | 待验。Codex 工作目录技能提示与内容隔离 |
-| 084 | 会话与文件引用 | 1A06 | L+W | N:721、F:418 | 待验。文件和会话引用、跨目录拒绝 |
-| 085 | 键盘快捷键 | 1A06 | K | shortcuts.cjs | 待验。已测搜索、未读跳转和草稿快捷键，F:1166–1180 已测按键发送，补浏览器输入焦点 |
-| 086 | 上下文与生成速率 | 1A06 | W | context_usage_test.dart | 待验。核对计数及速率缺失占位，区别真实生成速度 |
-| 087 | 精简视图 | 1A06 | W | F:1053–1055 | 待验。精简模式和偏好持久化 |
+| 079 | 附件上传与发送 | 1A06 | L5+W5+K5 | S:3074–3192、chunk_upload_test.dart、browser-reads.cjs:154–180 | 通过。错配与超限拒绝、失败清理、原样重试与逐字节核对 |
+| 080 | 生成图片展示 | 1A06 | W5 | response_test.dart:32 | 通过。有界本地 PNG，拒绝非法图片 |
+| 081 | Markdown 与代码块 | 1A06 | W5 | response_test.dart:46–74 | 通过。Markdown 和代码块，外部图片默认关闭 |
+| 082 | 数学公式 | 1A06 | W5 | response_test.dart:46–74 | 通过。行内与块级公式 |
+| 083 | 斜杠命令和技能提示 | 1A06 | L5+W5 | N:783–786、832、875–876，F:811–815 | 通过。斜杠命令、Codex 技能建议与选择 |
+| 084 | 会话与文件引用 | 1A06 | L5+W5 | N:723、911–920，F:761–828 | 通过。文件和会话引用、跨目录拒绝 |
+| 085 | 键盘快捷键 | 1A06 | W5+K5 | shortcuts.cjs:28–37、F:1165–1194 | 通过。浏览器搜索、未读跳转和草稿快捷键，Flutter 输入框回车与组合键发送 |
+| 086 | 上下文与生成速率 | 1A06 | W5 | context_usage_test.dart、F:965、1038 | 通过。上下文估算、全轮平均和估算生成速率展示 |
+| 087 | 精简视图 | 1A06 | W5 | F:1053–1057 | 通过。精简视图和偏好持久化 |
 | 088 | spawn-peer 创建并投递首条消息 | 1B08 | L | N:1183、S:2671 | 待验。子会话首条消息和引擎限制 |
 | 089 | inspect-peer 查看历史 | 1B08 | L | S:2642–2656、N:1162 | 待验。指定会话与范围外拒绝 |
 | 090 | search-peers 标题查找 | 1B08 | L | S:2658 | 待验。搜索标题和数量限制 |
@@ -106,12 +109,12 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 096 | 任务关系图 | 1B08 | L | S:2476、work-graph | 待验。关系图和事件链接越权检查 |
 | 097 | 草稿清单 | 1B08 | L | S:866–956 | 待验。草稿、附件和空间隔离 |
 | 098 | MCP 集成 | 1B08 | L | N:1157–1190、S:2381 | 待验。受限工具和派生写入权限 |
-| 099 | Git 状态 | 1A06 | L | N:851–858 | 待验。已登记仓库的状态 |
-| 100 | Git 差异 | 1A06 | L | N:859–874 | 待验。暂存与工作区差异、越界路径 |
-| 101 | 文件浏览与搜索 | 1A06 | L | N:875–901 | 待验。文件预览、链接拒绝和目录搜索 |
-| 102 | worktree | 1A06 | L | N:1052–1058 | 待验。工作树分支和原有修改隔离 |
+| 099 | Git 状态 | 1A06 | L5 | N:709–718、854–861 | 通过。已登记仓库状态与已有修改 |
+| 100 | Git 差异 | 1A06 | L5 | N:859–871 | 通过。暂存与工作区差异、越界路径 |
+| 101 | 文件浏览与搜索 | 1A06 | L5 | N:709–727、877–920 | 通过。文件预览、链接拒绝和目录搜索 |
+| 102 | worktree | 1A06 | L5 | N:844–851、1065–1070 | 通过。工作树分支和原有修改隔离 |
 | 104 | 远程终端 | 1B07 | L | S:1710–1821 | 待验。Unix 输入授权、失效与接管 |
-| 105 | Web 窄屏布局 | 1A06 | W | F:1371 | 待验。360 像素宽布局与发送 |
+| 105 | Web 窄屏布局 | 1A06 | W5 | F:816–828 | 通过。360×740 组件布局和发送两类引用 |
 | 106 | PWA 安装和分享 | 1B09 | W | share.cjs | 待验。Chromium 分享及安装条件 |
 | 111 | 推送通知 | 1B09 | L | push.cjs | 待验。需补实际后台提醒和退出后不泄漏 |
 | 113 | Hub 设置界面 | 1B09 | L+W | S:3224、F:896–902 | 待验。设置变更、持久化和旧端回退 |
