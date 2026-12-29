@@ -495,7 +495,7 @@ max_context_size = 200000
     if acp_agent=="cursor":
         env.update(FUNFLEET_ACP='["cursor"]')
     if acp_agent=="antigravity":
-        env.update(FUNFLEET_ACP='["antigravity"]',GEMINI_API_KEY="fixture",GOOGLE_GEMINI_BASE_URL=url)
+        env.update(FUNFLEET_ACP='["antigravity"]',GEMINI_API_KEY="fixture",GOOGLE_GEMINI_BASE_URL=url,FUNFLEET_AGY_MODELS="1")
         settings=Path(tmp)/".gemini/antigravity-cli"
         settings.mkdir(parents=True)
         (settings/"settings.json").write_text(json.dumps(dict(modelProvider="gemini")))
@@ -601,6 +601,7 @@ context_window = 200000
                 catalog=api("/api/machines/test/copilot-models?cwd=default")
                 assert catalog["success"] and catalog["availableModels"]
                 assert all(set(m)=={"modelId"} for m in catalog["availableModels"])
+                assert catalog["availableModels"]==[{"modelId":"loopback/claude-sonnet-4-6"}]
                 assert api(f"/api/sessions/{root}/copilot-models")==catalog
                 print("Copilot model IDs verified",len(catalog["availableModels"]),flush=True)
             if acp_agent=="dsh":
@@ -616,6 +617,11 @@ context_window = 200000
                 assert api(f"/api/sessions/{root}/{acp_agent}-models")==catalog
                 print(acp_agent,"provider aliases verified",flush=True)
             if acp_agent=="antigravity":
+                catalog=api("/api/machines/test/agy-models?refresh=true")
+                assert catalog["success"] and catalog["availableModels"]
+                assert all(set(m)=={"modelId"} for m in catalog["availableModels"])
+                assert api("/api/machines/test/agy-models")==catalog
+                print("Antigravity model IDs verified",len(catalog["availableModels"]),flush=True)
                 verify_form(acp_agent,"native-agy-form")
             for path in (".agents/skills/shared/SKILL.md",".grok/skills/grok/SKILL.md",
                          ".grok/commands/test.md",".github/skills/github/SKILL.md",
