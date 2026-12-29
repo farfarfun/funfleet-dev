@@ -169,6 +169,12 @@ def fixture() -> Iterator[Model]:
                 "output": output,
                 "usage": {"total_tokens": 95},
             }
+            if prompt.startswith("missing-usage-"):
+                del result["usage"]
+            if prompt.startswith("excess-usage-"):
+                result["usage"]["total_tokens"] = 20_000
+            if prompt.startswith("incomplete-item-"):
+                message["status"] = "in_progress"
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
@@ -467,6 +473,26 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         message = post(alice, room1, prefix + key(), mentions=["codex"])
         failed = inspect_discussion(alice, room1, message["id"], "failed")
         assert failed["reason"] == reason and not failed["preview"]
+    for prefix, reason in [
+        ("missing-usage-", "METERING_UNAVAILABLE"),
+        ("excess-usage-", "BUDGET_EXHAUSTED"),
+        ("incomplete-item-", "INCOMPLETE"),
+    ]:
+        message = post(bob, room1, prefix + key(), mentions=["codex"], topic=key())
+        failed = inspect_discussion(bob, room1, message["id"], "failed")
+        assert (
+            failed["reason"] == reason
+            and not failed["preview"]
+            and failed["calls"] == 1
+        )
+        assert (
+            len(
+                alice.call("GET", room1 + "/messages?topic=" + message["topic"])[
+                    "messages"
+                ]
+            )
+            == 1
+        )
     model.entered.clear()
     model.release.clear()
     try:
@@ -530,6 +556,8 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
     redacted = bob.call("GET", DISCUSSIONS + "/" + restricted["id"])
     assert not redacted["turns"] and redacted["preview"] is None
     bob.call("GET", room1 + "/messages/" + reply["id"], status=404)
+    filtered = bob.call("GET", room1 + f"/events?after={reply['seq'] - 1}&limit=1")
+    assert not filtered["events"] and filtered["next"] == reply["seq"]
     assert reply["id"] not in json.dumps(bob.call("GET", room1 + "/events"))
     assert reply["id"] not in json.dumps(bob.call("GET", room1 + "/messages"))
     alice.call("PATCH", room1, {"version": updated["version"], "external": "full"})
@@ -702,10 +730,37 @@ def check_catalog(suite: Suite, bob_id: str) -> list[str]:
     project_room_path = project_room(suite, bob_id, [])
     project_room_info = alice.call("GET", project_room_path)
     project = project_room_info["project_id"]
+    project_skill = asset_action(
+        alice,
+        SKILLS,
+        alice.call(
+            "POST",
+            SKILLS,
+            {
+                **sample,
+                "name": "project limits",
+                "scope": "project",
+                "project_id": project,
+            },
+        ),
+        "publish",
+    )
+    project_pin = {"id": project_skill["id"], "version": 1, "policy": "always"}
+    alice.call(
+        "POST",
+        AGENTS,
+        {"scope": "space", "name": "public", "skills": [project_pin]},
+        403,
+    )
     project_agent = alice.call(
         "POST",
         AGENTS,
-        {"scope": "project", "project_id": project, "name": "confidential"},
+        {
+            "scope": "project",
+            "project_id": project,
+            "name": "confidential",
+            "skills": [project_pin],
+        },
     )
     alice.call(
         "POST",
@@ -717,13 +772,47 @@ def check_catalog(suite: Suite, bob_id: str) -> list[str]:
         },
     )
     assert "confidential" in json.dumps(bob.call("GET", project_room_path))
+    assert (
+        bob.call("GET", SKILLS + "/" + project_skill["id"])["content"] == first_marker
+    )
+    project_preview = project_room_path + "/agents/" + project_agent["id"] + "/preview"
+    assert bob.call("GET", project_preview)["skills"][0]["id"] == project_skill["id"]
     alice.call(
         "POST",
         f"/api/v2/projects/{project}/members",
         {"user": bob_id, "role": "viewer"},
     )
     bob.call("GET", AGENTS + "/" + project_agent["id"], status=404)
+    bob.call("GET", SKILLS + "/" + project_skill["id"], status=404)
+    bob.call("GET", project_preview, status=404)
+    alice.call("GET", project_preview, status=403)
     assert project_agent["id"] not in json.dumps(bob.call("GET", project_room_path))
+    # The organizer cannot propose a project-only assistant to this audience,
+    # even if the initiating owner normally has access to its catalog entry.
+    info = alice.call("GET", project_room_path)
+    info = alice.call(
+        "POST",
+        project_room_path + "/members",
+        {"version": info["version"], "kind": "agent", "id": "codex"},
+    )
+    alice.call(
+        "PATCH",
+        project_room_path,
+        {"version": info["version"], "mode": "host", "host_id": "codex"},
+    )
+    suite.model.participants = [project_agent["id"]]
+    request = post(alice, project_room_path, "only explicitly authorized participants")
+    alice.call(
+        "POST",
+        DISCUSSIONS,
+        {"conversation_id": info["id"], "trigger_id": request["id"], "mode": "host"},
+    )
+    rejected = inspect_discussion(alice, project_room_path, request["id"], "failed")
+    assert rejected["reason"] == "INVALID_PROPOSAL" and rejected["calls"] == 1
+    assert project_agent["id"] not in json.dumps(suite.model.calls[-1])
+    assert project_skill["id"] not in json.dumps(suite.model.calls[-1])
+    assert first_marker not in json.dumps(suite.model.calls[-1])
+    suite.model.participants = []
     skill = bob.call("POST", SKILLS, sample)
     assert skill["status"] == "draft" and len(skill["digest"]) == 64
     pin = {"id": skill["id"], "version": 1, "policy": "always"}
@@ -956,12 +1045,21 @@ def check_memory(suite: Suite, bob_id: str, ids: list[str]) -> None:
         and proposal["id"] not in alice.call("GET", preview)["memory_ids"]
     )
     change = MEMORIES + "/" + proposal["id"]
-    alice.call(
-        "PATCH",
-        change,
-        {"version": 1, "action": "approve", "text": "password=example"},
-        400,
-    )
+    for rejected_text in [
+        "password=example",
+        'authorization : "example"',
+        '{"client_secret" : "example"}',
+        "Access_Token = example",
+        "临时密钥：示例",
+        "Bearer\texample",
+        "-----BEGIN PRIVATE KEY-----",
+    ]:
+        alice.call(
+            "PATCH",
+            change,
+            {"version": 1, "action": "approve", "text": rejected_text},
+            400,
+        )
     approved = alice.call(
         "PATCH",
         change,
@@ -1042,6 +1140,10 @@ def check_source_invalidation(suite: Suite, bob_id: str, agents: list[str]) -> N
     )
     manual = post(suite.alice, room, "人工独立意见", topic=topic, reply_to=second["id"])
     independent = answer(agents[1], key())
+    cursor_room = project_room(suite, bob_id, [])
+    checkpoint = post(suite.alice, cursor_room, "before reset")
+    previous = suite.bob.call("GET", cursor_room)
+    end = checkpoint["seq"] + 4100
     # Model an older v1 database that has turn records, but no reverse index.
     # Repeat login because upstream grants never survive a real Hub restart.
     suite.stop()
@@ -1051,12 +1153,37 @@ def check_source_invalidation(suite: Suite, bob_id: str, agents: list[str]) -> N
         assert ("memory", memory["id"], first["id"]) in inputs
         assert ("message", first["id"], second["id"]) in inputs
         db.execute("DROP TABLE im_reply_inputs")
+        # Advance the actual events table beyond the 4,096-event cursor
+        # window without bypassing the user-facing message rate limit.
+        db.executemany(
+            "INSERT INTO im_events(room,seq,kind) VALUES(?,?,'settings')",
+            ((previous["id"], n) for n in range(checkpoint["seq"] + 1, end + 1)),
+        )
+        db.execute("UPDATE im_rooms SET seq=? WHERE id=?", (end, previous["id"]))
         db.commit()
     suite.restart()
     suite.alice = alice = suite.login("alice")
     suite.bob = bob = suite.login("bob")
     with closing(suite.db()) as db:
         assert db.execute(sql).fetchall() == inputs
+    latest = post(alice, cursor_room, "after reset")
+    reset = bob.call(
+        "GET",
+        cursor_room
+        + f"/events?after={checkpoint['seq']}&generation={previous['generation']}&limit=3",
+    )
+    assert reset["reset"] and reset["next"] == latest["seq"] and not reset["more"]
+    assert [event["seq"] for event in reset["events"]] == [end - 1, end, end + 1]
+    assert reset["events"][-1]["message"] == latest
+    assert bob.call("GET", cursor_room + "/messages")["messages"] == [
+        checkpoint,
+        latest,
+    ]
+    assert not bob.call("GET", cursor_room + f"/events?after={latest['seq']}")["events"]
+    print(
+        "3A04 hidden event advanced cursor, 4100-event gap recovered after Hub restart",
+        flush=True,
+    )
     before = bob.call("GET", room)["seq"]
     alice.call("DELETE", room + "/messages/" + original["id"] + "?version=1")
     events = bob.call("GET", room + f"/events?after={before}")["events"]

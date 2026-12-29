@@ -10,7 +10,7 @@ import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from team_im import key, post, project_room
+from team_im import AGENTS, SKILLS, asset_action, key, post, project_room
 from team_tasks import API, PROPOSALS, TASKS, confirm, resource
 
 
@@ -28,7 +28,13 @@ class Handler(BaseHTTPRequestHandler):
         assert not body["tools"] and not body["store"] and body["model"] == "gpt-5.4"
         assert not any(s.encode() in raw for s in self.server.denied)
         assert b"approved-dirty-source" in raw and b"review-context-only" in raw
-        assert b"Discuss the current topic" in raw
+        if b"verify invoices" in raw:
+            assert b"assigned-reviewer" in raw
+            for policy in ("always", "demand", "manual"):
+                assert f"selected-{policy}-text".encode() in raw
+        else:
+            assert b"Discuss the current topic" in raw
+            assert b"selected-" not in raw
         self.server.calls += 1
         if b"hold for revocation" in raw:
             self.server.started.set()
@@ -108,7 +114,37 @@ def run(suite, binary, bootstrap):
     suite.bob = suite.login("bob", suite.invite())
     alice, bob = suite.alice, suite.bob
     bob_id = bob.call("GET", API + "/me")["id"]
-    path = project_room(suite, bob_id, ["codex"])
+    pins = []
+    for policy, name in [
+        ("always", "style"),
+        ("demand", "invoices"),
+        ("manual", "audit"),
+        ("manual", "unselected"),
+    ]:
+        draft = alice.call(
+            "POST",
+            SKILLS,
+            {
+                "name": name,
+                "scope": "space",
+                "content": "unused-secret"
+                if name == "unselected"
+                else f"selected-{policy}-text",
+            },
+        )
+        asset_action(alice, SKILLS, draft, "publish")
+        pins.append({"id": draft["id"], "version": 1, "policy": policy})
+    reviewer = alice.call(
+        "POST",
+        AGENTS,
+        {
+            "name": "reviewer",
+            "scope": "space",
+            "persona": "assigned-reviewer",
+            "skills": pins,
+        },
+    )
+    path = project_room(suite, bob_id, ["codex", reviewer["id"]])
     message = post(alice, path, "review-context-only")
     secret = key()
     post(bob, path, secret)
@@ -143,12 +179,39 @@ def run(suite, binary, bootstrap):
     )
     dirty = "// approved-dirty-source\nfn answer() -> u8 { 41 }\n"
     file.write_text(dirty)
+    (root / "untracked.rs").write_text(secret)
     request, token, worker = resource(
         suite, path.split("/")[-1], [message["id"]], root=str(root)
     )
+    write = dict(
+        request, action="write", agent=reviewer["id"], instruction="verify invoices"
+    )
+    auto = alice.call("POST", PROPOSALS, write)
+    assert [v["loaded"] for v in auto["agent"]["skills"]] == [True, True, False, False]
+    alice.call("POST", PROPOSALS, dict(write, skills=[key()]), 422)
+    write["skills"] = [pins[2]["id"]]
+    selected = alice.call("POST", PROPOSALS, write)
+    assert [v["loaded"] for v in selected["agent"]["skills"]] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+    assert all(
+        v["source"] == "manual" and v["digest"] for v in selected["agent"]["skills"]
+    )
+    assert "selected-" not in json.dumps(selected)
     args = [binary, "runner", "team", root]
     with model(
-        [token, secret, str(root), suite.owner, bootstrap, "local-relay-fixture"]
+        [
+            token,
+            secret,
+            str(root),
+            suite.owner,
+            bootstrap,
+            "local-relay-fixture",
+            "unused-secret",
+        ]
     ) as server:
         provider = f"http://127.0.0.1:{server.server_port}"
         env = {
@@ -207,7 +270,7 @@ def run(suite, binary, bootstrap):
                         },
                     )
 
-                for bad in ("link.rs", "hard.rs", "missing.rs"):
+                for bad in ("link.rs", "hard.rs", "missing.rs", "untracked.rs"):
                     wait(alice, enqueue(path=bad), ["failed"], runner)
                 assert not server.calls
                 drift = enqueue()
@@ -218,10 +281,11 @@ def run(suite, binary, bootstrap):
                 assert not server.calls
                 file.write_text(dirty)
                 for action in ("read", "write"):
-                    current = enqueue(action=action)
+                    current = enqueue(**write) if action == "write" else enqueue()
                     approve(current)
                     report = wait(alice, current, ["completed"], runner)
                     if action == "write":
+                        assert report["agent_snapshot"] == selected["agent"]
                         assert (
                             "+++ b/src/main.rs" in report["result"]
                             and "+fn answer() -> u8 { 42 }" in report["result"]
@@ -248,7 +312,7 @@ def run(suite, binary, bootstrap):
                 assert runner.wait(timeout=25) != 0
                 assert sorted(x.name for x in private.iterdir()) == ["team-resource"]
                 print(
-                    "2A07 / 5A03 offline Codex: dedicated resource, file pin, no ambient context, review, diff, revocation and cleanup passed",
+                    "2A07 / 4A04 / 5A03 offline Codex: dedicated resource, pinned file and skills, no ambient context, review, diff, revocation and cleanup passed",
                     flush=True,
                 )
             finally:

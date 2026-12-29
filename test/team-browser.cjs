@@ -116,14 +116,28 @@ async function selectSkill(alice, bob) {
   const published = await action(alice, '审核并发布', '/skills/' + skill.id + '/action');
   assert.equal(published.published_version, skill.version);
   assert.ok((await fixture(bob, '/skills')).skills.some(row => row.id === skill.id));
+  stage = 'prepare pinned manual and on-demand task skills';
+  async function additional(name) {
+    const draft = await fixture(alice, '/skills', {name, scope: 'space', content: '# ' + name});
+    await fixture(alice, '/skills/' + draft.id + '/action', {action:'publish', version:draft.version});
+    return draft;
+  }
+  const manual = await additional('Ocean checklist');
+  const demand = await additional('Ocean receipt');
+  const skipped = await additional('Ocean packaging');
   const agent = await fixture(alice, '/agents', {
     name: 'Reviewer', model: 'codex-test', scope: 'space',
-    skills: [{id:skill.id, version:skill.version, policy:'always'}],
+    skills: [
+      {id:skill.id, version:skill.version, policy:'always'},
+      {id:manual.id, version:manual.version, policy:'manual'},
+      {id:demand.id, version:demand.version, policy:'demand'},
+      {id:skipped.id, version:skipped.version, policy:'manual'},
+    ],
   });
-  return agent.id;
+  return {agent:agent.id, skill, manual, demand, skipped};
 }
 
-async function verifyChat(alice, bob, room, agent) {
+async function verifyChat(alice, bob, room, {agent, skill}) {
   const path = '/conversations/' + room.id;
   await reopen(alice);
   await go(bob, '消息');
@@ -154,8 +168,8 @@ async function verifyChat(alice, bob, room, agent) {
   assert.equal((await fixture(alice, path + '/messages')).messages.length, 1);
   stage = 'mention a pinned role in the isolated model fixture';
   const preview = await fixture(alice, path + '/agents/' + agent + '/preview', {text:'Review', skills:[]});
-  assert.equal(preview.skills[0].loaded, true);
-  assert.equal(preview.skills[0].version, 1);
+  assert.deepEqual(preview.skills.filter(row => row.loaded).map(row => row.id), [skill.id]);
+  assert.equal(preview.skills.find(row => row.id === skill.id).version, skill.version);
   await fixture(alice, path + '/messages', {
     text:'Review', mentions:[agent], client_msg_id:'browser-mention', generation:room.generation,
   });
@@ -165,7 +179,7 @@ async function verifyChat(alice, bob, room, agent) {
   return source;
 }
 
-async function verifyTask(alice, bob, project, source, destination) {
+async function verifyTask(alice, bob, project, source, destination, {skill, manual, demand, skipped}) {
   stage = 'register an isolated resource';
   const worker = {machine:'browser-fixture', root:'/srv/isolated'};
   const resource = await fixture(alice, '/projects/' + project.id + '/resources', {...worker, actions:['read']});
@@ -173,14 +187,25 @@ async function verifyTask(alice, bob, project, source, destination) {
   await button(alice, new RegExp('^消息操作 ' + source.seq)).click();
   stage = 'open the proposal form';
   await label(alice, '生成任务建议').click();
+  stage = 'choose only one pinned manual skill';
+  await label(alice, manual.name).click();
   await field(alice, '仓库内相对路径', 'src/main.rs');
   await field(alice, '操作说明', 'Review only the receipt flow');
   const preview = await action(alice, '生成预览', '/proposals');
   assert.deepEqual(preview.sources.map(row => row.id), [source.id]);
+  const loaded = [skill.id, manual.id, demand.id].sort();
+  assert.deepEqual(preview.agent.skills.filter(row => row.loaded).map(row => row.id).sort(), loaded);
+  assert.equal(preview.agent.skills.find(row => row.id === skipped.id).loaded, false);
+  const selected = manual.name + ' · v' + manual.version + ' · 手动编写 · 手动 · 已加载';
+  await displayed(alice, selected, 'verify the selected manual skill in the proposal');
+  await displayed(alice, skipped.name + ' · v' + skipped.version + ' · 手动编写 · 手动 · 未选用',
+    'verify a skipped skill remains visible in the proposal');
   assert.equal((await fixture(alice, '/tasks')).tasks.length, 0);
   const confirmed = await action(alice, '确认创建任务', '/proposals/' + preview.id + '/confirm');
   const task = '/tasks/' + confirmed.task_id;
   await label(alice, '排队中').waitFor();
+  assert.deepEqual((await fixture(alice, task)).agent_snapshot.skills, preview.agent.skills);
+  await displayed(alice, selected, 'read the task skill snapshot');
   stage = 'prepare a single fake model approval';
   async function runner(path, body) {
     const response = await fetch(origin + '/api/v2/runner/team/' + path, {
@@ -203,9 +228,14 @@ async function verifyTask(alice, bob, project, source, destination) {
   await displayed(alice, checksum, 'review the approved file checksum');
   assert.equal((await fixture(bob, task)).approval, undefined);
   await button(alice, '核对并批准').click();
+  await displayed(alice, selected, 'verify approved skill version in the confirmation');
   await action(alice, '批准一次', task + '/approve');
   const admitted = await report('begin', {approval:approval.id, digest:approval.digest});
   assert.deepEqual(admitted.context.sources.map(row => row.id), [source.id]);
+  assert.deepEqual(admitted.context.agent.skills.map(row => row.id).sort(), loaded);
+  const pin = admitted.context.agent.skills.find(row => row.id === manual.id);
+  assert.equal(pin.version, manual.version);
+  assert.equal(pin.text, '# ' + manual.name);
   await report('completed', {result:'Internal review result'});
   stage = 'inspect a live task card and publish only reviewed text';
   await displayed(alice, 'Internal review result', 'read the private result');
@@ -278,17 +308,17 @@ async function verify(browser) {
 
   await alice.setViewportSize({width:1320, height:1450});
   await fixture(alice, endpoint, {user:member.id, role:'developer'});
-  const agent = await selectSkill(alice, bob);
+  const setup = await selectSkill(alice, bob);
   const human = {kind:'user', id:member.id};
   const room = await fixture(alice, '/conversations', {
     kind:'group', name:'Ocean engineering', project_id:project.id, allow_model:true,
-    members:[human, {kind:'agent',id:agent}],
+    members:[human, {kind:'agent',id:setup.agent}],
   });
   const destination = await fixture(alice, '/conversations', {
     kind:'group', name:'Ocean customer', members:[human],
   });
-  const source = await verifyChat(alice, bob, room, agent);
-  await verifyTask(alice, bob, project, source, destination);
+  const source = await verifyChat(alice, bob, room, setup);
+  await verifyTask(alice, bob, project, source, destination, setup);
   stage = 'drop access to open history and task cards on role downgrade';
   await fixture(alice, endpoint, {user:member.id, role:'viewer'});
   await label(bob, '搜索会话').waitFor({timeout:30000});

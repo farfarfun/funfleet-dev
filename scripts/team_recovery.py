@@ -158,9 +158,14 @@ def encode(data: object) -> bytes:
 
 
 def read_object(path: Path) -> dict:
+    def unique_keys(pairs: list[tuple[str, object]]) -> dict:
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "Duplicate JSON property")
+        return obj
+
     path = input_file(path)
     require(path.stat().st_size <= 1024 * 1024, "Review document too large")
-    value = json.loads(path.read_bytes())
+    value = json.loads(path.read_bytes(), object_pairs_hook=unique_keys)
     require(isinstance(value, dict), "Expected a JSON object")
     return value
 
@@ -277,10 +282,11 @@ def clone(source: Path, target: Path) -> Iterator[sqlite3.Connection]:
 def backup(source: Path, target: Path, key_file: Path) -> dict:
     key = key_bytes(key_file)
     root = private(source, directory=True)
-    destination = new_directory(target)
     require(
-        not key_file.resolve().is_relative_to(destination), "Keep backup key separate"
+        not key_file.resolve().is_relative_to(root),
+        "Keep the backup key outside the data directory",
     )
+    destination = new_directory(target)
     archive = destination / ARCHIVE
     with clone(root / DATABASE, archive) as db:
         report = counts(db)
@@ -300,6 +306,10 @@ def backup(source: Path, target: Path, key_file: Path) -> dict:
 def verify(source: Path, key_file: Path) -> dict:
     key = key_bytes(key_file)
     root = private(source, directory=True)
+    require(
+        not key_file.resolve().is_relative_to(root),
+        "Keep the backup key outside the archive",
+    )
     record = read_object(root / MANIFEST)
     manifest = record.get("manifest")
     require(
@@ -588,6 +598,8 @@ def reauthorize(
             require(
                 isinstance(item, dict)
                 and set(item) == {"kind", "id", "outcome"}
+                and isinstance(item["id"], str)
+                and bool(item["id"])
                 and item["kind"] in ("task", "delivery")
                 and item["outcome"] in ("confirmed", "not_applied", "unresolved"),
                 "Invalid manual reconciliation",

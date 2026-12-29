@@ -398,6 +398,7 @@ def check_migration(suite):
     (suite.root / "clean.sqlite").replace(path)
     with suite.db() as db:
         db.execute("ALTER TABLE team_proposals DROP COLUMN source_digest")
+        db.execute("ALTER TABLE team_proposals DROP COLUMN agent_snapshot")
         db.execute(
             """INSERT INTO team_proposals(id,space,user,request,fingerprint,expires)
                VALUES('legacy','default','fixture','{}','unverified',unixepoch()+300)"""

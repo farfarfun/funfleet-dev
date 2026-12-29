@@ -237,9 +237,36 @@ def check_inputs(root: Path, source: Path, saved: Path, key: Path, owner: Path) 
     link = root / "link"
     link.symlink_to(saved)
     tool("verify", link, "--key-file", key, failed=True)
+    # A second approved-looking value must not shadow an earlier property.
+    ambiguous = private_json(root / "ambiguous.json", {})
+    ambiguous.write_text('{"subject":"unapproved",' + owner.read_text()[1:])
+    tool(
+        "restore",
+        saved,
+        root / "ambiguous",
+        "--key-file",
+        key,
+        "--owner-file",
+        ambiguous,
+        failed=True,
+    )
+    assert not (root / "ambiguous" / DB).exists()
     unsafe = root / "unsafe"
     shutil.copytree(saved, unsafe)
     archive = unsafe / "snapshot.sqlite"
+    stored_key = unsafe / "included.key"
+    shutil.copy2(key, stored_key)
+    tool("verify", unsafe, "--key-file", stored_key, failed=True)
+    stored_key.unlink()
+    hardlink = root / "second-snapshot"
+    os.link(archive, hardlink)
+    tool("verify", unsafe, "--key-file", key, failed=True)
+    hardlink.unlink()
+    for suffix in ["-journal", "-shm", "-wal"]:
+        sidecar = unsafe / (archive.name + suffix)
+        sidecar.touch(mode=0o600)
+        tool("verify", unsafe, "--key-file", key, failed=True)
+        sidecar.unlink()
     archive.chmod(0o644)
     tool("verify", unsafe, "--key-file", key, failed=True)
     archive.chmod(0o600)
@@ -434,6 +461,23 @@ def exercise(suite: Suite, root: Path) -> None:
         failed=True,
     )
     assert not (root / "denied-project" / DB).exists()
+    for tag, change in [
+        ("checkpoint", {"checkpoint": status["checkpoint"] + 1}),
+        ("range", {"rooms": {group["id"]: marker["seq"] + 2}}),
+        ("duplicate", {"reconciled": review["reconciled"] * 2}),
+    ]:
+        invalid = private_json(root / (tag + ".json"), {**review, **change})
+        tool(
+            "reauthorize",
+            quarantine,
+            root / tag,
+            "--owner-file",
+            owner,
+            "--review-file",
+            invalid,
+            failed=True,
+        )
+        assert not (root / tag / DB).exists()
     tool(
         "reauthorize", quarantine, active, "--owner-file", owner, "--review-file", plan
     )

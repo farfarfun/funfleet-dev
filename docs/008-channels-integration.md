@@ -108,7 +108,8 @@
 
 - GitHub Actions 的 `team` 作业用临时数据库、回环 OIDC、模拟平台和无工具讨论替身运行 `test/team.py` 与 `test/team_channels.py`。仅显式调试测试模式使用 `FUNFLEET_CHANNEL_TEST_URL`，目标必须是带端口的 `http://127.0.0.1`，缺失时拒绝切到真实平台。
 - [Actions 52562805070 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52562805070/job/162634842649) 使用四个会话核对同群作者、序号和消息 ID。任务从客户需求发起，内部群接收任务卡片，模拟执行端提交结果。用户审核摘要后，钉钉和 Telegram 回环端均收到核准文本。重复发布没有再次投递。
-- [Actions 52566650178 的隔离浏览器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52566650178/job/162649376991) 在独立数据库上由 `apps/funfleet-client/channels/test/clients.cjs` 驱动 Chromium 中的 Flutter Web、Telegram 和钉钉入口，并在 Node 中运行微信页面逻辑。四端核对同群消息 ID、作者、顺序和引用。另验证邀请恢复、拒绝授权、丢回执重试、暂停清屏、项目降权、成员移除和退出。平台 SDK 和微信运行时由替身提供，该项没有运行微信真机渲染，也没有连接真实机器人。
+- [Actions 52568425180 的隔离浏览器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52568425180/job/162655686655) 在独立数据库上由 `apps/funfleet-client/channels/test/clients.cjs` 驱动 Chromium 中的 Flutter Web、Telegram 和钉钉入口，并在 Node 中运行微信页面逻辑。四端核对同群消息 ID、作者、顺序和引用。另验证邀请恢复、拒绝授权、丢回执重试、暂停清屏、项目降权、成员移除和退出。
+- 同一作业中，微信页面从后台恢复后读取 66 条正文合计超过 1 MiB 的消息，逐页翻到最早一条再返回最新一条。每次 `setData` 传入的 JSON 按 UTF-8 计均小于 1 MiB。平台 SDK 和微信运行时由替身提供，微信真机渲染和真实机器人收发仍待验证。
 - [Actions 52564658575 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52564658575/job/162641339626) 验证同账号不同平台不能互相代办草稿和订阅。暂停期间直连设备不能读取或写入群消息，也不能代其他设备退出。恢复后要重新核对用户、成员资格和连接。
 - [Actions 52567552704 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52567552704/job/162651348710) 覆盖回调密钥轮换、模板变更拒绝旧同意、微信拒绝后重新订阅、企业身份范围变化、钉钉单人限流和 Telegram 启停乱序。停用话题后，旧话题和引用均转为人工选群。
 - 核对微信重复扫码和账号冲突、跨企业同员工编号、Bot 引用消息 81 与 82、话题映射冲突、无上下文人工选群、群内 AI 身份、撤回与退群、限流与回执丢失、发送时重启、解绑及应用撤权。
