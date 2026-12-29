@@ -2481,6 +2481,11 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         secondary=dict(ref,number=9,url="https://github.com/Org/Repo/pull/9",role="secondary")
         assert len(api(refs+"/upsert",peers,dict(ref=secondary))["externalRefs"])==2
         primary=refs+"/primary"
+        try:
+            api(primary+"/status",peers,dict(expected=ref["url"]))
+            raise AssertionError("non-owner accessed GitHub checks")
+        except urllib.error.HTTPError as exc:
+            assert exc.code==403
         updated=api(primary,peers,dict(expected=ref["url"],input="org/repo#10"),method="PUT")["externalRefs"]
         assert [r["number"] for r in updated]==[9,10] and updated[1]["source"]=="user"
         for old,value,status in [(ref["url"],None,409),(updated[1]["url"],"https://github.com.evil/org/repo/pull/10",400)]:
