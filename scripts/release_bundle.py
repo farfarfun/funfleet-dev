@@ -76,7 +76,8 @@ def package(source: Path) -> None:
         image = (temp / "image-id").read_text().strip()
         if not re.fullmatch("sha256:[0-9a-f]{64}", image):
             raise ValueError("缺少镜像 ID")
-        manifest.update(image=image, codex="0.154.0")
+        layers = json.loads(output("docker", "image", "inspect", "--format", "{{json .RootFS.Layers}}", image))
+        manifest.update(image=image, layers=layers, codex="0.154.0")
         shutil.move(temp / "write-image.tar.gz", bundle)
         for resource in (
             "scripts/release_install.py",

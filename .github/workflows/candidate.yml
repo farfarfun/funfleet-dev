@@ -108,9 +108,7 @@ jobs:
           cmp scripts/artifacts.py "$RUNNER_TEMP/candidate/artifacts.py"
           cmp scripts/release_install.py "$RUNNER_TEMP/candidate/release_install.py"
           python3 -B "$RUNNER_TEMP/candidate/release_install.py" "$RUNNER_TEMP/candidate" "$GITHUB_SHA"
-          docker image load --input "$RUNNER_TEMP/candidate/write-image.tar.gz"
-          image="$(jq -r .image "$RUNNER_TEMP/candidate/artifacts.json")"
-          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image"
+          image="$(python3 -B "$RUNNER_TEMP/candidate/release_install.py" "$RUNNER_TEMP/candidate" "$GITHUB_SHA" --load-write-image)"
           echo "FUNFLEET_TEST_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Verify installation, HTTPS, recovery and rollback
         run: python3 test/release.py

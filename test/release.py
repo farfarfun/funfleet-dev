@@ -363,6 +363,10 @@ def verify(temp: Path, port: int) -> None:
     meta = json.loads((candidate / "artifacts.json").read_text())
     assert meta["workspace"] == sha and meta["run"] == int(os.environ["GITHUB_RUN_ID"])
     assert meta["flutter"] == "3.50.4" and len(meta["components"]) == 5
+    image = os.environ["FUNFLEET_TEST_IMAGE"]
+    inspected, = json.loads(subprocess.check_output(["docker", "image", "inspect", image]))
+    assert inspected["Id"] == image and inspected["RootFS"]["Layers"] == meta["layers"]
+    assert meta["layers"] and inspected["Config"]["User"] == "65534:65534"
     assert (
         subprocess.check_output(["codex", "--version"], text=True).split()[-1] == meta["codex"] == "0.154.0"
     )

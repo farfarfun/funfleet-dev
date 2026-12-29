@@ -24,7 +24,7 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
 "$FUNFLEET_HOME/current/funfleet" --help
 ```
 
-`artifacts.json` 记录工作区、五个组件提交、Actions 运行与尝试次数、Rust、Flutter、CLI、客户端、Codex 版本、镜像 ID 和两个 ZIP 摘要。构件附带 `Cargo.lock`、本次解析的 `pubspec.lock`、安装脚本、写入镜像和本说明。安装器核对文件清单、提交和 ZIP 摘要，解包到私有版本目录，最后切换 `current`。Web 跟随 `web → current/web`。数据库位于安装根目录。相同提交重新构建后需重新核对运行、摘要和镜像，保留已验证构件及其独立摘要。
+`artifacts.json` 记录工作区、五个组件提交、Actions 运行与尝试次数、Rust、Flutter、CLI、客户端、Codex 版本、构建机的镜像 ID、文件系统层摘要和两个 ZIP 摘要。构件附带 `Cargo.lock`、本次解析的 `pubspec.lock`、安装脚本、写入镜像和本说明。安装器核对文件清单、提交和 ZIP 摘要，解包到私有版本目录，最后切换 `current`。Web 跟随 `web → current/web`。数据库位于安装根目录。相同提交重新构建后需重新核对运行、摘要和镜像，保留已验证构件及其独立摘要。
 
 ## 启动只读版
 
@@ -38,11 +38,11 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
 只用于已验证 Docker 隔离的 Linux x64 单槽 Runner。保留专用凭据，确保模型接收方与所选文件已获授权。仅由可信管理员在核验上述摘要后导入本次镜像。
 
 ```bash
-docker image load --input "$bundle/write-image.tar.gz"
-image="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$bundle/artifacts.json")"
-test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image"
+image="$(python3 -B "$bundle/release_install.py" "$bundle" "$SHA" --load-write-image)"
 export FUNFLEET_WRITE_IMAGE="$image"
 ```
+
+Docker 的镜像存储方式可能使不同主机为同一份归档分配不同 ID。安装器重新核对归档摘要，再导入唯一镜像并比对本机 ID、Linux amd64 平台及全部有序文件系统层。将核验成功后输出的完整 ID 用于本机 Runner，不要照抄构建机 ID 或改用标签。命令失败时保持只读。
 
 Hub 和 Runner 均显式设置 `FUNFLEET_WRITES=1`。Runner 使用单槽配置 `FUNFLEET_PARALLEL=1`（默认值），另设 `FUNFLEET_PROJECT=1`、`FUNFLEET_WRITE_ROOT`、`FUNFLEET_WRITE_MODEL_URL` 和 `FUNFLEET_WRITE_MODEL_KEY`。副本根目录和任一登记仓库不得互相包含，使用执行用户拥有的绝对路径，权限 0700，路径不超过 57 字节。模型端点使用受信任的 HTTPS Responses 地址，密钥由 Runner 单独注入。核对机器上报 `writeIsolation=1` 后再发起单文件确认。仅 Codex exec 支持此路径，app-server 保持只读。保留副本不会自动合并、推送或发布。隔离失败时关闭写入，禁止绕过探测。
 
