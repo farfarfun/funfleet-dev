@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1A07 在 dev a7ed038、API 196f1af 通过 [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944)。配置见 [README](../README.md#仅运行-codex)。策略控制 Hub 派发和 Runner 执行，已核对页面消费的机器能力数据。限制模式下的浏览器实机操作、真实厂商配额和生产滚动切换未验证。
+
 1A06 在 3ecfa98 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927) 和 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52455565438)。核对登记工作树、原有修改、路径拒绝与 Git 差异、技能提示、渲染、引用与快捷键。Chromium 第二块上传返回 503 后，取消上传成功且未派发任务，原样重试后 Runner 收到完整 9 MiB。360×740 双引用发送仅验证 Flutter 组件，真实手机、系统键盘和真实网络中断未验证。
 
 1A05 在 0f6a533 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582) 和 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52453224416)。覆盖定时领取、重排、取消、超时与迟到回报、转向、流式输出、SSE 重放和轮询回退。仅对 Firefox 当前会话快照注入请求失败，恢复后两次刷新都恰有原轮和两轮新增记录。整机断网与公网切换未验证。

@@ -124,3 +124,7 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 117 | 健康检查 | 1C02 | L | S:432–435 | 待验。健康检查、版本与公网可用性 |
 | 118 | REST 契约兼容 | 1C03 | L | S:813–829、3170–3221 | 待验。常用 REST 组合、错误与重试，需线上交叉续聊 |
 | 119 | CLI 参数和错误码兼容 | 1A09 | L | S:1498–1520、1627 | 待验。既有 CLI 基础，funfleet codex 启动恢复尚缺 |
+
+## 1A07 首发策略
+
+dev a7ed038、API 196f1af 的 [Ubuntu Linux 和 Web 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944) 通过。S:46–119 的临时 Hub、SQLite 和本地 CLI 替身覆盖 Runner 只探测 Codex、doctor 检出混装、旧 Runner 上报多引擎时的能力过滤、旧 spawn、普通提交、续聊、分支拒绝、Codex 正常交付、已排队 Claude 和后台唤醒被拦截及解除后的恢复。默认多引擎回环套件通过。本项属于上线检查 07，不重复计入 95 项。
