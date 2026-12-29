@@ -524,7 +524,7 @@ context_window = 200000
                    COPILOT_MODEL="loopback/claude-sonnet-4-6")
     if acp_agent=="dsh":
         env.update(FUNFLEET_ACP='["dsh"]',DEEPSEEK_BASE_URL=url,DEEPSEEK_API_KEY="fixture",
-                   DSH_PERMISSION_MODE="read-only",DSH_HOME=str(Path(tmp)/".dsh"))
+                   FUNFLEET_DSH_MODELS="1",DSH_PERMISSION_MODE="read-only",DSH_HOME=str(Path(tmp)/".dsh"))
     for source in ("codex","pi","claude"):
         shared = Path(pool)/source
         shared.mkdir()
@@ -597,6 +597,12 @@ context_window = 200000
                 assert api(defaults_url+"/"+route,{field:None})["ok"]
                 assert api(defaults_url+"/model",dict(model=None))["ok"]
                 assert api(defaults_url)["session"].get(field) is None
+            if acp_agent=="dsh":
+                catalog=api("/api/machines/test/dsh-models")
+                assert catalog["success"] and catalog["availableModels"]
+                assert all(set(m)=={"modelId"} and isinstance(m["modelId"],str) for m in catalog["availableModels"])
+                assert api(f"/api/sessions/{root}/dsh-models")==catalog
+                print("DSH model IDs verified",len(catalog["availableModels"]),flush=True)
             if acp_agent in ("kimi","grok"):
                 catalog=api(f"/api/machines/test/{acp_agent}-models?cwd=default")
                 assert catalog["success"] and {"modelId":"fixture"} in catalog["availableModels"]

@@ -31,6 +31,8 @@ Codex 使用只读沙箱，Claude Code 默认不启用内置工具，Pi 禁用�
 
 Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 1.0.116 使用 `~/.grok/config.toml`。Copilot 1.0.129 可在 `~/.copilot/providers.json` 配置自定义模型，再在客户端填写 `供应商/模型`。这三个版本均已使用回环模型验证续聊。Copilot 会话空闲时可在会话操作菜单切换计划和交互模式，下一轮生效。计划模式会拒绝协作写入，文件权限仍取决于 Copilot 自身配置。
 
+执行机同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_DSH_MODELS=1` 后，可在已登记 Git 工作区的执行机上查询 DSH 模型。查询在默认目录打开单独的 ACP 会话，读到配置后立即请求关闭，不发送提示。结果缓存 60 秒。旧版不支持关闭时拒绝探测。超时或中断可能留下空白历史。
+
 DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLEET_ACP='["dsh"]'`，按官方说明配置模型，建议先设置 `DSH_PERMISSION_MODE=read-only`。Runner 根据 Agent 声明选择加载或恢复会话，并在支持时显式关闭以保存历史。
 
 ## 仓库
