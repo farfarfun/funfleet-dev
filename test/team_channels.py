@@ -415,6 +415,10 @@ def check_pairs(suite: Suite) -> tuple[Device, Device, Device, Device]:
     other = pair(suite, alice, "other", "corp-b-login")
     assert wx.login["user_id"] == ding.login["user_id"]
     assert tg.login["user_id"] == other.login["user_id"] != wx.login["user_id"]
+    for device in (tg, wx, ding, other):
+        own = device.call("GET", CHANNELS)
+        assert not own["manage"]
+        assert [link["id"] for link in own["connections"]] == [device.connection]
     occupied = suite.anon.call("POST", start, {"app": "wx", "code": "wrong-account"})
     alice.call("POST", CHANNELS + "/pair/preview", {"code": occupied["code"]}, 409)
     bob.call("POST", CHANNELS + "/unlink", {"connection_id": tg.connection}, 404)
@@ -485,6 +489,12 @@ def check_routing(
     suite: Suite, tg: Device, wx: Device, ding: Device, first: str, second: str
 ) -> None:
     fake = suite.channels
+    wx.call(
+        "POST",
+        CHANNELS + "/preview",
+        {"connection_id": ding.connection, "room_id": first, "mode": "full"},
+        404,
+    )
     subscribe(suite.alice, tg, first, "full", "11")
     subscribe(suite.alice, tg, second, "full", "22")
     first_message = send(wx, first, "支持积分加现金", topic="积分")
@@ -541,7 +551,9 @@ def check_routing(
     )
 
 
-def check_ding(suite: Suite, ding: Device, other: Device, room: str) -> None:
+def check_ding(
+    suite: Suite, ding: Device, other: Device, wx: Device, room: str
+) -> None:
     fake = suite.channels
     now = int(time.time() * 1000)
     data = {
@@ -574,6 +586,14 @@ def check_ding(suite: Suite, ding: Device, other: Device, room: str) -> None:
             ]
             == "choose"
         )
+    draft = ding.call("GET", CHANNELS + "/pending")["pending"][0]
+    assert not wx.call("GET", CHANNELS + "/pending")["pending"]
+    wx.call(
+        "POST",
+        CHANNELS + "/pending/preview",
+        {"id": draft["id"], "room_id": room},
+        404,
+    )
     assert (
         select(ding, data["text"]["content"], room)["author_id"]
         == ding.login["user_id"]
@@ -710,6 +730,9 @@ def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
     assert approved in json.loads(suite.channels.ding[-1]["msgParam"])["content"]
     delivery(suite, tg, published, "sent")
     assert len(suite.channels.wait(approved)) == 1
+    assert "/srv/private" not in json.dumps(
+        [suite.channels.telegram, suite.channels.ding, suite.channels.wechat]
+    )
     observed = []
     for client in (alice, tg, wx, ding):
         reported = history(client, room)
@@ -848,7 +871,7 @@ def run(suite: Suite) -> None:
     tg, wx, ding, other = check_pairs(suite)
     first, second = create_rooms(suite, wx)
     check_routing(suite, tg, wx, ding, first, second)
-    check_ding(suite, ding, other, first)
+    check_ding(suite, ding, other, wx, first)
     check_wechat(suite, wx, first, second)
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)

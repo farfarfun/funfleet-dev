@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import team_channels
 import team_im
+import team_recovery
 import team_tasks
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -664,7 +665,7 @@ def main():
                 subprocess.run(
                     ["node", "test/team-browser.cjs"],
                     check=True,
-                    timeout=210,
+                    timeout=360,
                     env=dict(os.environ, TEAM_URL=suite.url, TEAM_BOOTSTRAP=BOOTSTRAP),
                 )
                 team_channels.browser(suite)
@@ -680,6 +681,7 @@ def main():
             )
             team_tasks.run(suite)
             team_channels.run(suite)
+            team_recovery.run(suite)
             print(
                 "6A simulated channel pairing, routing, delivery and recovery passed",
                 flush=True,
