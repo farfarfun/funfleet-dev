@@ -20,14 +20,19 @@ const semantics = page => page.locator('flt-semantics-placeholder').evaluate(el 
 // string in the value property instead of a DOM text node.
 async function displayed(page, text, step) {
   stage = step;
-  await page.waitForFunction(expected => {
-    for (const item of document.querySelectorAll('flt-semantics, input, textarea')) {
-      if (!item.getClientRects().length) continue;
+  // Playwright locators pierce open Flutter shadow roots. A query on
+  // document alone cannot see the descendants of the semantics host.
+  const elements = page.locator('flt-semantics, input, textarea, [aria-label], [aria-valuetext]');
+  const until = Date.now() + 25000;
+  do {
+    if (await elements.evaluateAll((items, expected) => items.some(item => {
+      if (!item.getClientRects().length || item.getAttribute('aria-hidden') === 'true') return false;
       const values = [item.textContent, item.getAttribute('aria-label'), item.getAttribute('aria-valuetext'), item.value];
-      if (values.some(value => value && value.includes(expected))) return true;
-    }
-    return false;
-  }, text, {timeout:30000});
+      return values.some(value => value && value.includes(expected));
+    }), text)) return;
+    await page.waitForTimeout(120);
+  } while (Date.now() < until);
+  throw new Error('Expected content unavailable in the accessibility tree');
 }
 
 async function action(page, name, route, method = 'POST') {

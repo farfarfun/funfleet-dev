@@ -17,6 +17,78 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from team import Client, Suite
 
+GIT = "/repos/example/skills/git/"
+COMMIT, ROOT, REVIEW, MAIN, NOTES = [char * 40 for char in "abcde"]
+SKILL_TEXT = "Read [references](references/notes.md) before the review."
+REFERENCE = "审查受众和证据"
+
+
+def git_objects(case: str) -> dict[str, dict]:
+    """Return GitHub Git Database response shapes, including a nested tree."""
+
+    def blob(sha: str, text: str) -> dict:
+        return {
+            "sha": sha,
+            "encoding": "base64",
+            "content": base64.encodebytes(text.encode()).decode(),
+        }
+
+    skill = {
+        "type": "blob",
+        "mode": "100644",
+        "path": "SKILL.md",
+        "size": len(SKILL_TEXT.encode()),
+        "sha": MAIN,
+    }
+    asset = {
+        "type": "blob",
+        "mode": "100644",
+        "path": "references/notes.md",
+        "size": len(REFERENCE.encode()),
+        "sha": NOTES,
+    }
+    asset.update(
+        {
+            "link": {"mode": "120000"},
+            "exec": {"mode": "100755"},
+            "submodule": {"mode": "160000", "type": "commit"},
+            "outside": {"path": "../secret.txt"},
+            "unsafe": {"path": "scripts/tool.py"},
+            "collision": {"path": "skill.md"},
+            "large": {"size": 196609},
+            "size": {"size": 1},
+        }.get(case, {})
+    )
+    return {
+        GIT + "commits/" + COMMIT: {
+            "sha": ROOT if case == "commit" else COMMIT,
+            "tree": {"sha": ROOT},
+        },
+        GIT + "trees/" + ROOT: {
+            "sha": ROOT,
+            "truncated": False,
+            "tree": [
+                {
+                    "path": "review",
+                    "mode": "120000" if case == "directory" else "040000",
+                    "type": "tree",
+                    "sha": REVIEW,
+                }
+            ],
+        },
+        GIT + "trees/" + REVIEW + "?recursive=1": {
+            "sha": ROOT if case == "tree" else REVIEW,
+            "truncated": case == "truncated",
+            "tree": [
+                skill,
+                {"type": "tree", "mode": "040000", "path": "references", "sha": ROOT},
+                asset,
+            ],
+        },
+        GIT + "blobs/" + MAIN: blob(ROOT if case == "blob" else MAIN, SKILL_TEXT),
+        GIT + "blobs/" + NOTES: blob(NOTES, REFERENCE),
+    }
+
 
 @dataclass
 class Model:
@@ -25,6 +97,8 @@ class Model:
     participants: list[str] = field(default_factory=list)
     entered: threading.Event = field(default_factory=threading.Event)
     release: threading.Event = field(default_factory=threading.Event)
+    git_case: str = ""
+    git_paths: list[str] = field(default_factory=list)
 
 
 @contextmanager
@@ -35,6 +109,27 @@ def fixture() -> Iterator[Model]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args: object) -> None:
             pass
+
+        def do_GET(self) -> None:
+            model.git_paths.append(self.path)
+            if "Authorization" in self.headers:
+                self.send_error(403)
+                return
+            if model.git_case == "redirect" and self.path.startswith(GIT):
+                self.send_response(307)
+                self.send_header("Location", "/must-not-follow")
+                self.end_headers()
+                return
+            data = git_objects(model.git_case).get(self.path)
+            if data is None:
+                self.send_error(404)
+                return
+            body = json.dumps(data).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
         def do_POST(self) -> None:
             if self.path != "/v1/responses" or "Authorization" in self.headers:
@@ -94,6 +189,7 @@ def fixture() -> Iterator[Model]:
                 return
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        model.env["FUNFLEET_TEAM_GIT_TEST_PORT"] = str(server.server_port)
         model.env["FUNFLEET_TEAM_MODELS"] = "gpt-5.4,codex-test"
         model.env["FUNFLEET_TEAM_MODEL_URL"] = (
             f"http://127.0.0.1:{server.server_port}/v1/responses"
@@ -402,6 +498,7 @@ def run(suite: Suite) -> None:
     bob_id = suite.bob.call("GET", "/api/v2/me")["id"]
     check_history(suite, bob_id)
     check_discussion(suite, bob_id)
+    check_git_import(suite, bob_id)
     agents = check_catalog(suite, bob_id)
     check_memory(suite, bob_id, agents)
     for mode in ["mention", "host", "active"]:
@@ -421,6 +518,84 @@ def asset_action(
         "POST",
         collection + "/" + asset["id"] + "/action",
         {"version": asset["version"], "action": action, **payload},
+    )
+
+
+def check_git_import(suite: Suite, bob_id: str) -> None:
+    alice, bob, model = suite.alice, suite.bob, suite.model
+    request = {
+        "name": "Git review",
+        "scope": "space",
+        "source": "git",
+        "repository": "https://github.com/example/skills",
+        "commit": COMMIT,
+        "path": "review/SKILL.md",
+    }
+    model.git_paths.clear()
+    for override in [
+        {"repository": "https://127.0.0.1/org/skills"},
+        {"commit": "main"},
+        {"path": "../SKILL.md"},
+        {"path": 42},
+        {"content": "substitution"},
+        {"files": []},
+    ]:
+        bob.call("POST", SKILLS, {**request, **override}, 400)
+    assert not model.git_paths
+    for case in [
+        "redirect",
+        "commit",
+        "directory",
+        "tree",
+        "truncated",
+        "link",
+        "exec",
+        "submodule",
+        "outside",
+        "unsafe",
+        "collision",
+        "large",
+        "size",
+        "blob",
+    ]:
+        model.git_case = case
+        model.git_paths.clear()
+        bob.call("POST", SKILLS, request, 503 if case == "redirect" else 400)
+        assert model.git_paths and "/must-not-follow" not in model.git_paths
+        if case not in ("size", "blob"):
+            assert not any("/blobs/" in path for path in model.git_paths), case
+    model.git_case = ""
+    model.git_paths.clear()
+    assert not alice.call("GET", SKILLS + "?q=Git")["skills"]
+    draft = bob.call("POST", SKILLS, request)
+    assert model.git_paths == list(git_objects(""))
+    assert draft["status"] == "draft" and draft["commit"] == COMMIT
+    assert draft["content"] == SKILL_TEXT and draft["files"] == [
+        {"path": "references/notes.md", "content": REFERENCE}
+    ]
+    pinned = {"id": draft["id"], "version": 1, "policy": "always"}
+    profile = {"name": "Git reviewer", "scope": "space", "skills": [pinned]}
+    alice.call("POST", AGENTS, profile, 404)
+    asset_action(alice, SKILLS, draft, "publish")
+    agent = alice.call("POST", AGENTS, profile)
+    room = project_room(suite, bob_id, [agent["id"]])
+    path = room + "/agents/" + agent["id"] + "/preview"
+    preview = bob.call("GET", path)["skills"][0]
+    assert preview["source"] == "git" and preview["digest"] == draft["digest"]
+    changed = bob.call(
+        "PATCH",
+        SKILLS + "/" + draft["id"],
+        {"version": 1, "content": "manually edited"},
+    )
+    assert (
+        changed["source"] == "manual"
+        and "commit" not in changed
+        and "repository" not in changed
+    )
+    assert bob.call("GET", path)["skills"][0] == preview
+    print(
+        "4A02 loopback Git imported the pinned subtree, rejected redirects, unsafe paths and object mismatches, pinned reviewed version retained",
+        flush=True,
     )
 
 
@@ -780,6 +955,64 @@ def check_memory(suite: Suite, bob_id: str, ids: list[str]) -> None:
     current = alice.call("GET", room)
     alice.call("PATCH", room, {"external": "full", "version": current["version"]})
     assert project["id"] not in alice.call("GET", preview)["memory_ids"]
+
+
+def check_task_memory(suite: Suite) -> None:
+    """Run after the task suite's initial empty-list check. No Runner is started."""
+    from team_tasks import confirm, resource
+
+    alice, bob = suite.alice, suite.bob
+    bob_id = bob.call("GET", "/api/v2/me")["id"]
+    room = project_room(suite, bob_id, ["codex"])
+    source = post(alice, room, "原始边界")
+    request, _, _ = resource(suite, room.split("/")[-1], [source["id"]])
+    proposal = alice.call("POST", "/api/v2/proposals", request)
+    task = confirm(alice, proposal)
+    path = "/api/v2/tasks/" + task
+    detail = alice.call("GET", path)
+    alice.call("POST", path + "/cancel", {"generation": detail["generation"]})
+    body = {
+        "agent_id": "codex",
+        "scope": "task",
+        "target_id": task,
+        "text": "仅限已核实的原任务",
+    }
+    alice.call("POST", MEMORIES, {**body, "target_id": key()}, 404)
+    bob.call("POST", MEMORIES, body, 404)
+    note = alice.call("POST", MEMORIES, body)
+    target = MEMORIES + "/" + note["id"]
+    assert alice.call("GET", target)["target_id"] == task
+    assert (
+        note["id"]
+        not in alice.call("GET", room + "/agents/codex/preview")["memory_ids"]
+    )
+    bob.call("GET", target, status=404)
+    bob.call("PATCH", target, {"action": "forget", "version": 42}, 404)
+    members = "/api/v2/projects/" + request["project"] + "/members"
+    alice.call("POST", members, {"user": bob_id, "role": "admin"})
+    assert bob.call("GET", target)["id"] == note["id"]
+    recipient = ROOMS + "/" + request["recipient"]
+    version = alice.call("GET", recipient)["version"]
+    alice.call("DELETE", recipient + f"/members/user/{bob_id}?version={version}")
+    bob.call("GET", target, status=404)
+    version = alice.call("GET", recipient)["version"]
+    alice.call(
+        "POST",
+        recipient + "/members",
+        {"kind": "user", "id": bob_id, "version": version},
+    )
+    bob.call("GET", target, status=404)
+    alice.call(
+        "PATCH",
+        room + "/messages/" + source["id"],
+        {"version": 1, "text": "边界已变更"},
+    )
+    alice.call("GET", target, status=404)
+    assert note["id"] not in json.dumps(alice.call("GET", MEMORIES + "?scope=task"))
+    print(
+        "4A05 task facts honor source versions, original result history and project authorization",
+        flush=True,
+    )
 
 
 def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:

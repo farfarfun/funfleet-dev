@@ -396,7 +396,17 @@ def check_migration(suite):
             "SELECT name FROM sqlite_schema WHERE name='users'"
         ).fetchall()
     (suite.root / "clean.sqlite").replace(path)
+    with suite.db() as db:
+        db.execute("ALTER TABLE team_proposals DROP COLUMN source_digest")
+        db.execute(
+            """INSERT INTO team_proposals(id,space,user,request,fingerprint,expires)
+               VALUES('legacy','default','fixture','{}','unverified',unixepoch()+300)"""
+        )
     suite.restart()
+    with suite.db() as db:
+        assert db.execute(
+            "SELECT source_digest,expires FROM team_proposals WHERE id='legacy'"
+        ).fetchone() == (None, 0)
     with sqlite3.connect(suite.root / "funfleet.sqlite") as legacy:
         assert legacy.execute("SELECT marker FROM rollout_sample").fetchone() == (
             "still private",
@@ -504,7 +514,27 @@ def check_login(s):
     c1.call("POST", API + "/auth/logout", {"all": True})
     extra.call("GET", API + "/me", status=401)
     path = API + "/members/" + b["id"] + "/status"
-    alice.call("POST", path, {"enabled": False})
+    stream = HTTPConnection("127.0.0.1", s.port, timeout=6)
+    try:
+        stream.request("GET", API + "/events", headers={"Cookie": c2.cookie})
+        with stream.getresponse() as events:
+            assert events.status == 200 and events.getheader("Content-Type").startswith(
+                "text/event-stream"
+            )
+            assert events.readline().startswith(b"id:")
+            assert events.readline().strip() == b"data: refresh"
+            assert events.readline() == b"\n"
+            start = time.monotonic()
+            alice.call("POST", path, {"enabled": False})
+            tail = events.read()
+            assert len(tail) < 1024 and b["id"].encode() not in tail
+            print(
+                f"2A08 session disable to SSE EOF {time.monotonic() - start:.3f}s, reconnect denied",
+                flush=True,
+            )
+    finally:
+        stream.close()
+    c2.call("GET", API + "/events", status=401)
     c2.call("GET", API + "/me", status=401)
     c2.finish(c2.start("same-1"), False)
     alice.call("POST", path, {"enabled": True})
@@ -658,17 +688,28 @@ def main():
         suite = Suite(Path(temp), issuer, model, channels)
         try:
             if "--browser" in sys.argv:
-                (suite.root / "web").symlink_to(
-                    Path("web").resolve(), target_is_directory=True
-                )
+                web = Path("web").resolve()
+                (suite.root / "web").symlink_to(web, target_is_directory=True)
                 suite.restart()
-                subprocess.run(
-                    ["node", "test/team-browser.cjs"],
-                    check=True,
-                    timeout=360,
-                    env=dict(os.environ, TEAM_URL=suite.url, TEAM_BOOTSTRAP=BOOTSTRAP),
-                )
-                team_channels.browser(suite)
+                try:
+                    subprocess.run(
+                        ["node", "test/team-browser.cjs"],
+                        check=True,
+                        timeout=360,
+                        env=dict(
+                            os.environ, TEAM_URL=suite.url, TEAM_BOOTSTRAP=BOOTSTRAP
+                        ),
+                    )
+                finally:
+                    # Reuse the loopback issuer only after the first Hub stopped.
+                    # A failed Flutter flow must not supply identities or bindings.
+                    suite.stop()
+                    root = Path(temp) / "channel-clients"
+                    root.mkdir(mode=0o700)
+                    (root / "web").symlink_to(web, target_is_directory=True)
+                    suite = Suite(root, issuer, model, channels)
+                    suite.restart()
+                    team_channels.browser(suite)
                 return
             suite.restart()
             if "--runner" in sys.argv:
@@ -685,6 +726,7 @@ def main():
                 flush=True,
             )
             team_tasks.run(suite)
+            team_im.check_task_memory(suite)
             team_channels.run(suite)
             team_recovery.run(suite)
             print(

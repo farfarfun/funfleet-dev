@@ -223,6 +223,24 @@ def run(suite):
         "POST", path + "/publish", {"id": draft["id"], "version": draft["version"]}, 409
     )
     assert "private" not in json.dumps(bob.call("GET", room + "/messages"))
+    draft = alice.call(
+        "POST", path + "/preview", {"room": customer["id"], "summary": "先前版本的摘要"}
+    )
+    alice.call(
+        "PATCH", room + "/messages/" + m1["id"], {"version": 1, "text": "更改需求"}
+    )
+    stale = alice.call("GET", path)
+    assert (
+        stale["redacted"]
+        and not {"result", "resource", "sources", "path"} & stale.keys()
+    )
+    bob.call("GET", path, status=404)
+    alice.call(
+        "POST", path + "/preview", {"room": customer["id"], "summary": "不可发布"}, 409
+    )
+    alice.call(
+        "POST", path + "/publish", {"id": draft["id"], "version": draft["version"]}, 409
+    )
     # An expired approval, an explicit cancellation and a lost lease are independent terminals.
     path, decision, report = launch(suite, request, token, worker)
     with suite.db() as db:
@@ -247,10 +265,42 @@ def run(suite):
         assert time.monotonic() < stop
         time.sleep(0.1)
     report("completed", 409, result="late")
-    alice.call(
+    outcome = {"generation": decision["generation"], "outcome": "failed"}
+    assert not bob.call("GET", path)["can_resolve"]
+    bob.call("POST", path + "/resolve", outcome, 403)
+    # A new project owner can release the resource after manual inspection,
+    # even when they cannot read either conversation.
+    owner = suite.login("same-1")
+    owner_id = owner.call("GET", API + "/me")["id"]
+    project_api = f"{API}/projects/{project}"
+    rev = alice.call("POST", members, {"user": owner_id, "role": "developer"})
+    owner.call("GET", path, status=404)
+    rev = alice.call(
+        "POST", project_api + "/transfer", {"user": owner_id, "version": rev["version"]}
+    )
+    limited = owner.call("GET", path)
+    assert limited["reconcile_only"] and limited["can_resolve"]
+    assert limited["resource_id"] == request["resource"]
+    assert (
+        not {
+            "result",
+            "sources",
+            "instruction",
+            "path",
+            "room",
+            "recipient",
+            "agent",
+            "user",
+        }
+        & limited.keys()
+    )
+    assert owner.call("GET", TASKS)["tasks"] == [limited]
+    owner.call("POST", path + "/resolve", outcome)
+    owner.call("GET", path, status=404)
+    owner.call(
         "POST",
-        path + "/resolve",
-        {"generation": decision["generation"], "outcome": "failed"},
+        project_api + "/transfer",
+        {"user": alice.call("GET", API + "/me")["id"], "version": rev["version"]},
     )
     assert alice.call("GET", path)["state"] == "failed"
     path, decision, report = launch(suite, request, token, worker)

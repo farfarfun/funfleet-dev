@@ -44,6 +44,7 @@ class Platforms:
     replies: list[dict] = field(default_factory=list)
     lock: threading.Condition = field(default_factory=threading.Condition)
     release: threading.Event = field(default_factory=threading.Event)
+    reject_notice: threading.Event = field(default_factory=threading.Event)
     next_id: int = 80
 
     def wait(self, text: str, count: int = 1) -> list[dict]:
@@ -218,6 +219,14 @@ def fixture() -> Iterator[Platforms]:
                     self.answer({}, 403)
             elif parsed.path == "/topapi/v2/user/getuserinfo":
                 corp = "corp-a" if args["access_token"] == ["DING"] else "corp-b"
+                if data["code"] == "wrong-corp":
+                    self.answer(
+                        {
+                            "errcode": 0,
+                            "result": {"userid": "same-staff", "corp_id": "corp-b"},
+                        }
+                    )
+                    return
                 self.answer(
                     {"errcode": 0, "result": {"userid": "same-staff", "corpId": corp}}
                 )
@@ -226,8 +235,12 @@ def fixture() -> Iterator[Platforms]:
                     self.answer({}, 403)
                     return
                 with fake.lock:
+                    repeated = data in fake.ding
                     fake.ding.append(data)
                     fake.lock.notify_all()
+                if "ding-limited" in data["msgParam"] and not repeated:
+                    self.answer({"flowControlledStaffIdList": ["same-staff"]})
+                    return
                 self.answer({"processQueryKey": key()})
             elif parsed.path == "/robot/sendBySession":
                 with fake.lock:
@@ -245,7 +258,7 @@ def fixture() -> Iterator[Platforms]:
                 with fake.lock:
                     fake.wechat.append(data)
                     fake.lock.notify_all()
-                self.answer({"errcode": 0})
+                self.answer({"errcode": 43101 if fake.reject_notice.is_set() else 0})
             else:
                 self.answer({}, 404)
 
@@ -405,6 +418,7 @@ def check_pairs(suite: Suite) -> tuple[Device, Device, Device, Device]:
     ):
         suite.anon.call("POST", start, {"app": "tg", "code": invalid}, 401)
     suite.anon.call("POST", start, {"app": "wx", "code": "denied"}, 401)
+    suite.anon.call("POST", start, {"app": "ding", "code": "wrong-corp"}, 401)
     suite.anon.call("POST", TELEGRAM, telegram(1, "/start"), 401)
     assert webhook(suite, telegram(1, "/start"))["state"] == "open"
     tg = pair(suite, alice, "tg", fake.grant())
@@ -623,6 +637,8 @@ def check_ding(
     delivery(suite, ding, message, "sent")
     assert fake.ding[-1]["userIds"] == ["same-staff"]
     assert message["text"] in json.loads(fake.ding[-1]["msgParam"])["content"]
+    limited = send(suite.alice, room, "ding-limited")
+    assert delivery(suite, ding, limited, "sent")[2] == 2
 
 
 def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
@@ -660,6 +676,20 @@ def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
     delta = wx.call("GET", f"{ROOMS}/{room}/events?after={denied['seq']}")
     assert later["id"] in {e.get("message", {}).get("id") for e in delta["events"]}
     assert wx.call("GET", f"{ROOMS}/{room}")["unread"] > 0
+    # The platform can refuse an already consumed subscription. A fresh grant
+    # must remain usable without an administrator re-sending the denied one.
+    fake.reject_notice.set()
+    try:
+        wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+        refused = send(suite.alice, room, "微信端拒绝送达")
+        delivery(suite, wx, refused, "cancelled")
+        assert len(fake.wechat) == 2
+    finally:
+        fake.reject_notice.clear()
+    wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+    granted = send(suite.alice, room, "再次同意后可正常送达")
+    delivery(suite, wx, granted, "sent")
+    assert fake.wechat == [fake.wechat[0]] * 3
 
 
 def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
@@ -822,6 +852,53 @@ def check_outbox(suite: Suite, tg: Device, wx: Device, first: str, second: str) 
     assert len(tg.call("GET", CHANNELS + "/pending")["pending"]) == 1
 
 
+def check_configuration(
+    suite: Suite, wx: Device, ding: Device, other: Device, room: str
+) -> None:
+    """Change operational grants across an actual process restart."""
+    fake = suite.channels
+    original = suite.env["FUNFLEET_CHANNELS"]
+    old_hook = suite.env["FUNFLEET_CHANNEL_HOOK"]
+    choices = json.loads(original)
+    for item in choices:
+        if item["app"] == "wx":
+            item["template"] = "notice-next"
+        if item["app"] == "ding":
+            item["enabled"] = False
+        if item["app"] == "other":
+            item["tenant"] = "corp-new"
+    target = {"connection_id": wx.connection, "room_id": room}
+    preview = wx.call("POST", CHANNELS + "/preview", dict(target, mode="notice"))
+    grant = dict(target, accepted=True, template="notice-safe")
+    wx.call("POST", CHANNELS + "/consent", grant)
+    before = len(fake.wechat)
+    suite.env["FUNFLEET_CHANNELS"] = json.dumps(choices)
+    suite.env["FUNFLEET_CHANNEL_HOOK"] = key()
+    try:
+        suite.restart()
+        ding.call("GET", ROOMS, status=503)
+        other.call("GET", ROOMS, status=401)
+        wx.call("POST", CHANNELS + "/confirm", {"id": preview["id"]}, 409)
+        wx.call("POST", CHANNELS + "/consent", grant, 403)
+        message = send(suite.login("alice"), room, "旧模板同意不可用于新模板")
+        delivery(suite, wx, message, "cancelled")
+        assert len(fake.wechat) == before
+        start = telegram(37, "/start")
+        webhook(suite, start, 401)
+        headers = {
+            "X-Telegram-Bot-Api-Secret-Token": suite.env["FUNFLEET_CHANNEL_HOOK"]
+        }
+        assert (
+            suite.anon.call("POST", TELEGRAM, start, headers=headers)["state"] == "open"
+        )
+    finally:
+        suite.env["FUNFLEET_CHANNELS"] = original
+        suite.env["FUNFLEET_CHANNEL_HOOK"] = old_hook
+        suite.restart()
+    suite.alice = suite.login("alice")
+    suite.bob = suite.login("bob")
+
+
 def check_revocation(
     suite: Suite, tg: Device, wx: Device, ding: Device, other: Device, room: str
 ) -> None:
@@ -895,12 +972,15 @@ def run(suite: Suite) -> None:
     check_wechat(suite, wx, first, second)
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)
+    check_configuration(suite, wx, ding, other, second)
     check_revocation(suite, tg, wx, ding, other, first)
 
 
 def browser(suite: Suite) -> None:
-    """Use the disposable users created in the preceding Flutter browser check."""
-    alice, bob = suite.login("alice"), suite.login("bob")
+    """Start with an independent database, even after a partial UI sign-in."""
+    alice = suite.login("alice", bootstrap=suite.env["FUNFLEET_TEAM_BOOTSTRAP"])
+    invite = alice.call("POST", "/api/v2/invitations", {"role": "member"})["invite"]
+    bob = suite.login("bob", invite)
     project = alice.call("POST", "/api/v2/projects", {"name": "四端联调项目"})
     member = bob.call("GET", "/api/v2/me")["id"]
     alice.call(
