@@ -77,6 +77,7 @@ def verify(home, tls):
         {"FUNFLEET_TEAM_ORIGIN": "http://127.0.0.1:8820"},
         {"FUNFLEET_OIDC_ISSUER": "http://127.0.0.1:8821"},
         {"FUNFLEET_TEAM_BOOTSTRAP": env["FUNFLEET_TOKEN"]},
+        {"FUNFLEET_OIDC_CLIENT_SECRET": env["FUNFLEET_TOKEN"]},
     ):
         result = subprocess.run(
             [home / "current/funfleet", "hub"],

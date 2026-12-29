@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from team_im import ROOMS, key, post
+from team_im import AGENTS, ROOMS, SKILLS, asset_action, key, post
 
 API = "/api/v2"
 TASKS = API + "/tasks"
@@ -153,6 +153,59 @@ def publish_case(suite, external_room_id, message_ids, agent_id, summary):
     return first
 
 
+def check_skill_revocation(suite, request, token, worker):
+    alice = suite.alice
+    document = key()
+    skill = alice.call(
+        "POST", SKILLS, {"scope": "space", "name": "limited", "content": document}
+    )
+    asset_action(alice, SKILLS, skill, "publish")
+    agent = alice.call(
+        "POST",
+        AGENTS,
+        {
+            "name": "reviewer",
+            "scope": "space",
+            "skills": [{"id": skill["id"], "version": 1, "policy": "manual"}],
+        },
+    )
+    source = ROOMS + "/" + request["room"]
+    alice.call(
+        "POST",
+        source + "/members",
+        {
+            "kind": "agent",
+            "id": agent["id"],
+            "version": alice.call("GET", source)["version"],
+        },
+    )
+    plan = dict(request, agent=agent["id"], skills=[skill["id"]])
+    preview = alice.call("POST", PROPOSALS, plan)
+    assert preview["agent"]["skills"][0]["loaded"] and document not in json.dumps(
+        preview
+    )
+    path, decision, report = launch(suite, plan, token, worker)
+    alice.call("POST", path + "/approve", decision)
+    for action in ("disable", "enable"):
+        asset_action(alice, SKILLS, skill, action)
+    assert report("begin", approval=decision["id"], digest=decision["digest"]) == {
+        "stop": True
+    }
+    report("cancelled")
+    assert alice.call("GET", path)["state"] == "cancelled"
+    expired = alice.call(
+        "POST",
+        PROPOSALS + "/" + preview["id"] + "/confirm",
+        {"key": key(), "version": preview["version"]},
+        410,
+    )
+    assert expired["error"] == "EXPIRED"
+    print(
+        "4A04 / 5A02 binding revocation invalidated both the proposal and approval before dispatch",
+        flush=True,
+    )
+
+
 def run(suite):
     alice, bob = suite.alice, suite.bob
     project = alice.call("POST", API + "/projects", {"name": "任务隔离"})["id"]
@@ -222,6 +275,7 @@ def run(suite):
     alice.call(
         "POST", path + "/publish", {"id": draft["id"], "version": draft["version"]}, 409
     )
+    check_skill_revocation(suite, request, token, worker)
     assert "private" not in json.dumps(bob.call("GET", room + "/messages"))
     draft = alice.call(
         "POST", path + "/preview", {"room": customer["id"], "summary": "先前版本的摘要"}
