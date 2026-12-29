@@ -1,0 +1,116 @@
+name: FunFleet release candidate
+on:
+  push:
+    branches: [master, 'development/**']
+    paths:
+      - '.github/workflows/candidate.yml'
+      - 'apps/*'
+      - 'Cargo.*'
+      - 'scripts/release*'
+      - 'scripts/artifacts.py'
+      - 'scripts/write.Dockerfile'
+      - 'test/release*.py'
+      - 'docs/project/project-governance/008-release.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  BASELINE: bfe16cd017c1663a77bfe00bc2ad9f993650b6d9
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: candidate
+            source: .
+          - role: baseline
+            source: prior
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ROLE: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: ${{ matrix.role == 'candidate' }}
+          persist-credentials: false
+      - if: matrix.role == 'baseline'
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BASELINE }}
+          path: prior
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ matrix.source }} -> target
+          key: release-${{ matrix.role }}
+      - run: cargo build --release --locked --bin funfleet
+        working-directory: ${{ matrix.source }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn
+        working-directory: ${{ matrix.source }}/apps/funfleet-client
+      - name: Export the exact isolated Codex image
+        if: matrix.role == 'candidate'
+        shell: bash
+        run: |
+          docker build --iidfile "$RUNNER_TEMP/image-id" - < scripts/write.Dockerfile
+          docker image save "$(cat "$RUNNER_TEMP/image-id")" | gzip -1 > "$RUNNER_TEMP/write-image.tar.gz"
+      - run: python3 scripts/release_bundle.py "${{ matrix.source }}"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: funfleet-${{ matrix.role }}-${{ github.sha }}
+          path: ${{ runner.temp }}/bundle
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: ${{ matrix.role == 'candidate' && 30 || 3 }}
+
+  verify:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: funfleet-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v7
+        with:
+          name: funfleet-baseline-${{ github.sha }}
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install only the pinned Codex CLI
+        run: |
+          npm install --prefix "$RUNNER_TEMP/agents" --ignore-scripts --no-audit --no-fund @openai/codex@0.154.0
+          echo "$RUNNER_TEMP/agents/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "FUNFLEET_HOME=$RUNNER_TEMP/installed" >> "$GITHUB_ENV"
+      - run: bash scripts/release_https.sh
+      - name: Install from a clean host and verify the archived image
+        run: |
+          cmp scripts/artifacts.py "$RUNNER_TEMP/candidate/artifacts.py"
+          cmp scripts/release_install.py "$RUNNER_TEMP/candidate/release_install.py"
+          python3 -B "$RUNNER_TEMP/candidate/release_install.py" "$RUNNER_TEMP/candidate" "$GITHUB_SHA"
+          docker image load --input "$RUNNER_TEMP/candidate/write-image.tar.gz"
+          image="$(jq -r .image "$RUNNER_TEMP/candidate/artifacts.json")"
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image"
+          echo "FUNFLEET_TEST_IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Verify installation, HTTPS, recovery and rollback
+        run: python3 test/release.py
+      - name: Verify the same installed binary against its offline write image
+        run: |
+          mkdir -p target/debug
+          ln -s "$FUNFLEET_HOME/current/funfleet" target/debug/funfleet
+          python3 test/writes.py

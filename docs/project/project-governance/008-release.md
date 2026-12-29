@@ -1,0 +1,59 @@
+# 008 · 个人版候选安装与恢复
+
+适用范围为 Linux x64、单一所有者、单 Hub、可信执行机和同源 Flutter Web。构件来自 `farfarfun/funfleet-dev` 的 `.github/workflows/candidate.yml`。该工作流只生成待验收构件和运行记录。正式发布另行授权。验收进度见工作区 `docs/project/project-governance/006-tracking.md`。
+
+## 取得同版构件
+
+选定成功的 **FunFleet release candidate** 运行，核对仓库、分支、运行 ID、尝试次数和完整工作区 SHA。构件名为 `funfleet-candidate-<工作区 SHA>`，保存 30 天。另一个 `funfleet-baseline-…` 只供回退演练。不要混用普通 CI 的调试包或从不同运行拼接文件。
+
+运行摘要中的 candidate 行给出 `SHA256SUMS` 文件自身的 SHA-256。先从受信任的 GitHub Actions 页面独立取得此值，再执行以下命令。需要 Linux x64、Python 3.11+、Git、GitHub CLI 的构件只读权限，示例环境为 Ubuntu 24.04。先设置 `RUN_ID`、`SHA` 和 `SUMS_SHA256`。重复安装前按下文停服备份。
+
+```bash
+set -euo pipefail
+umask 077
+export FUNFLEET_HOME="$HOME/.local/share/funfleet"
+bundle="$(mktemp -d)"
+gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
+  --name "funfleet-candidate-$SHA" --dir "$bundle"
+(
+  cd "$bundle"
+  printf '%s  SHA256SUMS\n' "$SUMS_SHA256" | sha256sum --check --strict
+  sha256sum --check --strict SHA256SUMS
+  python3 -B release_install.py . "$SHA"
+)
+"$FUNFLEET_HOME/current/funfleet" --help
+```
+
+`artifacts.json` 记录工作区、五个组件提交、Actions 运行与尝试次数、Rust、Flutter、CLI、客户端、Codex 版本、镜像 ID 和两个 ZIP 摘要。构件附带 `Cargo.lock`、本次解析的 `pubspec.lock`、安装脚本、写入镜像和本说明。安装器核对文件清单、提交和 ZIP 摘要，解包到私有版本目录，最后切换 `current`。Web 跟随 `web → current/web`。数据库位于安装根目录。相同提交重新构建后需重新核对运行、摘要和镜像，保留已验证构件及其独立摘要。
+
+## 启动只读版
+
+1. 只在可信设备使用。Hub 单独注入 `FUNFLEET_TOKEN` 和 `FUNFLEET_RUNNERS`。后者为机器名与独立随机令牌的 JSON 对象。每个令牌使用至少 32 个随机字节，分别存入受限凭据存储。Hub 与 Runner 均设置 `FUNFLEET_CODEX_ONLY=1`。在 Hub 的 `$FUNFLEET_HOME` 内以普通用户启动 `./current/funfleet hub`，仅监听 `127.0.0.1:7310`。
+2. 用唯一的受限 HTTPS 入口服务 `web`，将 `/api/` 和 `/health` 转发到回环 Hub。限制源地址、域名和证书，覆盖外来转发头。关闭 SSE 上游缓冲，设置读取超时覆盖心跳。禁止目录索引，Web 根外保存数据库、配置和日志。仅记录允许的字段，省略查询参数、正文、Authorization 和 Cookie。
+3. 在可信执行机安装 Node.js 24、Git 和 `npm install --global --ignore-scripts @openai/codex@0.154.0`，按授权独立配置 Codex。仅注入该机器的 `FUNFLEET_RUNNER_TOKEN` 和 `FUNFLEET_URL`，后者指向同一 HTTPS 入口。私有签发机构另设 `FUNFLEET_CA_CERT` 指向其 PEM 根证书。先运行 `funfleet doctor` 核对健康和机器认证，再运行 `funfleet runner start-sync /已授权仓库绝对路径`。命令使用已安装的 `current/funfleet`。浏览器用所有者令牌登录，核对机器、目录、Codex 及只读标记。
+
+## 显式开启受控写入
+
+只用于已验证 Docker 隔离的 Linux x64 单槽 Runner。保留专用凭据，确保模型接收方与所选文件已获授权。仅由可信管理员在核验上述摘要后导入本次镜像。
+
+```bash
+docker image load --input "$bundle/write-image.tar.gz"
+image="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$bundle/artifacts.json")"
+test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image"
+export FUNFLEET_WRITE_IMAGE="$image"
+```
+
+Hub 和 Runner 均显式设置 `FUNFLEET_WRITES=1`。Runner 设置 `FUNFLEET_PROJECT=1`、`FUNFLEET_WRITE_ROOT`、`FUNFLEET_WRITE_MODEL_URL` 和 `FUNFLEET_WRITE_MODEL_KEY`。副本根目录需位于全部登记仓库之外，使用执行用户拥有的绝对路径，权限 0700，路径不超过 57 字节。模型端点使用受信任的 HTTPS Responses 地址，密钥由 Runner 单独注入。核对机器上报 `writeIsolation=1` 后再发起单文件确认。仅 Codex exec 支持此路径，app-server 保持只读。保留副本不会自动合并、推送或发布。隔离失败时关闭写入，禁止绕过探测。
+
+## 升级、备份与恢复
+
+1. 关闭新入口、调度和外发，等待在途任务核对完成，保全未确认退出任务及副本。记录 `readlink "$FUNFLEET_HOME/current"` 的旧版本、Hub ID、各空间清单、待核对任务及构件摘要。停止 Runner 和 Hub。盘点执行机工作目录、写入副本和 Codex 原生历史，按独立权限保全。Hub 备份不会携带这些执行机文件。
+2. 以私有权限保存每个 `funfleet*.sqlite`，用 SQLite 一致性备份 API 或 `sqlite3 funfleet.sqlite ".backup 'snapshot.sqlite'"`。校验 `PRAGMA integrity_check` 返回 ok，`PRAGMA foreign_key_check` 为空，记录 SHA-256。当前消息与草稿附件都在 SQLite 中。核对附件内容、配置、Skill 和数据版本，保存加密异机副本。密钥及吊销记录独立管理。按前文安装同版程序和 Web。
+3. 恢复时隔离现有库及其 WAL、SHM，保留故障前后的增量数据。在干净目录还原同组快照，复核摘要、完整性和访问权限。先仅启动 Hub，关闭新写入，核对健康、Hub ID、登录、历史、附件内容和任务代次。轮换管理员与各机令牌，重启后验证旧令牌、旧会话、旧机器凭据失效。重新签发证书后核对信任链。在确认原执行机状态前，禁止重发有副作用的操作。缺失原生历史时保留 Hub 记录并新建会话。
+4. 回退前再次停止入口和进程，备份升级后的最新数据库并确认旧程序可读。只在安装根目录内对已核验的旧版本数字目录执行 `ln -s "$OLD_VERSION" .switch && mv -Tf .switch current`。复核新旧会话、附件和新增记录，再按相同步骤切回候选核对写入状态。若数据库结构不兼容或有未确认任务，保持受限，先对账修复。禁止直接用升级前的快照覆盖新数据。
+
+## 演练范围
+
+`test/release.py` 在 Actions 临时运行机对本机专用 `funfleet.test` 签发短期证书，Nginx 仅监听 `127.0.0.1:8443`。核对不可信 CA、伪造来源、错误主机、错误令牌、SSE 事件及断线重放。另用 1A10 的 `bfe16cd017c1663a77bfe00bc2ad9f993650b6d9` 重建旧版做升级和回退。恢复耗时自复制快照起，至 Hub 可读、凭据及样本核对完成止。记录以具体 Actions 运行结果为准。
+
+该演练只用临时测试凭据和回环模型，未覆盖公网 DNS、真实外网负载、长期证书续期、异机备份基础设施和生产恢复时间。线上限额模型验证单独执行。正式投用前依实际容量确定可接受的数据损失和恢复时限。
