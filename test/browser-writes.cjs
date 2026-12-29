@@ -19,6 +19,8 @@ async function verify(browser, width) {
   });
 
   const button = name => page.getByRole('button', {name, exact: typeof name === 'string', disabled: false});
+  // Flutter merges some child text into the enclosing accessibility label.
+  const label = text => page.getByText(text).or(page.locator('[aria-label*="' + text + '"]')).first().waitFor();
   const response = (url, method) => page.waitForResponse(
     res => res.url() === url && res.request().method() === method);
   async function click(name, url, method = 'POST') {
@@ -42,7 +44,7 @@ async function verify(browser, width) {
     assert.equal(page.url(), origin + '/');
     if (width === 360) await button(/Open navigation menu/).click();
     await button(/alpha · codex · waiting/).click();
-    await page.getByText(/普通消息只读/).first().waitFor();
+    await label('普通消息只读');
     stage = width + ' load write history';
     const {result} = await click('单次写入', list, 'GET');
     await button(/^刷新写入状态/).waitFor();
@@ -73,7 +75,7 @@ async function verify(browser, width) {
     assert.equal(created.result.state, 'requested');
     assert.deepEqual(created.body, {id: created.result.id, scope});
     assert.deepEqual(created.result.scope, scope);
-    await page.getByText(/基线包含未提交修改/).first().waitFor();
+    await label('基线包含未提交修改');
     return created.result;
   }
 
@@ -100,7 +102,7 @@ async function verify(browser, width) {
     const stop = await click('撤销申请', writes + '/' + cancelled.id + '/stop');
     assert.deepEqual(stop.body, {generation: cancelled.generation});
     assert.equal(stop.result.state, 'cancelled');
-    await page.getByText(/已撤销，未执行/).first().waitFor();
+    await label('已撤销，未执行');
     await button(/^返回写入记录/).click();
 
     const completed = [];
@@ -125,7 +127,7 @@ async function verify(browser, width) {
       const resolved = await click(action === 'discard' ? '确认丢弃' : '保留副本', url + '/resolve');
       assert.deepEqual(resolved.body, {generation: task.generation, action});
       assert.equal(resolved.result.state, action === 'discard' ? 'discarded' : 'kept');
-      await page.getByText(action === 'discard' ? '已丢弃副本' : '已保留副本').first().waitFor();
+      await label(action === 'discard' ? '已丢弃副本' : '已保留副本');
       completed.unshift(resolved.result);
       await button(/^返回写入记录/).click();
     }
