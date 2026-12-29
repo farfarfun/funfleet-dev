@@ -520,7 +520,7 @@ context_window = 200000
         providers.write_text(json.dumps(dict(
             providers=[dict(name="loopback",type="anthropic",baseUrl=url,apiKey="fixture")],
             models=[dict(id="claude-sonnet-4-6",provider="loopback")])))
-        env.update(FUNFLEET_ACP='["copilot"]',COPILOT_PROVIDERS_CONFIG=str(providers),
+        env.update(FUNFLEET_ACP='["copilot"]',FUNFLEET_COPILOT_MODELS="1",COPILOT_PROVIDERS_CONFIG=str(providers),
                    COPILOT_MODEL="loopback/claude-sonnet-4-6")
     if acp_agent=="dsh":
         env.update(FUNFLEET_ACP='["dsh"]',DEEPSEEK_BASE_URL=url,DEEPSEEK_API_KEY="fixture",
@@ -597,6 +597,12 @@ context_window = 200000
                 assert api(defaults_url+"/"+route,{field:None})["ok"]
                 assert api(defaults_url+"/model",dict(model=None))["ok"]
                 assert api(defaults_url)["session"].get(field) is None
+            if acp_agent=="copilot":
+                catalog=api("/api/machines/test/copilot-models?cwd=default")
+                assert catalog["success"] and catalog["availableModels"]
+                assert all(set(m)=={"modelId"} for m in catalog["availableModels"])
+                assert api(f"/api/sessions/{root}/copilot-models")==catalog
+                print("Copilot model IDs verified",len(catalog["availableModels"]),flush=True)
             if acp_agent=="dsh":
                 catalog=api("/api/machines/test/dsh-models")
                 assert catalog["success"] and catalog["availableModels"]

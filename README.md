@@ -29,7 +29,7 @@ Codex 使用只读沙箱，Claude Code 默认不启用内置工具，Pi 禁用�
 
 旧版 Python Kimi ACP 需要真实账号登录，已停用的 kimi-cli 1.52.0 不可用。允许的名称为 cursor、grok、copilot、kimi、opencode、dsh、antigravity。请先在可信机器上安装、登录并核对各自的权限配置。ACP Agent 自行决定哪些工具需要审批，可能自行执行其他操作。只有发出单次授权请求的工具才会在 Web 显示审批，拒绝或超时不会批准该请求。真实厂商适配状态见验收表。
 
-Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 1.0.116 使用 `~/.grok/config.toml`。Copilot 1.0.129 可在 `~/.copilot/providers.json` 配置自定义模型，再在客户端填写 `供应商/模型`。这三个版本均已使用回环模型验证续聊。Copilot 会话空闲时可在会话操作菜单切换计划和交互模式，下一轮生效。计划模式会拒绝协作写入，文件权限仍取决于 Copilot 自身配置。
+Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 1.0.116 使用 `~/.grok/config.toml`。Copilot 1.0.129 可在 `~/.copilot/providers.json` 配置自定义模型，再在客户端填写 `供应商/模型`。这三个版本均已使用回环模型验证续聊。可同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_COPILOT_MODELS=1`，允许通过 Copilot headless 接口查询已登记工作区的模型编号，可能访问供应商服务。Copilot 会话空闲时可在会话操作菜单切换计划和交互模式，下一轮生效。计划模式会拒绝协作写入，文件权限仍取决于 Copilot 自身配置。
 
 执行机同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_DSH_MODELS=1` 后，可在已登记 Git 工作区的执行机上查询 DSH 模型。查询在默认目录打开单独的 ACP 会话，读到配置后立即请求关闭，不发送提示。结果缓存 60 秒。旧版不支持关闭时拒绝探测。超时或中断可能留下空白历史。
 
