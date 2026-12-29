@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1A09 在 dev 8c5cad3、API 82ffcf1、CLI 34d31fd 通过 [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52464792914) 和 [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52464791415)。已验证 Codex 启动、恢复、伪终端、JSON、模型与强度、超时和退出码，以及 Web 到 CLI 的同会话续聊。交叉用例由测试 Runner 回报，未验证线上模型的跨端长会话。
+
 1A08 在 dev d4401bf、API 4bf40e3 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489)。核对 [启动和恢复契约](project/project-governance/002-codex-launch.md#1a08-启动和恢复契约) 的隔离、幂等和冲突样本。未验证跨公网并发接管、生产旧库回退。
 
 1A07 在 dev a7ed038、API 196f1af 通过 [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944)。配置见 [README](../README.md#仅运行-codex)。策略控制 Hub 派发和 Runner 执行，已核对页面消费的机器能力数据。限制模式下的浏览器实机操作、真实厂商配额和生产滚动切换未验证。

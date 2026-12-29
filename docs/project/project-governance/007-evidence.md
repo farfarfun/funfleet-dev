@@ -22,6 +22,8 @@
 | L5 | 3ecfa98 | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927)，Ubuntu、API 0c93774、临时 Git 工作树与回环 CLI |
 | W5 | 3ecfa98 | [ci.yml · web](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927)，Flutter 组件测试 |
 | K5 | 3ecfa98 | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52455565438)，Chromium 注入上传失败、双浏览器快捷键 |
+| L6 | 8c5cad3 | [ci.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52464792914)，API 82ffcf1、CLI 34d31fd、Linux 伪终端与本地 Hub、Web |
+| K6 | 8c5cad3 | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52464791415)，Chromium 与 CLI 交叉续聊、模拟 Runner 回报 |
 
 S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [test/native.py](../../../test/native.py) 的真实 CLI 与回环模型，F 指 [conversation_test.dart](../../../apps/funfleet-client/test/conversation_test.dart) 的模拟 API。行号基于表中提交。其余 Dart 用例相对 apps/funfleet-client/test，脚本相对 test。标为「待验」的行只指出可复用入口和下一步，不以整个作业成功推断全部验收条件已满足。
 
@@ -123,7 +125,7 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 116 | 活动记录 | 1B09 | L | S:1525–1551 | 待验。活动时间范围与空间隔离 |
 | 117 | 健康检查 | 1C02 | L | S:432–435 | 待验。健康检查、版本与公网可用性 |
 | 118 | REST 契约兼容 | 1C03 | L | S:813–829、3170–3221 | 待验。常用 REST 组合、错误与重试，需线上交叉续聊 |
-| 119 | CLI 参数和错误码兼容 | 1A09 | L | S:1498–1520、1627 | 待验。既有 CLI 基础，funfleet codex 启动恢复尚缺 |
+| 119 | CLI 参数和错误码兼容 | 1A09 | L6+K6 | S:46–96、browser-reads.cjs:181–201 | 通过。启动、恢复、终端、JSON、超时退出与 Web 交叉续聊，限 003 约定范围 |
 
 ## 1A07 首发策略
 
