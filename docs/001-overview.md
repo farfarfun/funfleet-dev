@@ -129,7 +129,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 112 桌面浏览器本机听写仅在支持本地识别且语言包可用时启动，只插入草稿。Chromium 替身已通过 Actions 52233359430，新增默认空间所有者标准音频转写，默认不启用。Hub 设置 FUNFLEET_TRANSCRIPTION_URL（完整 HTTPS 转写端点，回环仅允许 http://127.0.0.1）、FUNFLEET_TRANSCRIPTION_KEY 和 FUNFLEET_TRANSCRIPTION_MODEL 后启用 OpenAI 兼容转写。音频最多 25 MiB，支持 WAV、MP3、M4A、OGG、FLAC 和 WebM。上传后将音频转发给所选服务，可能收费，仅插入草稿。52379239780 的 smoke 已验证接口、权限、语言及类型拒绝和文件名隔离，52379630359 的 Flutter 测试已验证取消与插入。新增将变量前缀改为 FUNFLEET_OPENAI_TRANSCRIPTION、FUNFLEET_GROQ_TRANSCRIPTION、FUNFLEET_ELEVENLABS_TRANSCRIPTION 或 FUNFLEET_DEEPGRAM_TRANSCRIPTION 分别配置各服务，52380086887 的 smoke 已验证五种回环协议，52380458799 的 Web 作业已验证服务选择。52382105723 的 smoke 已验证 Agent 和后台作业无法继承转写和翻译密钥。新增支持 WebM Opus 的安全浏览器中可录音最多 60 秒，隐藏页面或取消即丢弃，停止后还需选择转写服务才会上传。52400884230 的 Web 作业已通过 Chromium 模拟麦克风 WebM 文件头、取消、隐藏页面与释放设备检查。真实麦克风、原生听写、在线服务和语音助手未验证。
 
-111、118 新增默认关闭的 Web Push，配置 FUNFLEET_WEB_PUSH_SUBJECT 后启用 /api/push/vapid-public-key 和 /api/push/subscribe。每空间最多 32 个订阅，发送空载荷，限受支持推送服务，404 和 410 清理，失败不重试。VAPID 私钥在默认空间数据库中。52421316970 的 Node 回环已验证签名、空正文、跨空间隔离、退订、410 清理和 429 保留。新增浏览器订阅确认和服务工作线程通用提醒，52421744241 的 Chromium 已验证浏览器订阅替身、拒绝错误退订及服务工作线程收到模拟推送后显示通用文字。公网推送服务与关闭网页后投递待验。
+111、118 新增默认关闭的 Web Push，配置 FUNFLEET_WEB_PUSH_SUBJECT 后启用 /api/push/vapid-public-key 和 /api/push/subscribe。每空间最多 32 个订阅，发送空载荷，限受支持推送服务，404 和 410 清理，失败不重试。VAPID 私钥在默认空间数据库中。52421316970 的 Node 回环已验证签名、空正文、跨空间隔离、退订、410 清理和 429 保留。新增浏览器订阅确认和服务工作线程通用提醒，52421744241 的 Chromium 已验证浏览器订阅替身、拒绝错误退订及服务工作线程收到模拟推送后显示通用文字。52422566450 复跑出现通知消失，改为核验首次捕获的快照，稳定性、公网推送服务与关闭网页后投递待验。
 
 111 网页后台通知需每次登录主动开启。页面隐藏时仅通知新增审批或问答数量、当前列表可见的会话结束数量及新出现的阻塞提醒数量。52384632270 的 Web 作业已验证提醒去重、列表外会话排除及通知正文。Chromium 替身已通过 Actions 52233862053 的 Web 作业，新增按浏览器标签页分别更新通知，退出或关闭通知时撤下本页提醒。点击尝试聚焦原页面，页面已关闭则打开首页。服务工作线程更新时可能要关闭旧页面再打开。52399745819 的 Web 作业使用 Chromium 通知权限与真实服务工作线程，模拟页面隐藏后已验证两个标签页分别替换、单独清除和关闭时取消待发通知。页面关闭后接收、过滤掉的会话、跨设备推送、原生通知和真机点击未验证。
 
@@ -166,6 +166,8 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 036、072、118 新增空闲 Copilot 的 POST /api/sessions/{id}/copilot-agent-mode，支持 plan、interactive 和旧 fleet 映射为 interactive。下轮计划模式通过 --mode plan 启动，旧 Runner 不领取指定模式任务。52419094911 的 Flutter 测试已通过菜单切换，同轮真实 Copilot CLI 已通过两轮续聊和 fleet 别名恢复，52419444330 的冒烟通过旧 Runner 隔离、忙时拒绝与计划模式拒绝协作写入。该轮真实 CLI 虽接受启动参数，回环模型未检测到计划指令。新增恢复后按 ACP 声明切换模式并单独发送本轮计划指令，52420752311 已验证三轮回环、模型收到指令及交互轮恢复，不替代文件权限控制，未开放 autopilot。
 
 036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
+
+036、118 新增运行中 OpenCode、Kimi、Copilot、Grok 的 reasoning-effort-options 查询，Runner 从 ACP 配置提取选项值和当前值，Hub 按运行任务暂存，结束后清除。尚待验证，未支持运行中修改或所有厂商选项名称。
 
 118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。新增空闲 Pi 的 model（字符串或 provider、modelId 对象）和独立 effort，OpenCode 的 model 和 model-reasoning-effort。52415892128 已验证 Pi 下一轮继承和 OpenCode 旧协议默认模型。新增 Kimi、Grok、Copilot、Antigravity 的 effort 和 DSH 的 model-reasoning-effort，模型编号支持 DSH 紧凑 JSON 双字符串数组。52416266258 已通过这五个 Agent 真实会话的设置、读回、错误字段拒绝和清除，未逐一验证模型实际接受各推理等级。未覆盖 Cursor、运行中修改及所有厂商特有推理等级。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。 新增 Flutter 会话操作菜单的默认模型和推理强度，Hub 对上述空闲、可恢复、非桌面共享的会话返回 sessionDefaults。52392431677 的 Flutter 已通过清除默认模型与保存 xhigh，冒烟通过空闲时显示、排队时隐藏。
 

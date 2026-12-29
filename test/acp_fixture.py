@@ -18,7 +18,8 @@ configured = False
 model = dict(category="model",id="provider",type="select",currentValue="old",
              options=[dict(group="one",options=[dict(value="fixture/test-v2")])])
 effort = dict(category="thought_level",id="reasoning",type="select",currentValue="low",
-              options=[dict(value="medium")])
+              options=[dict(group="private", options=[dict(value="low"),dict(value="medium",name="private")]),
+                       dict(value="medium"),dict(value="private invalid")])
 for line in sys.stdin:
     req = json.loads(line)
     method, params = req["method"], req["params"]

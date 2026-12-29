@@ -1323,6 +1323,19 @@ else:
             api("sessions", admin, msg)
             until(lambda: api("fleet")["approvals"])
             request = api("fleet")["approvals"][0]
+            options_url=f"/api/sessions/{acp_root}/opencode-reasoning-effort-options"
+            choices=api(options_url)
+            if allow:
+                assert choices==dict(success=True,currentValue="medium",options=[dict(value="low"),dict(value="medium")],
+                                    currentModelId="fixture/test-v2",targetModelId="fixture/test-v2"),choices
+            else:
+                assert not choices["success"] and "options" not in choices
+            for who,path,status in [(team,options_url,404),(node,options_url,401),(admin,options_url.replace("opencode","kimi"),400)]:
+                try:
+                    api(path,who)
+                    raise AssertionError("unauthorized effort options")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==status
             summary=next(s for s in api("/api/sessions")["sessions"] if s["id"]==request["thread"])
             assert summary["pendingRequestsCount"]==1 and summary["pendingRequestKinds"]==["permission"]
             assert summary["pendingRequests"][0]["id"]==request["key"]
@@ -1352,6 +1365,11 @@ else:
             terminal_decide(acp_root,node,request,"/allow {key}" if allow else "/deny {key}")
             until(lambda: api("fleet")["sessions"][0]["state"] == "done")
             assert api("fleet")["sessions"][0]["output"] == ("selected" if allow else "cancelled")
+            try:
+                api(options_url)
+                raise AssertionError("stale effort options")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409 and json.load(exc)["code"]=="session_inactive"
             assert api("fleet?thread="+acp_root)["messages"][0]["tools"]==[dict(id="7",title="read fixture",status="completed" if allow else "failed")]
             usage=api("fleet?thread="+acp_root)["messages"][0]["usage"]
             assert usage["turns"]==2 and usage["generationMs"] is not None
