@@ -240,6 +240,34 @@ else:
         db.execute("CREATE TABLE sessions(id TEXT PRIMARY KEY,machine TEXT,agent TEXT,prompt TEXT,"
                    "state TEXT DEFAULT 'queued',created INTEGER DEFAULT(unixepoch()),started INTEGER,output TEXT DEFAULT '')")
         db.execute("INSERT INTO sessions(id,machine,agent,prompt,state) VALUES('legacy','alpha','codex','old','done')")
+    # v5 was the first schema with inline files. Reuse the default space's ID to check isolation.
+    archive_token = uuid.uuid4().hex
+    archive_path = Path(directory) / "funfleet-archive.sqlite"
+    archive_files = [dict(name="note.txt", mime="text/plain", data="aGVsbG8=")]
+    with sqlite3.connect(archive_path) as db:
+        db.executescript("""
+            CREATE TABLE sessions(id TEXT PRIMARY KEY, machine TEXT, agent TEXT, prompt TEXT,
+                state TEXT DEFAULT 'queued', created INTEGER DEFAULT(unixepoch()), started INTEGER,
+                output TEXT DEFAULT '', thread TEXT, native TEXT, title TEXT,
+                archived INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, scheduled INTEGER,
+                unread INTEGER NOT NULL DEFAULT 0, model TEXT, effort TEXT, ended INTEGER,
+                priority INTEGER NOT NULL DEFAULT 0, files TEXT NOT NULL DEFAULT '[]');
+            CREATE TABLE waits(task TEXT, key TEXT, start INTEGER, finish INTEGER, tool TEXT, PRIMARY KEY(task,key));
+            PRAGMA user_version=5;
+        """)
+        db.execute("INSERT INTO sessions(id,thread,machine,agent,prompt,state,output,files) "
+                   "VALUES('legacy','legacy','alpha','codex','archive','done','saved',?)",
+                   (json.dumps(archive_files),))
+
+    def check_archive():
+        message, = api("fleet?thread=legacy", archive_token)["messages"]
+        assert (message["prompt"], message["output"], message["files"]) == ("archive", "saved", ["note.txt"])
+        assert api("fleet?thread=legacy")["messages"][0]["files"] == []
+        with sqlite3.connect(archive_path) as db:
+            assert db.execute("PRAGMA user_version").fetchone()[0] >= 30
+            files, = db.execute("SELECT files FROM sessions WHERE id='legacy'").fetchone()
+            assert json.loads(files) == archive_files
+
     acp = Path(directory) / "opencode"
     acp.write_bytes(Path("test/acp_fixture.py").read_bytes())
     acp.chmod(0o755)
@@ -348,7 +376,8 @@ else:
             "FUNFLEET_TELEGRAM_WEBAPP_URL":"https://hub.example/",
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
-            "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}}}),
+            "FUNFLEET_NAMESPACES": json.dumps({"peers":{"token":peers,"runners":{"alpha":worker}}, "team":{"token":team,"runners":{"alpha":runner}},
+                                              "archive":{"token":archive_token,"runners":{"alpha":uuid.uuid4().hex}}}),
             "FUNFLEET_TOKEN": admin, "FUNFLEET_RUNNERS": json.dumps({"alpha": node, "beta": other})}
         extra_services=["openai","deepgram","groq","elevenlabs"]
         for service in extra_services:
@@ -361,6 +390,7 @@ else:
             until(lambda:api("fleet"))
             return processes[-1]
         hub=start_hub()
+        check_archive()
         voice="/api/voice/transcription"
         assert api(voice+"/providers")["providers"][0]["id"]=="openai-compatible"
         assert api(voice+"/providers",team)["providers"]==[]
@@ -2908,6 +2938,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         hub_env.pop("FUNFLEET_TELEGRAM_NOTIFICATIONS")
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
+        check_archive()
         assert api(hook,"unused",dict(update_id=1,message=telegram_message),headers=hook_headers)=={}
         assert "绑定" in telegram_pending(6)
         try:
