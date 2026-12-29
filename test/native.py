@@ -556,6 +556,20 @@ context_window = 200000
                     break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
+                if acp_agent=="copilot":
+                    route=f"/api/sessions/{root}/copilot-agent-mode"
+                    mode="plan" if prompt=="prompt-turn-one" else "fleet"
+                    assert api(route,dict(mode=mode))["ok"]
+                    saved=api(f"/api/sessions/{root}")["session"]
+                    expected_mode="plan" if mode=="plan" else "interactive"
+                    assert saved["copilotAgentMode"]==expected_mode and "permissionMode" not in saved
+                    assert api("fleet")["sessions"][0]["copilotAgentMode"]==expected_mode
+                    for invalid,value in [(route,"autopilot"),(route,"default"),(f"/api/sessions/{root}/permission-mode","plan")]:
+                        try:
+                            api(invalid,dict(mode=value))
+                            raise AssertionError("unexpected Copilot mode accepted")
+                        except urllib.error.HTTPError as exc:
+                            assert exc.code==400
             if acp_agent in ("dsh","kimi","grok","copilot","antigravity"):
                 defaults_url=f"/api/sessions/{root}"
                 field,route=("modelReasoningEffort","model-reasoning-effort") if acp_agent=="dsh" else ("effort","effort")
