@@ -167,7 +167,9 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
 
-036、118 新增显式开启的 DSH 机器和会话模型查询，保留 JSON 双字符串编号，按机器缓存 60 秒。探测只关闭自己创建的会话，异常退出可能留下空记录。52423798477 已通过 Flutter 和 DSH CLI 回环模型查询。Copilot 按工作区缓存 60 秒，仅返回模型编号，52424307379 的 Flutter 已过，未登录 models.list 返回 502。新增 Unix 读取显式 COPILOT_PROVIDERS_CONFIG 绝对路径中的自定义模型，待验。新增 FUNFLEET_AGY_MODELS=1 开启 Antigravity 机器模型查询，支持 refresh=true，只接受结构化编号，真实 CLI 和 Flutter 待验。旧表格输出和离线目录未支持。
+036、118 新增显式开启的 DSH 机器和会话模型查询，保留 JSON 双字符串编号，按机器缓存 60 秒。探测只关闭自己创建的会话，异常退出可能留下空记录。52423798477 已通过 Flutter 和 DSH CLI 回环模型查询。Copilot 按工作区缓存 60 秒，仅返回模型编号，52424307379 的 Flutter 已过，未登录 models.list 返回 502。新增 Unix 读取显式 COPILOT_PROVIDERS_CONFIG 绝对路径中的自定义模型，待验。新增 FUNFLEET_AGY_MODELS=1 开启 Antigravity 机器模型查询，支持 refresh=true，只接受结构化编号。52425724136 已通过真实 CLI 回环和 Flutter 查询。旧表格输出和离线目录未支持。
+
+036、118 新增 OpenCode 机器 opencode-model-variants，使用登记的 cwd 和 FUNFLEET_OPENCODE_MODELS 开关。执行机从 models --verbose 提取编号，独立缓存 60 秒。Flutter 在可用变体中只提供 Hub 支持的 low、medium、high。实际 CLI 和 Flutter 待验证。
 
 036、118 新增运行中 OpenCode、Kimi、Copilot、Grok 的 reasoning-effort-options 查询，Runner 从 ACP 配置提取选项值和当前值，Hub 按运行任务暂存，结束后清除。52423205443 的冒烟已通过 OpenCode 协议替身、选项分组、去重、隔离和清除。未覆盖四种真实 CLI 的全部配置和运行中修改。
 
