@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory() as root:
 
 
 @contextmanager
-def isolated_runner(root, image, **env):
+def isolated_runner(root, image, processes=None, **env):
     workspace = Path(root)/"workspace"
     if not workspace.exists():
         subprocess.run(["git","init","-q",workspace],check=True)
@@ -143,6 +143,8 @@ def isolated_runner(root, image, **env):
                 time.sleep(0.2)
             else:
                 raise AssertionError("Runner did not connect")
+            if processes is not None:
+                processes.append(process)
             yield machines[0]
         finally:
             process.terminate()
@@ -174,6 +176,10 @@ class Model(BaseHTTPRequestHandler):
         assert body["model"]=="gpt-5.4" and not body["tools"] and not body["store"]
         assert b"preserved edit" in raw and b"unrelated secret" not in raw and runner.encode() not in raw
         self.server.calls+=1
+        if b"wait for stop" in raw:
+            self.server.blocked.set()
+            self.server.release.wait(90)
+            return
         text=json.dumps({"content":"# preserved edit\nanswer = 42\n"})
         item=dict(id="msg_1",type="message",role="assistant",content=[
             dict(type="output_text",text=text,annotations=[])])
@@ -213,7 +219,9 @@ def verify_edit(root,image,model):
     git("-c","user.name=CI","-c","user.email=ci@example.org","commit","-qm","first")
     original="# preserved edit\nanswer = 41\n"
     tracked.write_text(original)
-    with hub(root),isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=f"http://127.0.0.1:{model.server_port}/v1/responses") as machine:
+    processes=[]
+    url=f"http://127.0.0.1:{model.server_port}/v1/responses"
+    with hub(root),isolated_runner(root,image,processes,FUNFLEET_WRITE_MODEL_URL=url) as machine:
         assert machine["writeIsolation"]==1
         sid=api("/api/machines/alpha/spawn",dict(agent="codex",directory="default"))["sessionId"]
         spec=dict(thread=sid,path="test.py",prompt="correct the answer",model="gpt-5.4")
@@ -236,6 +244,37 @@ def verify_edit(root,image,model):
         assert tracked.read_text()==original and git("status","--porcelain")==b" M test.py\n"
         assert not (copy/"model.sock").exists()
         print("Real isolated Codex changed only the authorized copy, refused stale input and preserved the dirty source",flush=True)
+        pending=api(writes,dict(id=unique(),scope=scope))
+        stop=writes+"/"+pending["id"]+"/stop"
+        assert api(stop,dict(generation=pending["generation"]))["state"]=="cancelled"
+        api(writes+"/"+pending["id"]+"/approve",dict(generation=pending["generation"],scope=scope),status=409)
+        active=approve(dict(scope,prompt="wait for stop"))
+        assert model.blocked.wait(30)
+        processes[0].kill()
+        processes[0].wait(timeout=5)
+        path=writes+"/"+active["id"]
+        with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
+            lease=db.execute("SELECT lease FROM write_runs WHERE id=?",(active["id"],)).fetchone()[0]
+        generation=active["generation"]
+        api(path+"/stop",dict(generation=generation+1),status=409)
+        assert api(path+"/stop",dict(generation=generation))["state"]=="stopping"
+        report="/api/v2/runner/writes/"+active["id"]+"/report"
+        for key,gen in ((lease,generation),(unique(),generation),(lease,generation+1)):
+            api(report,dict(state="review",lease=key,generation=gen),runner,409)
+        assert api(path)["state"]=="stopping"
+    with hub(root):
+        assert wait_state(active,"unknown")["state"]=="unknown"
+        assert api(writes+"?thread="+sid)["tasks"][0]["id"]==active["id"]
+        with isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=url):
+            wait_state(active,"review")
+            model.release.set()
+            assert model.calls==2
+            assert (Path(root)/"copies"/active["id"]/"base").read_text()==original
+            assert tracked.read_text()==original
+            assert not subprocess.check_output(["docker","ps","-aq","--filter","label=funfleet.run"]).strip()
+            api(report,dict(state="running",lease=lease,generation=generation,dirty=True),runner,409)
+            assert api(path)["state"]=="review"
+            print("Stopped write survived Runner loss and Hub restart, no stale completion or duplicate dispatch",flush=True)
 
 
 if "FUNFLEET_TEST_IMAGE" in os.environ:
@@ -243,8 +282,11 @@ if "FUNFLEET_TEST_IMAGE" in os.environ:
     verify_isolation(image)
     with tempfile.TemporaryDirectory() as root, ThreadingHTTPServer(("127.0.0.1",0),Model) as model:
         model.calls=0
+        model.blocked=threading.Event()
+        model.release=threading.Event()
         threading.Thread(target=model.serve_forever,daemon=True).start()
         try:
             verify_edit(root,image,model)
         finally:
+            model.release.set()
             model.shutdown()
