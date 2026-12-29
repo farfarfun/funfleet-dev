@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1A10**。已验收 9/59 项。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 建立任务基线。**下一项为 1B01**。已验收 10/59 项，一期 10/24 项，1A 10/10 项。95 项功能中 68 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -17,7 +17,7 @@
 | 1A07 | 已验收 | API 与 dev 集成维护者 | dev a7ed038，API 196f1af | [Linux、Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52458672944) | 限定策略与关闭回退通过，详见 007 |
 | 1A08 | 已验收 | API 与 dev 集成维护者 | dev d4401bf，API 4bf40e3 | [Linux、Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489) | 草稿已合入，契约见 002，证据见 007 |
 | 1A09 | 已验收 | CLI、API 与 dev 集成维护者 | dev 8c5cad3，API 82ffcf1，CLI 34d31fd | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52464792914) · [首次专项失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52464087933) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52464791415) | Flutter 可选文字未命中 DOM 查询，改查浏览器快照回复和两轮完成状态 |
-| 1A10 | 进行中 | dev 集成维护者 | 8c5cad3 | 待验 | 复核 01–07 只读链路 |
+| 1A10 | 已验收 | dev 集成维护者 | dev bfe16cd，五个组件见 007 | [首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52467421699) · [集成复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52469013621) · [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52469011732) | 01–07 通过。首次取消后清理目录失败，改为等待 Runner 完成后续任务并核对旧任务仍取消。首次 Chromium 推送为空，复验通过，原因未定。下一项 1B01 |
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
 

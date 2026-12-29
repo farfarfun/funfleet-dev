@@ -134,3 +134,19 @@ dev a7ed038、API 196f1af 的 [Ubuntu Linux 和 Web 集成](https://github.com/f
 ## 1A08 启动与恢复
 
 dev d4401bf、API 4bf40e3 的 [Linux、Web 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489) 通过。S:46–113 的本地 Hub 与 SQLite 夹具核对双凭据、目录拒绝、同键重放与冲突、等待态终端租约、默认与全部目录最近会话、跨机、归档、桌面、续接 ID 歧义、控制权与目录撤销。CLI 端到端另在 1A09 验收。
+
+## 1A10 同版只读试用
+
+候选 dev bfe16cd，入口 6dd01ce，API 82ffcf1，CLI 34d31fd，Flutter ae1e990，Core 5c14280。[Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52469013621) 和 [Chromium、Firefox](https://github.com/farfarfun/funfleet-dev/actions/runs/52469011732) 共用这五个组件指针。以下为七项上线检查，独立于 95 个功能编号。
+
+| 检查 | 同版定位 | 状态与范围 |
+| --- | --- | --- |
+| 01 | S:93–154、1047、1168 | 通过。控制台及机器双凭据，跨机器和跨空间拒绝 |
+| 02 | browser-reads.cjs:129–152、N:466–531 | 通过。心跳过期、能力与目录变化、恢复后重新发送 |
+| 03 | S:46–92、N:466–531、1117、1301–1322 | 通过。模型、强度、终端、退出码、真实 Codex 0.154.0 及回环历史 |
+| 04 | F:816–828、browser-reads.cjs:154–201 | 通过。360 宽组件、Chromium 首条附件、CLI 续聊、页面恢复 |
+| 05 | browser-reads.cjs:99–128、N:513–524、1301–1322 | 通过。Firefox 快照失败与补拉、输出、转向和 Hub 取消状态。进程退出证明留至 1B04 |
+| 06 | N:466–531、917–993，S:1911、2022 | 通过。只读接口拒绝写请求，暂存区和工作区差异、路径边界、已有文件修改保留，未授权终端输入拒绝 |
+| 07 | S:163–236、N:466–531 | 通过。全新临时 Hub，Runner 的 PATH 只提供 Codex、Node 和 Git，混装上报过滤与关闭回退另测 |
+
+试用范围仅限单一可信所有者在临时 Linux 环境使用只读功能。模型服务在本地回环，浏览器场景由模拟 Runner 提交回报。未证明整个操作系统具备强制写隔离，也未开放受控写入、生产公网或多用户访问。

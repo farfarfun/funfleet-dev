@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+**1A 只读试用** 在 dev bfe16cd 完成 [七项同版复核](project/project-governance/007-evidence.md#1a10-同版只读试用)。[Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52469013621) 和 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52469011732) 均通过。真实 Codex 对接回环模型，临时 Hub 和受限 PATH 的 Runner 可创建、恢复、查看差异、取消并继续接单。只读接口拒绝写入，原有修改保留。未验证生产部署、强制进程隔离、取消后全部子进程退出或真实厂商连续对话。Chromium 推送两次出现偶发空结果，复验通过，稳定性待查。
+
 1A09 在 dev 8c5cad3、API 82ffcf1、CLI 34d31fd 通过 [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52464792914) 和 [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52464791415)。已验证 Codex 启动、恢复、伪终端、JSON、模型与强度、超时和退出码，以及 Web 到 CLI 的同会话续聊。交叉用例由测试 Runner 回报，未验证线上模型的跨端长会话。
 
 1A08 在 dev d4401bf、API 4bf40e3 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52461294489)。核对 [启动和恢复契约](project/project-governance/002-codex-launch.md#1a08-启动和恢复契约) 的隔离、幂等和冲突样本。未验证跨公网并发接管、生产旧库回退。
