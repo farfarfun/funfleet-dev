@@ -89,8 +89,12 @@ def temporary_https(
     der = openssl("pkey", "-in", "server.key", "-pubout", "-outform", "DER")
     spki = base64.b64encode(hashlib.sha256(der).digest()).decode()
     config = root / "nginx.conf"
+    limits = ""
     if team:
         assert hub_port == 8820
+        limits = (
+            Path(__file__).resolve().parents[1] / "scripts/team-limits.conf"
+        ).read_text()
         proxy = (
             Path(__file__).resolve().parents[1] / "scripts/team-proxy.conf"
         ).read_text()
@@ -113,6 +117,7 @@ pid nginx.pid;
 error_log error.log crit;
 events {{}}
 http {{
+    {limits}
     log_format safe '$request_method $status';
     access_log access.log safe;
     client_body_temp_path body;

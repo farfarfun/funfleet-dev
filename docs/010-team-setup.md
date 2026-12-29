@@ -8,7 +8,7 @@
 
 1. 在[同版候选工作流](https://github.com/farfarfun/funfleet-dev/actions/runs/52581311179)的构件列表中选择 `funfleet-release-9fe461e9b92631bf6ea0ba05b71f301c5cf37f60`。这个临时构件按工作流设置保留 30 天。若已过期，需从已复验的工作区重新生成并核对新的校验值。
 2. 在受限环境解开 Actions 外层归档，核对[同版记录](project/project-governance/011-team-evidence.md#版本与作业)中的 SHA-256。Hub 只需要 `funfleet-linux-x64.tar.gz`，在新的私有目录解开后应有 `funfleet`、`web/` 和 `artifacts.json`。确认清单中的 `workspace`、`run` 及各组件提交与验收记录一致。解压目录内启动时用 `./funfleet hub`。
-3. 仅专用执行机需要同版离线镜像。含镜像的 ZIP 留在临时构件内，Hub 无需装载。代理样例与恢复工具分别取自同一工作区提交的 [team-proxy.conf](../scripts/team-proxy.conf) 和 [team_recovery.py](../scripts/team_recovery.py)。
+3. 仅专用执行机需要同版离线镜像。含镜像的 ZIP 留在临时构件内，Hub 无需装载。代理样例与恢复工具分别取自同一工作区提交的 [team-limits.conf](../scripts/team-limits.conf)、[team-proxy.conf](../scripts/team-proxy.conf) 和 [team_recovery.py](../scripts/team_recovery.py)。
 
 ## 准备一个站点
 
@@ -31,8 +31,8 @@
 | `FUNFLEET_CHANNELS` | 默认不配置。平台认证、应用字段、回调地址及独立凭据见[渠道接入](008-channels-integration.md) |
 
 1. 在 Casdoor 注册精确回调 `https://fleet.example.com/api/v2/auth/oidc/callback`。启用授权码、PKCE S256、`openid profile`、RS256 和客户端 Basic 认证。若应用支持后通道退出，登记 `https://fleet.example.com/api/v2/auth/oidc/backchannel-logout`。确认实际令牌中的签发者、单一受众、`sub` 与 UserInfo 一致。首轮测试需验证禁用和登出传播。
-2. 在数据目录以专用账号启动 `funfleet hub`。保持单个写入进程。用受限 TLS 站点服务已安装的 `web/`，在该站点的 Nginx `server` 内、其他正则路由之前引入 [team-proxy.conf](../scripts/team-proxy.conf)。保留用于静态目录的普通 `location /`。不要另设会绕过白名单的 `/api` 前缀代理。静态服务应包含 JS、Wasm 和字体 MIME 类型。
-3. 配置域名和 SNI 校验、证书、访问来源限制、速率限制及日志脱敏。样例只处理路由。SSE 禁用代理缓冲，Hub 自行验证 Origin 和身份。代理只开放团队路径、团队 Runner 以及 Telegram、钉钉回调。旧控制台、旧写入和旧 Runner API 不向公网开放。未启用的平台也可在入口直接关闭其回调。
+2. 在数据目录以专用账号启动 `funfleet hub`。保持单个写入进程。用受限 TLS 站点服务已安装的 `web/`，先在 Nginx `http` 中引入一次 [team-limits.conf](../scripts/team-limits.conf)，再在该站点的 `server` 内、其他正则路由之前引入 [team-proxy.conf](../scripts/team-proxy.conf)。保留用于静态目录的普通 `location /`。不要另设会绕过白名单的 `/api` 前缀代理。静态服务应包含 JS、Wasm 和字体 MIME 类型。
+3. 配置域名和 SNI 校验、证书、访问来源限制、速率限制及日志脱敏。样例包括路径白名单和[基于客户端地址的初始限流](007-deployment.md#入口限流)。SSE 禁用代理缓冲，Hub 自行验证 Origin 和身份。代理只开放团队路径、团队 Runner 以及 Telegram、钉钉回调。旧控制台、旧写入和旧 Runner API 不向公网开放。未启用的平台也可在入口直接关闭其回调。
 4. 核对 `/api/v2/capabilities` 返回 `team=true` 和准确的 `origin`，未登录请求 `/api/v2/me` 得到 401，公网 `/api/v1/fleet` 和 `/api/v2/writes` 得到 404。`/?team=1` 打开团队入口。首次选择「首次部署，认领管理员」，填写认领码，完成 Casdoor 登录。切勿把认领码拼入 URL。
 
 正式构建拒绝以 `FUNFLEET_TEAM_TEST` 开启回环 HTTP 登录。测试用身份、Git 对象、模型和渠道地址只用于 Actions 的隔离环境。候选包的受限 HTTPS 检查只生成授权地址并模拟取消，不访问真实签发者。

@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import ssl
 import subprocess
 import time
 from contextlib import closing
@@ -59,6 +60,41 @@ def authorization(site, env):
         return (flow.value, fields["state"][0])
 
 
+def limited(site, path, unauthorized):
+    with closing(
+        HTTPSConnection("funfleet.test", 8443, context=site.context, timeout=8)
+    ) as conn:
+        for n in range(18):
+            conn.request(
+                "POST",
+                path,
+                "{}",
+                {"Content-Type": "application/json", "X-Forwarded-For": f"192.0.2.{n}"},
+            )
+            response = conn.getresponse()
+            payload = response.read()
+            if response.status == 429:
+                assert response.getheader("Retry-After") == "60"
+                assert json.loads(payload) == {"error": "RATE_LIMITED"} and n > 0
+                return
+            assert response.status == unauthorized
+    raise AssertionError("Expected a proxy rate limit")
+
+
+def ready(proc):
+    for _ in range(100):
+        assert proc.poll() is None
+        try:
+            with closing(HTTPConnection("127.0.0.1", 8820, timeout=3)) as conn:
+                conn.request("GET", "/health")
+                assert conn.getresponse().status == 200
+                break
+        except ConnectionRefusedError:
+            time.sleep(0.05)
+    else:
+        raise TimeoutError("Team Hub did not listen on port 8820")
+
+
 def verify(home, tls):
     def secret():
         return secrets.token_hex(32)
@@ -91,17 +127,7 @@ def verify(home, tls):
         assert result.returncode != 0 and not (home / "funfleet.team.sqlite").exists()
     log = home / "hub.log"
     with service(home, ["hub"], env, log) as proc:
-        for _ in range(100):
-            assert proc.poll() is None
-            try:
-                with closing(HTTPConnection("127.0.0.1", 8820, timeout=3)) as conn:
-                    conn.request("GET", "/health")
-                    assert conn.getresponse().status == 200
-                    break
-            except ConnectionRefusedError:
-                time.sleep(0.05)
-        else:
-            raise TimeoutError("Team Hub did not listen on port 8820")
+        ready(proc)
         caps = site.request("/api/v2/capabilities")
         assert caps == {
             "team": True,
@@ -160,6 +186,9 @@ def verify(home, tls):
                 == (home / "current/web" / name).read_bytes()
             )
         flow, state = authorization(site, env)
+        limited(site, AUTH + "/start", 403)
+        limited(site, "/api/v2/conversations/hidden/attachments", 401)
+        assert site.request("/api/v2/capabilities") == caps
         assert (home / "funfleet.team.sqlite").stat().st_mode & 0o077 == 0
     logs = "".join(
         p.read_text()
@@ -174,9 +203,10 @@ def verify(home, tls):
     ):
         assert item not in logs
     print(
-        "Team release: 8820, restricted HTTPS, secure OIDC start/cancel, old routes denied, packaged channels verified",
+        "Team release: 8820, restricted HTTPS, secure OIDC start/cancel, old routes denied, packaged channels and IP limits verified",
         flush=True,
     )
+    return site, env, caps
 
 
 if __name__ == "__main__":
@@ -189,4 +219,23 @@ if __name__ == "__main__":
         with temporary_https(
             root / "nginx", root / "current/web", 8820, team=True
         ) as endpoint:
-            verify(root, endpoint)
+            previous, env, caps = verify(root, endpoint)
+        with temporary_https(
+            root / "renewed", root / "current/web", 8820, team=True
+        ) as renewed:
+            assert renewed.spki != previous.tls.spki
+            try:
+                previous.request("/api/v2/capabilities")
+            except ssl.SSLCertVerificationError:
+                pass
+            else:
+                raise AssertionError("Old team CA still accepted")
+            with service(root, ["hub"], env, root / "restart.log") as process:
+                ready(process)
+                site = Site(renewed)
+                assert site.request("/api/v2/capabilities") == caps
+                site.request("/api/v1/fleet", status=404)
+                authorization(site, env)
+            print(
+                "Team TLS renewal and restart on the same 8820 Hub verified", flush=True
+            )

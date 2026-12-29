@@ -89,7 +89,12 @@ def run(suite):
         "active",
         "host",
     }
-    alice.call("POST", path, {"agent_id": aid, "version": 0, "actions": ["write"]}, 403)
+    alice.call(
+        "POST",
+        path,
+        {"agent_id": aid, "version": 0, "actions": ["write"], "skills": []},
+        403,
+    )
     plan, _, _ = resource(
         suite, group["id"], [post(alice, room, key())["id"]], agent=aid
     )

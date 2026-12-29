@@ -7,7 +7,7 @@
 ## 接入前准备
 
 1. 先在受限环境启用团队登录，确认两名受邀真人能在独立浏览器进入同一群。群主在设置中选择外发上限。默认 `off`，`notice` 只发通用提醒，`full` 允许已授权接收人收到文本。启用外发前应取得群成员同意，并告知接收平台、可能保留的副本和撤回限制。
-2. 按[团队部署步骤](010-team-setup.md)使用 [Nginx 代理配置](../scripts/team-proxy.conf) 的路径白名单。只开放团队 API、所需平台回调和客户端静态文件。不要通配转发 `/api/v2/`，必须阻止 `/api/v2/writes`、旧接口和直接访问 Hub 的 8820 端口。回调请求体上限 64 KiB。代理须保留平台认证请求头，关闭请求体、密钥、回调参数和带令牌 URL 的日志。将示例 `https://fleet.example.com` 替换为与 `FUNFLEET_TEAM_ORIGIN` 完全一致的 HTTPS 来源。
+2. 按[团队部署步骤](010-team-setup.md)先在 Nginx `http` 中引入[速率配置](../scripts/team-limits.conf)，再在专用 TLS `server` 中引入[代理白名单](../scripts/team-proxy.conf)。只开放团队 API、所需平台回调和客户端静态文件。不要通配转发 `/api/v2/`，必须阻止 `/api/v2/writes`、旧接口和直接访问 Hub 的 8820 端口。回调请求体上限 64 KiB。代理须保留平台认证请求头，关闭请求体、密钥、回调参数和带令牌 URL 的日志。将示例 `https://fleet.example.com` 替换为与 `FUNFLEET_TEAM_ORIGIN` 完全一致的 HTTPS 来源。
 3. 在部署的静态根目录保留 `apps/funfleet-client/channels/` 下的 `telegram/index.html`、`dingtalk/index.html`、`chat.js`、`chat.css` 和 `wechat/lib/hub.js` 的相对路径。两个 H5 入口需要对应官方 SDK，静态部署应限制脚本来源，沿用浏览器同源请求。检查两个目录地址均返回对应 HTML，不能落入 Flutter 首页。微信小程序工程单独配置和提交平台审核。
 4. 给 Hub 服务账号注入 `FUNFLEET_CHANNELS`，值为下面的 JSON 数组。仅列出本次部署实际使用的应用。另由受限环境分别注入各 `secret_var` 与 `webhook_var` 指定的密钥。不要把真实密钥写入版本库、命令行、客户端、截图或故障工单。调整配置后重启 Hub，在渠道设置核对启用状态。
 

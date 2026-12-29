@@ -6,6 +6,7 @@ import json
 import time
 from urllib.parse import quote
 
+import team_topic_sources
 from team_im import MEMORIES, ROOMS, inspect_discussion, key, post, project_room
 from team_tasks import API
 
@@ -194,6 +195,7 @@ def run(suite, owner, bid, agent):
     check_audience(suite, owner, bid)
     check_expiry(suite, bid, agent)
     check_recall(suite, bid)
+    team_topic_sources.run(suite, owner, bid, agent)
     print(
         "4A05 guest, viewer and channel memory restrictions, restored access, "
         "expiry, transitive withdrawal, Chinese recall, ranking and frozen turns verified",

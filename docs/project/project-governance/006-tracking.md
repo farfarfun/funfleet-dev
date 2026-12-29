@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30 05:09（上海时间），本轮完成 5/7 组首轮隔离复验。`e0f9716` 补过第 5 组的[在途撤权与审阅](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804939156)和[隔离写入](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804939201)。`03d9900` 的[第 4 组](https://github.com/farfarfun/funfleet-dev/actions/runs/52613361448/job/162809870026)因测试未提交必填的技能列表，在请求解析时得到 422，补齐字段后继续验证 403。第 7 组增加团队站点按 IP 限流、替换专用证书及同端口重启。
+
 2026-12-30 04:53（上海时间），本轮完成 4/7 组首轮隔离复验。第 6 组[四端](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162797302951)和[渠道换绑](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162796797429)已通过。开发版 `07fd5fd` 的[模型策略、任务和中文召回](https://github.com/farfarfun/funfleet-dev/actions/runs/52610604490/job/162800341107)、[客户端](https://github.com/farfarfun/funfleet-dev/actions/runs/52610604490/job/162799537797)和[异机恢复](https://github.com/farfarfun/funfleet-dev/actions/runs/52610604490/job/162801023929)通过。继续第 4、5 组的引擎切换、技能材料与受众变化，第 7 组增加安装文件的版本核对。
 
 2026-12-30 04:41（上海时间），本轮完成 3/7 组首轮隔离复验。第 1–3 组的[身份](https://github.com/farfarfun/funfleet-dev/actions/runs/52608668923/job/162793564453)、[项目与群内邀请](https://github.com/farfarfun/funfleet-dev/actions/runs/52608668923/job/162793564438)和[客户端](https://github.com/farfarfun/funfleet-dev/actions/runs/52608668923/job/162792902278)在 `75452ba` 通过。继续第 4–6 组，重点覆盖项目模型服务授权、混合群记忆与过期撤销、审批失效及企业应用撤权后身份归属。运维复验在[恢复作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52608668923/job/162794270219)起步。最终版本仍需同版复验。

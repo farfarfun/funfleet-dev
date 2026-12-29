@@ -97,6 +97,55 @@ async function reopen(page) {
   await button(page, /^我的账号/).waitFor();
 }
 
+async function verifyChatRole(alice, project) {
+  const name = 'Chat facilitator';
+  stage = 'create a discussion-only role using the enabled gateway';
+  assert.ok((await fixture(alice, '/capabilities')).engines.includes('chat'));
+  await go(alice, 'AI 与技能');
+  await button(alice, '新建AI 角色').click();
+  await field(alice, /^名称/, name);
+  stage = 'select the space and Chat Completions engine';
+  await label(alice, '可用范围').click();
+  await label(alice, '整个空间').click();
+  await label(alice, '引擎').click();
+  await label(alice, 'Chat Completions · 仅讨论').click();
+  const agent = await action(alice, '保存', '/agents');
+  assert.equal(agent.name, name);
+  assert.equal(agent.engine, 'chat');
+  assert.equal(agent.scope, 'space');
+  await button(alice, '导出文件').waitFor();
+  await displayed(alice, 'Chat Completions · 仅讨论', 'verify the role engine in the catalog');
+  await reopen(alice);
+  await go(alice, '项目');
+  await label(alice, 'Ocean Lab').click();
+  await button(alice, '项目 AI 权限').click();
+  await displayed(alice, name, 'find the newly created role in project permissions');
+  const path = '/projects/' + project.id + '/agents';
+  const {agents} = await fixture(alice, path);
+  const index = agents.findIndex(row => row.agent_id === agent.id);
+  assert.ok(index >= 0);
+  assert.deepEqual(agents[index].actions, ['mention', 'host', 'active']);
+  const roleAction = text => alice.getByRole('button', {name:text, exact:true}).nth(index);
+  stage = 'remove proactive speaking without granting execution';
+  await roleAction('配置权限').click();
+  await displayed(alice, '设置「' + name + '」的项目权限', 'confirm the role being edited');
+  await label(alice, '主动参与').click();
+  const configured = await action(alice, '保存项目权限', path);
+  assert.equal(configured.agent_id, agent.id);
+  assert.deepEqual(configured.actions, ['mention', 'host']);
+  await displayed(alice, '配置 v1', 'wait for the updated assignment before revoking it');
+  await roleAction('在此项目停用').click();
+  await displayed(alice, '停用「' + name + '」', 'confirm the same project role is being revoked');
+  const revoked = await action(alice, '确认停用', path);
+  assert.equal(revoked.agent_id, agent.id);
+  assert.equal(revoked.version, configured.version + 1);
+  assert.deepEqual(revoked.actions, []);
+  await displayed(alice, '本项目已停用', 'verify the same user revoked the project assignment');
+  assert.equal((await fixture(alice, '/agents/' + agent.id)).enabled, true);
+  console.log('Verified Chat Completions role creation, restricted permissions and project-only revocation');
+  await reopen(alice);
+}
+
 async function selectSkill(alice, bob) {
   stage = 'draft a team skill';
   const skill = await fixture(alice, '/skills', {
@@ -385,6 +434,7 @@ async function verify(browser) {
 
   await alice.setViewportSize({width:1320, height:1450});
   await fixture(alice, endpoint, {user:member.id, role:'developer'});
+  await verifyChatRole(alice, project);
   const setup = await selectSkill(alice, bob);
   stage = 'invite instead of adding a user to both groups';
   const contacts = await fixture(alice, '/conversations/contacts');

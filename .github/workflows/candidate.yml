@@ -11,6 +11,8 @@ on:
       - 'Cargo.*'
       - 'scripts/release*'
       - 'scripts/team-proxy.conf'
+      - 'scripts/team-limits.conf'
+      - 'scripts/team_recovery.py'
       - 'scripts/channel-web.sh'
       - 'scripts/artifacts.py'
       - 'scripts/write.Dockerfile'
