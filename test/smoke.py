@@ -1727,8 +1727,12 @@ else:
         for retired in ("notify","connect"):
             result=subprocess.run([binary,retired],env={},capture_output=True,text=True,timeout=5)
             assert result.returncode==1 and "direct-connect" in result.stderr
-        for command in ["auth","ping-peer","inspect-peer","search-peers","spawn-peer","runner","terminal","job","hub","doctor","resume","import","mcp"]:
+        for command in ["auth","ping-peer","inspect-peer","search-peers","spawn-peer","runner","terminal","job","hub","doctor","resume","import","mcp","attach","detach"]:
             assert command in subprocess.check_output([binary,command,"--help"],env={},text=True,timeout=5)
+        for flag in ("-h", "--help"):
+            assert "runner team <workspace>" in subprocess.check_output(
+                [binary, "runner", "team", flag], env={}, text=True, timeout=5
+            )
         assert cli("inspect-peer","--limit=1",peer[:8])["session"]["thread"]==peer
         assert cli("search-peers","--limit=1","--","--unknown","words")==[]
         assert cli("inspect-peer",peer[:8])["session"]["thread"]==peer
