@@ -150,3 +150,7 @@ dev d4401bf、API 4bf40e3 的 [Linux、Web 集成](https://github.com/farfarfun/
 | 07 | S:163–236、N:466–531 | 通过。全新临时 Hub，Runner 的 PATH 只提供 Codex、Node 和 Git，混装上报过滤与关闭回退另测 |
 
 试用范围仅限单一可信所有者在临时 Linux 环境使用只读功能。模型服务在本地回环，浏览器场景由模拟 Runner 提交回报。未证明整个操作系统具备强制写隔离，也未开放受控写入、生产公网或多用户访问。
+
+## 1B01 单次写入授权
+
+dev 24c2f28、API b4c78fb 的 [集成运行](https://github.com/farfarfun/funfleet-dev/actions/runs/52488078756) 在 Ubuntu 上通过 [test/writes.py](../../../test/writes.py) 的 verify_approval。全新 SQLite、真实 Hub、模拟 Runner，旧轮询不能领取写入。默认开关关闭、错误机器、目录、隐藏路径、成员与执行机审批、变更范围、重放、四路并发、过期、重启与数据库拒绝跳过状态均已核对。后续任务另验真实隔离和写入。
