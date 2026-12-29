@@ -66,3 +66,12 @@ Codex CLI 由执行机安装并登录。首版兼容目标是通过 Runner 调�
 - `POST /api/v1/codex` 要求 `Idempotency-Key` 为规范小写 UUID。请求体沿用 spawn 字段，例如 `{"agent":"codex","directory":"default","model":"gpt-5.4","effort":"high"}`。目录为登记别名。成功返回 `{"type":"success","sessionId":"…"}`，状态为 waiting，首条消息另发。同机同键重试返回原会话，选项改变或已归档返回 409。映射与会话在同一事务写入，随会话删除。沿用 spawn 的业务错误时 HTTP 200 仍可能返回 type=error，调用方必须检查。
 - `GET /api/v1/codex/resume?native=<UUID>` 精确查找根会话或续接的原生 ID。另可用 `?last=true` 查默认目录，追加 `&all=true` 扩至本机全部目录。最近按最后插入轮次的顺序定义。查询不切换控制权。成功返回 sessionId。互斥参数错误为 400，跨机、已归档、只读桌面和无匹配为 404，精确匹配多条、运行中、排队中、已有终端控制或当前目录不可用为 409。最近一条不可用时不自动选更旧记录。
 - 交互终端继续使用 `POST /api/v1/sessions/{id}/terminal` 申请独占租约。已有租约只能凭票续租。保留通用终端接管运行中审批的行为，桌面只读记录不能接管。接口查询和租约申请分两步，申请失败时不能继续发送。
+
+## 1B01 单次写入契约
+
+Hub 默认关闭写入。启用时由个人版所有者在现有 Codex 会话中选择一个已跟踪的普通文本文件。此次授权仅允许在独立副本修改该文件，不继承到普通消息、协作任务或后续轮次。原有会话、旧 Runner 与旧 API 沿用只读执行路径。没有经过隔离验证的 Runner 不得领取写入。工作树会话、桌面只读会话和归档会话不开放该入口。
+
+- `POST /api/v2/writes` 提交 UUID 格式的 id 和 scope。scope 固定 thread、machine、workspace、path、head、digest、prompt 和可选 model。head 为仓库提交，digest 为选中文件当前字节的 SHA-256。服务端核对在线机器、会话与登记目录，返回 id、generation、expires、scope 和 state。提交本身不执行。
+- `POST /api/v2/writes/{id}/approve` 必须回传相同的 generation 和完整 scope。幂等键绑定首次请求，同键变更返回 409。新范围必须新建并显式确认。审批和领取前重新核对范围，Runner 在复制时再次检查基线。确认窗口为 15 分钟，过期不得重新激活。
+- `GET /api/v2/writes/{id}` 读取单项。请求、读取与批准均只接受默认空间所有者的控制台身份。执行机凭据只用于独立的领取和回报协议。代次由 Hub 持久化生成，旧任务不自动转换，切回旧版前需先停止写入并核对未完成任务。
+- 状态从 requested 经 approved、claimed、running 到 review，按所有者选择进入 kept 或 discarded。未领取时可 cancelled 或 expired。执行期间停止进入 stopping，进程状态不明进入 unknown。确认已退出才能核对副本或定为 failed。失败与未知不自动重跑。

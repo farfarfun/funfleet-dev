@@ -16,6 +16,7 @@ jobs:
       - run: cargo fmt --check
       - run: cargo test --workspace --locked
       - run: cargo build --locked --bin funfleet
+      - run: python3 test/writes.py
       - run: PYTHONPATH=. python3 test/installer.py
       - name: Validate named tunnel ingress offline
         run: |
