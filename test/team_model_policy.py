@@ -173,6 +173,17 @@ def run(suite):
         assert alice.call("GET", path) == dict(admitted, gateway=suite.url)
         reject(alice, room)
         alice.call("POST", path, dict(grant, version=6), 400)
+        del suite.env["FUNFLEET_TEAM_MODEL_URL"]
+        suite.restart()
+        alice = suite.login("alice")
+        assert not alice.call("GET", API + "/capabilities")["discussion"]
+        calls = len(model.calls)
+        for target in (room, other):
+            rights = alice.call("GET", target)
+            assert not rights["can_discuss"] and rights["can_execute"]
+            post(alice, target, key())
+            reject(alice, target)
+        assert len(model.calls) == calls
     finally:
         suite.env["FUNFLEET_TEAM_MODEL_URL"] = endpoint
         suite.restart()

@@ -232,6 +232,25 @@ def run(suite):
         assert_public(model.calls[-1])
     assert_internal()
     request, _, _ = resource(suite, group["id"], [trigger["id"]], aid)
+    # The receiving team uses the same identity in the same project. Only
+    # that room's preview may include the internal Skill and its group fact.
+    recipient = ROOMS + "/" + request["recipient"]
+    room_info = alice.call("GET", recipient)
+    joined = alice.call(
+        "POST",
+        recipient + "/members",
+        {"version": room_info["version"], "kind": "agent", "id": aid},
+    )
+    assert joined["project_id"] == group["project_id"] and not joined["has_guests"]
+    fact = note(recipient)
+    private.extend([fact["id"], fact["text"]])
+    target = recipient + "/agents/" + aid + "/preview"
+    internal_preview = alice.call("GET", target)
+    assert internal_preview["memory_ids"] == [fact["id"]]
+    assert [s["id"] for s in internal_preview["skills"]] == [skill["id"]]
+    guest.call("GET", recipient, status=404)
+    guest.call("GET", target, status=404)
+    assert not alice.call("GET", preview)["memory_ids"]
     guest.call("POST", PROPOSALS, request, 403)
     alice.call("POST", PROPOSALS, dict(request, skills=[skill["id"]]), 422)
     proposal = alice.call("POST", PROPOSALS, request)["agent"]

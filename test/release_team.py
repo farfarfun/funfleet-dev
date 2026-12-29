@@ -113,12 +113,25 @@ def verify(home, tls):
         "FUNFLEET_OIDC_CLIENT_SECRET": secret(),
         "FUNFLEET_TEAM_BOOTSTRAP": secret(),
         "FUNFLEET_TEAM_TEST": "1",
+        "FUNFLEET_TEAM_MODEL_URL": "https://model.invalid/v1/responses",
+        "FUNFLEET_TEAM_CHAT_URL": "https://model.invalid/v1/chat/completions",
+        "FUNFLEET_CHANNEL_TEST": secret(),
     }
     for bad in (
         {"FUNFLEET_TEAM_ORIGIN": "http://127.0.0.1:8820"},
         {"FUNFLEET_OIDC_ISSUER": "http://127.0.0.1:8821"},
         {"FUNFLEET_TEAM_BOOTSTRAP": env["FUNFLEET_TOKEN"]},
         {"FUNFLEET_OIDC_CLIENT_SECRET": env["FUNFLEET_TOKEN"]},
+        *(
+            {"FUNFLEET_TEAM_MODEL_KEY": credential}
+            for credential in (
+                env["FUNFLEET_TOKEN"],
+                json.loads(env["FUNFLEET_RUNNERS"])["unused"],
+                env["FUNFLEET_OIDC_CLIENT_SECRET"],
+                env["FUNFLEET_TEAM_BOOTSTRAP"],
+                env["FUNFLEET_CHANNEL_TEST"],
+            )
+        ),
     ):
         result = subprocess.run(
             [home / "current/funfleet", "hub"],
@@ -129,6 +142,8 @@ def verify(home, tls):
             check=False,
         )
         assert result.returncode != 0 and not (home / "funfleet.team.sqlite").exists()
+        if "FUNFLEET_TEAM_MODEL_KEY" in bad:
+            assert bad["FUNFLEET_TEAM_MODEL_KEY"].encode() not in result.stderr
     log = home / "hub.log"
     with service(home, ["hub"], env, log) as proc:
         ready(proc)
@@ -194,6 +209,15 @@ def verify(home, tls):
         limited(site, "/api/v2/conversations/hidden/attachments", 401)
         assert site.request("/api/v2/capabilities") == caps
         assert (home / "funfleet.team.sqlite").stat().st_mode & 0o077 == 0
+    # Check the installed build's capability flags only. No model calls.
+    gateway_key = secret()
+    with service(
+        home, ["hub"], dict(env, FUNFLEET_TEAM_MODEL_KEY=gateway_key), log
+    ) as proc:
+        ready(proc)
+        assert site.request("/api/v2/capabilities") == dict(
+            caps, discussion=True, engines=["codex", "chat"]
+        )
     logs = "".join(
         p.read_text()
         for p in [log, tls.ca.parent / "access.log", tls.ca.parent / "error.log"]
@@ -202,12 +226,13 @@ def verify(home, tls):
         env["FUNFLEET_TOKEN"],
         env["FUNFLEET_OIDC_CLIENT_SECRET"],
         env["FUNFLEET_TEAM_BOOTSTRAP"],
+        gateway_key,
         flow,
         state,
     ):
         assert item not in logs
     print(
-        "Team release: 8820, restricted HTTPS, secure OIDC start/cancel, old routes denied, packaged channels and IP limits verified",
+        "Team release: 8820, restricted HTTPS, secure OIDC start/cancel, dedicated model key, old routes denied, packaged channels and IP limits verified",
         flush=True,
     )
     return site, env, caps

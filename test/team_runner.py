@@ -269,6 +269,7 @@ def run(suite, binary, bootstrap):
             assert result.returncode != 0 and token.encode() not in result.stderr
 
         rejected(FUNFLEET_TOKEN=suite.owner)
+        rejected(FUNFLEET_TEAM_MODEL_KEY="hub-only-fixture")
         rejected(FUNFLEET_WRITE_IMAGE="latest")
         rejected(FUNFLEET_TEAM_MACHINE="wrong-resource")
         with subprocess.Popen(args, cwd=suite.root, env=env) as runner:
