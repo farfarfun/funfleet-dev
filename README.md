@@ -4,9 +4,11 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 
 [安装与恢复](docs/project/project-governance/008-release.md) · [发布记录与摘要](docs/project/project-governance/009-personal-release.md) · [验收状态与未验证项](docs/001-overview.md)
 
-## 团队协作开发版
+## 团队协作预发布版
 
-`development/team-collaboration` 包含受邀账号、独立项目和 Agent、Skill 管理、多人群聊、审批执行以及微信、钉钉、Telegram 入口。团队功能默认关闭。当前正式包及 FunDeploy 安装项仍为个人版。试用前请核对[隔离验证范围和限制](docs/project/project-governance/011-team-evidence.md)，使用独立测试站点。
+[v0.2.0-rc.1 预发布下载](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0-rc.1)包含 Casdoor 受邀账号、项目、独立 Agent、Skill、多人群聊和受审批的执行任务。真人和 Agent 共用 FunFleet 群。微信小程序、钉钉工作台、Telegram 和 Web 可以作为同一群的不同入口。角色可跨项目复用，每个项目独立限制技能和操作。含访客的群使用单独审核的访客说明。
+
+团队功能默认关闭。请使用独立的受限测试站点，升级团队库前先做备份。真实统一登录、团队模型、三种 IM 测试应用和手机真机仍待联调。当前正式包及 FunDeploy 安装项仍为个人版。下载前请核对[被测版本、摘要与限制](docs/project/project-governance/012-rc.md)。下方的共享令牌和个人机器配置只适用于可信个人环境。
 
 [启用单 Hub 和 Casdoor](docs/010-team-setup.md) · [渠道配对与投递](docs/008-channels-integration.md) · [团队库备份和恢复](docs/009-team-operations.md)
 
