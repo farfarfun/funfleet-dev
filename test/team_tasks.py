@@ -203,6 +203,9 @@ def run(suite):
     internal = ROOMS + "/" + request["recipient"]
     private = bob.call("GET", internal + "/messages")["messages"]
     assert len(private) == 1 and private[0]["task_state"] == "completed"
+    card = internal + "/messages/" + private[0]["id"]
+    alice.call("PATCH", card, {"version": private[0]["version"], "text": "forged"}, 403)
+    alice.call("DELETE", card + f"?version={private[0]['version']}", status=403)
     assert "private" not in json.dumps(private)
     snapshot = alice.call("GET", internal)
     invitation = alice.call(

@@ -137,9 +137,9 @@ def new_directory(path: Path) -> Path:
     return private(path, directory=True)
 
 
-def init_key(path: Path) -> None:
-    create_file(path, secrets.token_bytes(32))
-    sync_directory(path.parent)
+def init_key(key_file: Path) -> None:
+    create_file(key_file, secrets.token_bytes(32))
+    sync_directory(key_file.parent)
 
 
 def key_bytes(path: Path) -> bytes:

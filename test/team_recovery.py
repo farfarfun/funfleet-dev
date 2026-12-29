@@ -205,7 +205,7 @@ def rotated(suite: Suite) -> None:
             "FUNFLEET_TEAM_LEGACY_GRANTS",
             "FUNFLEET_NAMESPACES",
             "FUNFLEET_CHANNELS",
-        } or variable.startswith("FUNFLEET_TEAM_MODEL"):
+        } or variable.startswith(("FUNFLEET_TEAM_MODEL", "FUNFLEET_CHANNEL_")):
             del suite.env[variable]
     suite.issuer.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     suite.issuer.kid = "fixture-rotated"
@@ -269,6 +269,12 @@ def exercise(suite: Suite, root: Path) -> None:
         "POST",
         API + "/projects/" + project + "/resources",
         {"machine": "dr-machine", "root": "/srv/recovery", "actions": ["read"]},
+    )
+    machine = {"machine": "dr-machine", "root": "/srv/recovery"}
+    credential = {"Authorization": "Bearer " + resource["token"]}
+    assert (
+        suite.anon.call("POST", API + "/runner/team/claim", machine, headers=credential)
+        is None
     )
     group = alice.call(
         "POST",
@@ -400,10 +406,7 @@ def exercise(suite: Suite, root: Path) -> None:
         headers={"Authorization": "Bearer " + suite.env["FUNFLEET_TOKEN"]},
     )
     suite.anon.call(
-        "GET",
-        ROOMS,
-        status=401,
-        headers={"Authorization": "Bearer " + resource["token"]},
+        "POST", API + "/runner/team/claim", machine, status=401, headers=credential
     )
     for subject, token in [("bob", None), ("not-approved", invite)]:
         denied = type(suite.anon)(suite)
