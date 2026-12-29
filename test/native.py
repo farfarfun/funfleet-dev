@@ -16,6 +16,8 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from codex_tools import peer_call
+
 
 def sample_png():
     def chunk(kind, data):
@@ -187,22 +189,7 @@ class Model(BaseHTTPRequestHandler):
                     else:
                         print("peer error categories", [word for word in ("approval","denied","blocked","permission","rejected","unavailable","invalid","timeout","cancel","failed","not found","policy","disabled") if word in str(outputs).lower()],flush=True)
                 else:
-                    found = [i for i in request["input"] if i.get("type")=="tool_search_output"]
-                    catalog = request["tools"] + [t for i in found for t in i["tools"]]
-                    names = [(t.get("name") if t.get("type")=="namespace" else None, f.get("name",""))
-                             for t in catalog for f in t.get("tools",[t])]
-                    peer = next((entry for entry in names if entry[1].endswith(tool)),None)
-                    if peer:
-                        namespace,name = peer
-                        item = dict(type="function_call",id="fc_peer",call_id="call_peer",
-                                    name=name,arguments=json.dumps(arguments),status="completed")
-                        if namespace:
-                            item["namespace"] = namespace
-                    elif not found and any(t["type"]=="tool_search" for t in catalog):
-                        item = dict(type="tool_search_call",id="ts_peer",call_id="find_peer",
-                                    execution="client",arguments=dict(query=tool),status="completed")
-                    else:
-                        print("available tools",names,flush=True)
+                    item = peer_call(request, tool, arguments)
             if answer=="first segment":
                 event("response.output_item.added", output_index=0,item=dict(item,content=[]))
                 event("response.output_text.delta",item_id="msg_1",output_index=0,content_index=0,delta="first segment")

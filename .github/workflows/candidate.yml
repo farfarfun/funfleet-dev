@@ -13,6 +13,7 @@ on:
       - 'test/writes.py'
       - 'test/browser-writes.cjs'
       - 'test/candidate_online.*'
+      - 'test/codex_tools.py'
       - '.github/workflows/online.yml'
       - 'docs/project/project-governance/008-release.md'
   workflow_dispatch:
@@ -103,6 +104,7 @@ jobs:
           echo "FUNFLEET_HOME=$RUNNER_TEMP/installed" >> "$GITHUB_ENV"
       - run: bash scripts/release_https.sh
       - name: Install from a clean host and verify the archived image
+        id: install
         run: |
           cmp scripts/artifacts.py "$RUNNER_TEMP/candidate/artifacts.py"
           cmp scripts/release_install.py "$RUNNER_TEMP/candidate/release_install.py"
@@ -113,7 +115,13 @@ jobs:
           echo "FUNFLEET_TEST_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Verify installation, HTTPS, recovery and rollback
         run: python3 test/release.py
+      - name: Rehearse browser and REST checks without provider credentials
+        if: always() && !cancelled() && steps.install.outcome == 'success'
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/agents/node_modules" CHROME_BIN="$(command -v google-chrome)"
+          python3 test/candidate_online.py
       - name: Verify the same installed binary against its offline write image
+        if: always() && !cancelled() && steps.install.outcome == 'success'
         run: |
           mkdir -p target/debug
           ln -s "$FUNFLEET_HOME/current/funfleet" target/debug/funfleet

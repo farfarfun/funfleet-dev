@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from codex_tools import peer_call
 from release_https import Endpoint, temporary_https
 
 FLEET = "/api/v1/fleet"
@@ -50,6 +51,14 @@ class Loopback(BaseHTTPRequestHandler):
             "id": "msg_1",
             "content": [{"type": "output_text", "text": "loopback-ok", "annotations": []}],
         }
+        if b"release-only peer check" in payload:
+            request = json.loads(payload)
+            results = [i for i in request["input"] if i.get("type") == "function_call_output"
+                       and i.get("call_id") == "call_peer"]
+            if not results:
+                item = peer_call(request, "list_peers", {"includeInactive": True})
+            elif "sessions" not in str(results) or "caller" not in str(results):
+                raise AssertionError("MCP did not reach the HTTPS Hub")
         response = {"id": "resp_1", "object": "response", "status": "in_progress"}
         emit("response.created", response=response)
         emit("response.output_item.done", output_index=0, item=item)
@@ -225,6 +234,7 @@ stream_max_retries = 0
         "FUNFLEET_RUNNER_TOKEN": node,
         "FUNFLEET_URL": site.tls.url,
         "FUNFLEET_PROJECT": "1",
+        "FUNFLEET_PEERS": "1",
         "HOME": str(machine),
         "PATH": os.environ["PATH"],
         "CODEX_HOME": str(codex),
@@ -264,12 +274,12 @@ stream_max_retries = 0
         yield codex
 
 
-def turn(site: Site, owner: str, thread: str | None = None) -> dict:
+def turn(site: Site, owner: str, thread: str | None = None, *, prompt="release-only") -> dict:
     task: dict = {
         "id": str(uuid.uuid4()),
         "agent": "codex",
         "machine": "alpha",
-        "prompt": "release-only",
+        "prompt": prompt,
     }
     if thread:
         task["thread"] = thread
@@ -352,6 +362,10 @@ def verify(temp: Path, port: int) -> None:
             site.sse(jwt, node)
             with runner(fresh, site, temp / "clean", port, owner, node):
                 assert site.request("/api/v1/runner", node)["status"]["online"]
+                peer = turn(site, owner, prompt="release-only peer check")
+                assert (peer["state"], peer["output"]) == ("done", "loopback-ok")
+                assert any("list_peers" in tool["title"] for tool in peer["tools"])
+                print("Codex MCP list_peers verified through the private CA", flush=True)
         print(
             "001/002/007/008/117 clean installation, TLS, ACL, login, SSE replay and registration passed",
             flush=True,
