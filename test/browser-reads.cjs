@@ -189,8 +189,15 @@ async function check(){
     assert.equal(continued.id,reply.id);
     assert.equal(continued.resume,native);
     await api('poll',{...poll,report:{id:continued.id,success:true,output:'CLI answer',resume:native}},runner);
+    // Flutter renders selectable replies as disabled textboxes, without DOM text.
+    const snapshot=reader.waitForResponse(res=>new URL(res.url()).searchParams.get('thread')===delivery.id
+      && new URL(res.url()).pathname==='/api/v1/fleet' && res.ok());
     await reader.getByRole('button',{name:'刷新',exact:true}).click();
-    await reader.getByText('CLI answer',{exact:true}).first().waitFor();
+    const turns=(await (await snapshot).json()).messages;
+    assert.deepEqual(turns.map(m=>m.id),[continued.id,delivery.id]);
+    assert.equal(turns[0].output,'CLI answer');
+    await reader.getByRole('group',{name:'done',exact:true}).waitFor();
+    await reader.getByRole('group',{name:/large.txt done/}).waitFor();
     console.log('Chromium saw the CLI continuation of its Web session');
     console.log('Hub, Chromium and Firefox synchronized receipts; private context replay preserved manual unread');
   }catch(error){

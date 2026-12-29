@@ -19,6 +19,24 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 
 每台机器使用不同的随机令牌，在 Hub 的 FUNFLEET_RUNNERS JSON 对象中添加机器名与令牌。远端 Runner 需设置 FUNFLEET_URL 为指向 Hub 的可信 HTTPS 反向代理地址。不要把工作目录当作安全沙箱。提示和结果保存在 Hub 当前目录的 funfleet.sqlite，需保护文件及备份。
 
+## 从命令行启动和恢复 Codex
+
+在执行机使用控制台登录凭据和本机 `FUNFLEET_RUNNER_TOKEN`。工作目录填写 Runner 登记的别名。下列交互命令需要终端，输入 `/exit` 交回控制权。
+
+    ./funfleet codex --dir default --model gpt-5.4 --effort high
+    ./funfleet codex resume --last
+    ./funfleet codex resume --last --all
+    ./funfleet codex resume <原生线程UUID>
+
+`--last` 选择默认目录最新一轮所在的会话，`--all` 扩展至同一台机器的全部目录。按 ID 恢复使用 Codex 原生 UUID。已有 FunFleet 会话 ID 则用 `./funfleet resume <会话ID>`。
+
+脚本使用末尾的 `--json`。单独使用时返回 sessionId，新建的空会话等待首条消息。配合 `--prompt` 时返回轮次 id 和会话 thread，表示 Hub 已接收任务。执行结果在控制台查看。
+
+    ./funfleet codex --dir default --prompt "检查仓库状态" --json
+    ./funfleet codex resume --last --prompt "解释差异" --json
+
+退出码 0 表示请求成功或终端正常退出，2 表示参数、身份或目标不可用，3 表示冲突，4 表示网络、超时或服务异常。请求超时后先在控制台核对会话，重新运行新建命令会使用新的请求键。
+
 ## 仅运行 Codex
 
 在 Hub 和每个 Runner 启动前分别设置 `FUNFLEET_CODEX_ONLY=1`，重启生效。请先等待正在执行的其他引擎退出。Hub 只向页面和调度器提供 Codex 能力，混装旧 Runner 的多引擎配额查询会停用。Runner 启动时只探测 Codex，未找到时拒绝启动。`funfleet doctor` 仍会调用各已配置引擎的版本命令，用于排查安装情况。
