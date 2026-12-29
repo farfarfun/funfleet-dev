@@ -767,6 +767,8 @@ else:
         transcript=f"/api/sessions/{root}/messages"
         window=api(transcript)
         assert window["page"]["readThroughRevision"]==rev
+        assert window["page"]["totalCount"]==4
+        assert window["page"]["nextAfterSeq"] is window["page"]["nextAfterAt"] is None
         user,call_row,result_row,reply=window["messages"]
         tool=call_row["content"]["content"]["data"]
         result_data=result_row["content"]["content"]["data"]
@@ -782,7 +784,17 @@ else:
         assert api(transcript+start)["page"]["readThroughRevision"]==rev
         cap=f'&untilAt={user["invokedAt"]}&untilSeq={user["seq"]}'
         assert "readThroughRevision" not in api(transcript+start+cap)["page"]
-        assert "readThroughRevision" not in api(transcript+"?afterAt=0&afterSeq=0&limit=1")["page"]
+        partial=api(transcript+"?afterAt=0&afterSeq=1&limit=1")["page"]
+        assert "readThroughRevision" not in partial and partial["hasMore"]
+        assert partial["totalCount"]==4 and partial["nextAfterSeq"]==user["seq"]
+        assert partial["nextBeforeSeq"] is partial["nextBeforeAt"] is None
+        end=f'?afterAt={reply["createdAt"]}&afterSeq={reply["seq"]}'
+        empty=api(transcript+end)
+        assert empty["messages"]==[] and not empty["page"]["hasMore"]
+        assert empty["page"]["nextAfterSeq"]==reply["seq"] and empty["page"]["readThroughRevision"]==rev
+        gap=api(transcript+"?afterAt=0&afterSeq=1&untilAt=1&untilSeq=2")
+        assert gap["messages"]==[] and gap["page"]["nextAfterAt"]==1 and gap["page"]["nextAfterSeq"]==2
+        assert "readThroughRevision" not in gap["page"]
         assert "readThroughRevision" not in api(transcript+f'?beforeAt={reply["createdAt"]}&beforeSeq={reply["seq"]}')["page"]
         assert api("fleet?thread="+root+"&before=999")["page"] is None
         def mark(body):
@@ -3145,7 +3157,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         catch_up=f'?limit=2&afterSeq={page["nextBeforeSeq"]}&afterAt={page["nextBeforeAt"]}&epoch={page["epoch"]}'
         bounded=api(messages_url+catch_up+f'&untilSeq={page["snapshotHeadSeq"]}&untilAt={page["snapshotHeadAt"]}',peers)
         assert bounded["page"]["direction"]=="after" and len(bounded["messages"])==2 and not bounded["page"]["hasMore"]
-        for query in ("limit=201","beforeSeq=1","untilSeq=1&untilAt=1","epoch=2","afterAt=1&afterSeq=1&beforeAt=2&beforeSeq=2"):
+        for query in ("limit=201","beforeSeq=1","untilSeq=1&untilAt=1","epoch=2","afterAt=1&afterSeq=1&beforeAt=2&beforeSeq=2",
+                      "afterAt=0&afterSeq=0","beforeAt=-1&beforeSeq=1","afterAt=1&afterSeq=1&untilAt=1&untilSeq=-1"):
             try:
                 api(messages_url+"?"+query,peers)
                 raise AssertionError("invalid cursor accepted")
@@ -3164,6 +3177,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert not queued_state()["queuedLocalIds"]
         reset=api(messages_url+catch_up,peers)
         assert reset["page"]["reset"] and reset["page"]["direction"]=="latest"
+        assert reset["page"]["nextAfterAt"] is None and reset["page"]["totalCount"]==page["totalCount"]-1
         assert all(m["localId"]!="pending" for m in reset["messages"])
         consumed=api(messages_url+"/"+target_id,peers,method="DELETE")
         assert consumed["status"]=="invoked" and consumed["message"]["id"]==target_id
