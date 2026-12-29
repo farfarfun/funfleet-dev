@@ -53,7 +53,10 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/approval" --no-audit --no-fund @opencode/cli@2.6.7
           FUNFLEET_TEST_PERMISSIONS=1 PATH="$RUNNER_TEMP/approval/node_modules/.bin:$PATH" python3 test/native.py
-      - run: python3 test/smoke.py
+      - name: Run python3 test/smoke.py with a foreground Supervisor
+        run: |
+          python3 -m pip install -q --target "$RUNNER_TEMP/supervisor" supervisor==4.2.5 setuptools==80.9.0
+          FUNFLEET_TEST_SUPERVISOR="$RUNNER_TEMP/supervisor" python3 test/smoke.py
       - name: Verify Kimi Code ACP with a local Anthropic provider
         run: |
           npm install --prefix "$RUNNER_TEMP/kimi" --no-audit --no-fund @moonshot-ai/kimi-code@2.11.1

@@ -5,6 +5,7 @@ import urllib.parse
 import json
 import os
 import sqlite3
+import sys
 import subprocess
 import tempfile
 import time
@@ -3408,23 +3409,48 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         def registered_roots():
             return next((m["metadata"]["workspaceRoots"] for m in api("/api/machines",peers)["machines"] if m["id"]=="alpha"),[])
         supervised_env=dict(service_env,FUNFLEET_RUNNER_TOKEN=supervisor_key,FUNFLEET_RUNNER_SUPERVISED="1")
-        def foreground():
-            return subprocess.Popen([binary,"runner","start-sync",directory],cwd=directory,env=supervised_env)
-        supervised=foreground()
+        manager=Path(os.environ["FUNFLEET_TEST_SUPERVISOR"])
+        config=Path(directory)/"supervisord.conf"
+        log=Path(directory)/"supervisord.log"
+        config.write_text(f"""[supervisord]
+nodaemon=true
+pidfile={directory}/supervisord.pid
+logfile={log}
+childlogdir={directory}
+[program:runner]
+command={binary} runner start-sync {directory}
+startsecs=0
+autorestart=true
+stopasgroup=true
+""")
+        supervised=subprocess.Popen([sys.executable,"-m","supervisor.supervisord","-c",config],
+            cwd=directory,env=dict(supervised_env,PYTHONPATH=str(manager)))
         try:
             until(lambda:any(m["id"]=="supervised" and m["metadata"]["supervisedRestart"]
                               for m in api("/api/machines",peers)["machines"]))
-            assert api("/api/machines/supervised/restart-runner",peers,{})["message"]
-            assert supervised.wait(timeout=10)==0
-            supervised_env["FUNFLEET_WORKSPACES"]=json.dumps({"replacement":directory})
-            supervised=foreground()
-            until(lambda:any(m["id"]=="supervised" and m["metadata"]["workspaceRoots"]==["default","replacement"] for m in api("/api/machines",peers)["machines"]))
-            time.sleep(2.5)
-            assert supervised.poll() is None
+            def probe(prompt):
+                job=dict(id=str(uuid.uuid4()),machine="supervised",agent="codex",prompt=prompt)
+                api("sessions",peers,job)
+                return job["id"]
+            busy=probe("slow")
+            until(lambda:api("fleet?thread="+busy,peers)["messages"][0]["output"]=="slow")
+            restart="/api/machines/supervised/restart-runner"
+            try:
+                api(restart,peers,{})
+                raise AssertionError("accepted restart while busy")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409 and json.load(exc)["code"]=="restart_failed"
+            api("/api/sessions/"+busy+"/abort",peers,{})
+            assert api(restart,peers,{})["message"]
+            until(lambda:log.read_text().count("spawned: 'runner'")==2)
+            assert "exit status 0" in log.read_text()
+            replacement=probe("after-restart")
+            until(lambda:api("fleet?thread="+replacement,peers)["messages"][0]["state"]=="done")
+            assert api("fleet?thread="+replacement,peers)["messages"][0]["output"]=="after-restart"
+            assert log.read_text().count("spawned: 'runner'")==2
         finally:
-            if supervised.poll() is None:
-                supervised.terminate()
-                supervised.wait(timeout=5)
+            supervised.terminate()
+            supervised.wait(timeout=15)
         for flags in [("--workspace-root",),("--workspace-root=",),("--workspace-root","--unknown"),
                       ("--workspace-root","missing-folder"),("--workspace-root","funfleet.sqlite"),(directory,"--workspace-root",directory)]:
             rejected=subprocess.run([binary,"runner","start",*flags],cwd=directory,env=service_env,capture_output=True,timeout=5)
