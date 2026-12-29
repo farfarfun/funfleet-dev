@@ -159,7 +159,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 新增空闲 OpenCode 会话 set-mode 编号或前缀 default|plan 及 POST permission-mode，新 Runner 下轮派发时要求 ACP 声明 build 或 plan，保留工具审批。运行中拒绝切换，其余高权限模式未开放。新增运行器在线及能力检查和 Flutter 切换菜单，52361258063 的 Flutter 测试通过菜单与切换结果，52360828919 的 smoke 通过 CLI 前缀、ACP 模式设置与拒绝运行中切换，同次真实 OpenCode 恢复会话通过 plan 切换。52363275957 的 smoke 通过恢复 default 后 ACP build 派发及工具拒绝。
 
-036、072、118 新增空闲 Copilot 的 POST /api/sessions/{id}/copilot-agent-mode，支持 plan、interactive 和旧 fleet 映射为 interactive。下轮计划模式通过 --mode plan 启动，旧 Runner 不领取指定模式任务。52419094911 的 Flutter 测试已通过菜单切换，同轮真实 Copilot CLI 已通过两轮续聊和 fleet 别名恢复，模型实际收到计划指令与旧 Runner 隔离待验证，未开放 autopilot。
+036、072、118 新增空闲 Copilot 的 POST /api/sessions/{id}/copilot-agent-mode，支持 plan、interactive 和旧 fleet 映射为 interactive。下轮计划模式通过 --mode plan 启动，旧 Runner 不领取指定模式任务。52419094911 的 Flutter 测试已通过菜单切换，同轮真实 Copilot CLI 已通过两轮续聊和 fleet 别名恢复，52419444330 的冒烟通过旧 Runner 隔离、忙时拒绝与计划模式拒绝协作写入。该轮真实 CLI 虽接受启动参数，回环模型未检测到计划指令。新增恢复后按 ACP 声明切换模式并单独发送本轮计划指令，三轮回环待验，不能替代文件权限控制，未开放 autopilot。
 
 036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
 

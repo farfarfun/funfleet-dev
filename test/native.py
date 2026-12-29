@@ -88,6 +88,10 @@ class Model(BaseHTTPRequestHandler):
             answer="skill expanded" if "skill-body-marker" in text else "unexpanded skill"
         if "prompt-turn-two" in text:
             answer = "history-ok" if "ack-turn-one" in text else "history-missing"
+        if "copilot-interactive-again" in text:
+            messages=json.loads(text)["messages"]
+            current=next(m for m in reversed(messages) if m["role"]=="user")
+            answer="interactive-ok" if "history-ok" in text and "Plan mode for this turn" not in str(current) else "unexpected mode"
         if "prompt-turn-two" in text and "omit-on-fork" in text:
             answer="unexpected later turn"
         if "native-steer-instruction" in text:
@@ -534,7 +538,10 @@ context_window = 200000
         if acp_agent:
             assert acp_agent in machine["agents"],machine
             root=str(uuid.uuid4())
-            for prompt,expected in [("prompt-turn-one","ack-turn-one"),("prompt-turn-two","history-ok")]:
+            turns=[("prompt-turn-one","ack-turn-one"),("prompt-turn-two","history-ok")]
+            if acp_agent=="copilot":
+                turns.append(("copilot-interactive-again","interactive-ok"))
+            for prompt,expected in turns:
                 task=dict(id=root,machine="test",agent=acp_agent,prompt=prompt)
                 if acp_agent=="kimi" and prompt=="prompt-turn-one":
                     task.update(prompt=prompt+" native-image-required",files=[
@@ -544,7 +551,7 @@ context_window = 200000
                     task["model"]="auto"
                 if acp_agent=="copilot":
                     task["model"]="loopback/claude-sonnet-4-6"
-                if prompt=="prompt-turn-two":
+                if prompt!="prompt-turn-one":
                     task.update(id=str(uuid.uuid4()),thread=root)
                 api("sessions",task)
                 result=wait_for(lambda:next((s for s in api("fleet")["sessions"]
@@ -556,7 +563,7 @@ context_window = 200000
                     break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
-                if acp_agent=="copilot":
+                if acp_agent=="copilot" and prompt!="copilot-interactive-again":
                     if prompt=="prompt-turn-two":
                         assert claude_plan_observed.is_set(), "Copilot did not send plan mode instructions"
                     route=f"/api/sessions/{root}/copilot-agent-mode"
