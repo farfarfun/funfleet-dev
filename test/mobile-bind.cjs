@@ -48,7 +48,14 @@ async function bind() {
 - tapOn:
     text: "Open"
     optional: true
-- extendedWaitUntil:
+${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoard still shows the prompt.
+- runFlow:
+    when:
+      visible: "(?s).*Open in .*Funfleet Client.*"
+    commands:
+      - tapOn:
+          point: "68%,54%"
+`}- extendedWaitUntil:
     visible: "(?s).*127[.]0[.]0[.]1:${tls.address().port}.*"
     timeout: 30000
 - tapOn: "填入配对码"

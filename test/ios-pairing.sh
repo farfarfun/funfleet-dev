@@ -45,6 +45,13 @@ appId: $bundle
     text: "Open"
     optional: true
     retryTapIfNoChange: true
+# iOS 26 can report a successful accessibility tap while SpringBoard still shows the prompt.
+- runFlow:
+    when:
+      visible: "(?s).*Open in .*Funfleet Client.*"
+    commands:
+      - tapOn:
+          point: "68%,54%"
 - extendedWaitUntil:
     visible: "(?s).*${mode/cold/hub}[.]example.*"
     timeout: 90000
