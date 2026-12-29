@@ -402,6 +402,18 @@ def verify_opencode(tmp, env):
     assert catalog["success"] and {"modelId":"anthropic/claude-sonnet-4-6"} in catalog["availableModels"]
     assert all(set(m)=={"modelId"} for m in catalog["availableModels"])
     assert api(f"/api/sessions/{root}/opencode-models")==catalog
+    variants="/api/machines/test/opencode-model-variants?cwd="
+    try:
+        api(variants+"../private")
+        raise AssertionError("variant query accepted unknown workspace")
+    except urllib.error.HTTPError as exc:
+        assert exc.code==400
+    options=api(variants+"default")
+    assert options["success"] and options["variants"]
+    assert all(isinstance(v,str) for values in options["variants"].values() for v in values)
+    assert api(variants+"default")==options
+    assert api(models+"?cwd=default")==catalog
+    print("OpenCode variant model count",len(options["variants"]),flush=True)
     print("OpenCode model count",len(catalog["availableModels"]),flush=True)
     assert api(f"/api/sessions/{root}/permission-mode",dict(mode="plan"))["ok"]
     api("sessions",dict(id=str(uuid.uuid4()),thread=root,machine="test",agent="opencode",prompt="prompt-turn-two"))
