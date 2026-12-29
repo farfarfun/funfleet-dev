@@ -129,12 +129,9 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
 `);
             await runFlow('file.yaml');
             assert.equal(submitted,false,ext+' share must stay local');
-            return uri;
         }
-        const uri=await shareFile('png','image/png');
-        const second=await mediaFile('png');
-        execFileSync('adb',['shell','am','start','-W','-a','android.intent.action.SEND_MULTIPLE','-t','image/png',
-            '--es','fixture',uri,'-d',second,'--grant-read-uri-permission','-n',bundle+'/.MainActivity']);
+        await shareFile('png','image/png');
+        execFileSync('adb',['shell','am','start','-W','-n','com.farfarfun.sender/.ShareActivity']);
         writeFileSync('multiple.yaml',`appId: ${bundle}
 ---
 - extendedWaitUntil:
@@ -184,6 +181,7 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
                 assert.equal(task.prompt,android?'manual-share-123':'mobile123');
                 if(android) {
                     assert.deepEqual(task.files.map(f=>f.name),['shared.png','shared-1.png','shared-2.png','shared.jpg','shared.txt']);
+                    assert.deepEqual(task.files.slice(0,3).map(f=>Buffer.from(f.data,'base64').readUInt32BE(16)),[1,2,3]);
                     assert.deepEqual(Buffer.from(task.files[3].data,'base64'),readFileSync('sample.jpg'));
                     assert.equal(Buffer.from(task.files[4].data,'base64').toString(),'仅本地文本附件');
                 }

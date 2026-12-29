@@ -67,16 +67,11 @@ done
 
 # The preview APK was already uploaded. Only this disposable build trusts the test CA.
 (source test/pairing-ca.sh)
-# adb cannot encode an ArrayList<Uri>. Only the test APK assembles the two
-# shell-granted MediaStore URIs into Android's EXTRA_STREAM and ClipData.
-host=mobile/android/app/src/main/kotlin/com/farfarfun/funfleet_client/MainActivity.kt
-sed -i '/^        super.onNewIntent(intent)/i\
-        if (intent.action == Intent.ACTION_SEND_MULTIPLE && intent.hasExtra("fixture")) {\
-            val first = Uri.parse(requireNotNull(intent.getStringExtra("fixture")))\
-            val second = requireNotNull(intent.data)\
-            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(first, second))\
-            intent.clipData = android.content.ClipData.newRawUri("duplicate", first)\
-        }' "$host"
+# The sender owns its MediaStore files and shares them across application UIDs.
+cp -R test/android-sender mobile/android/sender
+echo 'include(":sender")' >> mobile/android/settings.gradle.kts
+(cd mobile/android && ./gradlew :sender:assembleDebug)
+adb install -r mobile/build/sender/outputs/apk/debug/sender-debug.apk
 cat > mobile/lib/pairing_test.dart <<EOF_DART
 import 'dart:convert';
 import 'dart:io';
