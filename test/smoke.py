@@ -43,6 +43,53 @@ def until(condition):
     raise AssertionError("condition timed out")
 
 
+def check_codex_cli(root,poll):
+    import pty, socket
+    env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNER_TOKEN=node)
+    def cli(*args,code=0,config=env):
+        result=subprocess.run([binary,"codex",*args],env=config,cwd=root,capture_output=True,
+                              text=True,stdin=subprocess.DEVNULL,timeout=12)
+        assert result.returncode==code,(args,result.returncode,result.stderr)
+        if code:
+            assert not result.stdout
+        return result.stdout
+    assert "--last" in cli("--help",config={})
+    cli(code=2)
+    cli("--json",config={"FUNFLEET_TOKEN":admin},code=2)
+    cli("--dir","outside","--json",code=2)
+    cli("resume","--all","--json",code=2)
+    cli("--model","one","--model","two","--json",code=2)
+    with socket.socket() as silent:
+        silent.bind(("127.0.0.1",0))
+        silent.listen()
+        cli("--json",config=dict(env,FUNFLEET_URL=f"http://127.0.0.1:{silent.getsockname()[1]}"),code=4)
+    assert api("poll",node,poll) is None
+    receipt=json.loads(cli("--dir","docs","--model","gpt-5.4","--effort","high","--prompt","from CLI","--json"))
+    job=api("poll",node,poll)
+    assert job["id"]==receipt["id"] and job["prompt"]=="from CLI"
+    assert (job["workspace"],job["model"],job["effort"])==("docs","gpt-5.4","high")
+    native=str(uuid.uuid4())
+    report=dict(id=job["id"],success=True,resume=native,output="done")
+    assert api("poll",node,dict(poll,report=report)) is None
+    sid=receipt["thread"]
+    assert json.loads(cli("resume",native,"--json"))=={"sessionId":sid}
+    assert json.loads(cli("resume","--last","--all","--json"))=={"sessionId":sid}
+    master,slave=pty.openpty()
+    try:
+        os.write(master,b"/exit\n")
+        result=subprocess.run([binary,"codex","resume",native],stdin=slave,stdout=slave,
+                              stderr=subprocess.PIPE,cwd=root,env=env,timeout=12)
+        assert result.returncode==0 and sid.encode() in result.stderr and b"Terminal connected" in result.stderr
+    finally:
+        os.close(slave)
+        os.close(master)
+    follow=json.loads(cli("resume",native,"--prompt","next","--json"))
+    cli("resume",native,"--json",code=3)
+    job=api("poll",node,poll)
+    assert job["id"]==follow["id"] and follow["thread"]==sid and job["resume"]==native
+    assert api("poll",node,dict(poll,report=dict(report,id=job["id"]))) is None
+
+
 def check_codex_sessions(root):
     env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNERS=json.dumps({"alpha":node,"beta":other}))
     auth={"x-funfleet-runner":node,"idempotency-key":str(uuid.uuid4())}
@@ -104,6 +151,7 @@ def check_codex_sessions(root):
                 reject(409,"codex/resume?native="+native)
                 assert api("poll",node,dict(poll,workspaces=["default"])) is None
                 reject(409,"codex/resume?last=true&all=true")
+            check_codex_cli(root,poll)
         finally:
             process.terminate()
 

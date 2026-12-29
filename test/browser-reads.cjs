@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {chromium,firefox}=require('playwright-core');
-const {spawn}=require('node:child_process');
+const {spawn,execFileSync}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
 const {mkdtempSync,symlinkSync,rmSync,readFileSync}=require('node:fs');
 const {tmpdir}=require('node:os');
@@ -179,6 +179,19 @@ async function check(){
     assert.equal(delivery.files[0].name,'large.txt');
     assert.ok(Buffer.from(delivery.files[0].data,'base64').equals(payload));
     console.log('Chromium 9 MiB first-message upload verified at Runner poll');
+    const native=randomUUID();
+    await api('poll',{...poll,report:{id:delivery.id,success:true,output:'web answer',resume:native}},runner);
+    const reply=JSON.parse(execFileSync(resolve('target/debug/funfleet'),
+      ['codex','resume',native,'--prompt','continued in CLI','--json'],
+      {env:{FUNFLEET_TOKEN:user,FUNFLEET_RUNNER_TOKEN:runner},timeout:15000}));
+    assert.equal(reply.thread,delivery.id);
+    const continued=await api('poll',poll,runner);
+    assert.equal(continued.id,reply.id);
+    assert.equal(continued.resume,native);
+    await api('poll',{...poll,report:{id:continued.id,success:true,output:'CLI answer',resume:native}},runner);
+    await reader.getByRole('button',{name:'刷新',exact:true}).click();
+    await reader.getByText('CLI answer',{exact:true}).first().waitFor();
+    console.log('Chromium saw the CLI continuation of its Web session');
     console.log('Hub, Chromium and Firefox synchronized receipts; private context replay preserved manual unread');
   }catch(error){
     for(const page of pages)console.error((await page.locator('body').ariaSnapshot()).replaceAll(user,'[redacted]').slice(0,1500));
