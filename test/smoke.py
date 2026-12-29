@@ -263,9 +263,16 @@ else:
         import threading
         from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
         translated_inputs=[]
+        bot_notices=[]
         recordings=[]
         class Translator(BaseHTTPRequestHandler):
             def do_POST(self):
+                if self.path=="/bot"+bot_token+"/sendMessage":
+                    bot_notices.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'{"ok":true}')
+                    return
                 if self.path.startswith("/speech/"):
                     provider=urllib.parse.urlsplit(self.path).path.split("/")[-1]
                     raw=self.rfile.read(int(self.headers["Content-Length"]))
@@ -322,6 +329,8 @@ else:
             "TELEGRAM_BOT_TOKEN":bot_token,
             "FUNFLEET_TELEGRAM_WEBHOOK_SECRET":uuid.uuid4().hex,
             "FUNFLEET_TELEGRAM_APPROVALS":"1",
+            "FUNFLEET_TELEGRAM_NOTIFICATIONS":"1",
+            "FUNFLEET_TELEGRAM_LOCAL_PORT":str(translator.server_port),
             "FUNFLEET_TELEGRAM_WEBAPP_URL":"https://hub.example/",
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
             "CF_ACCESS_ALLOWED_EMAILS":"owner@example.com","CF_ACCESS_JWKS":json.dumps(keyset),
@@ -626,6 +635,13 @@ else:
             query={"id":str(number),"from":dict(id=identity,is_bot=False),"data":data,
                    "message":{"chat":dict(chat,id=identity),"from":dict(id=99,is_bot=True)}}
             return api(hook,"unused",dict(update_id=number,callback_query=query),headers=hook_headers)
+        def notices(number,identity=12345,enabled=True,age=0):
+            message={"chat":dict(chat,id=identity),"from":dict(id=identity,is_bot=False),
+                     "date":int(time.time())-age,"text":"/notify_on" if enabled else "/notify_off"}
+            return api(hook,"unused",dict(update_id=number,message=message),headers=hook_headers)
+        assert notices(130,age=300)=={}
+        assert "开启" in notices(131)["text"] and notices(131)=={}
+        assert "开启" in notices(132,12346)["text"]
         for number,question in [(120,True),(121,False)]:
             ask=dict(key=str(uuid.uuid4()),details='{"targetUnspecified":true,"title":"hidden fixture"}',question=question)
             progress=dict(poll,busy=True,progress=dict(id=task["id"],output="",ask=ask))
@@ -658,6 +674,12 @@ else:
             assert callback(number+5,data)=={}
             assert "失效" in callback(number+6,buttons[1 if allow else 0]["callback_data"])["text"]
             assert api("poll",runner,progress)["allow"]==allow
+        until(lambda:len(bot_notices)>=4)
+        assert len(bot_notices)==4 and all(m["chat_id"]==12345 and m["protect_content"] for m in bot_notices)
+        assert sum("审批" in m["text"] for m in bot_notices)==3
+        assert sum("回答" in m["text"] for m in bot_notices)==1
+        assert all(value not in str(bot_notices) for value in ("fixture",task["id"],bot_token))
+        assert "关闭" in notices(133,enabled=False)["text"]
         assert api("poll",runner,dict(poll,busy=True,progress=dict(id=task["id"],output=""))) is None
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
         service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY"))}
@@ -665,6 +687,9 @@ else:
             cwd=directory, env={**service_keys,"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
         until(lambda: api("fleet")["sessions"][0]["state"] == "done")
+        until(lambda:len(bot_notices)>=5)
+        assert len(bot_notices)==5 and bot_notices[-1]["chat_id"]==12346 and "完成" in bot_notices[-1]["text"]
+        assert "关闭" in notices(134,12346,False)["text"]
         machines_url="/api/machines"
         machine_url=machines_url+"/alpha"
         def machine_details(who=admin):
@@ -2724,6 +2749,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         tenants["peers"]["runners"]["supervised"]=supervisor_key
         tenants["team"]["token"]=uuid.uuid4().hex
         hub_env.pop("FUNFLEET_TELEGRAM_APPROVALS")
+        hub_env.pop("FUNFLEET_TELEGRAM_NOTIFICATIONS")
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
         hub=start_hub()
         assert api(hook,"unused",dict(update_id=1,message=telegram_message),headers=hook_headers)=={}
@@ -2735,7 +2761,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             assert exc.code==401 and json.load(exc)["error"]=="not_bound"
         assert api("/api/bind",data=dict(initData=launch,accessToken=tenants["team"]["token"]))["token"]
         assert "待审批" in telegram_pending(7)
-        assert review(124)=={} and callback(125,"ap:disabled")=={}
+        assert review(124)=={} and callback(125,"ap:disabled")=={} and notices(135)=={}
         assert api("poll",transfer_runner,poll) is None
         handoff=f"/api/sessions/{tree_id}/branch"
         transfer=dict(requestId=str(uuid.uuid4()),workspace="current",agent="codex",instruction="continue elsewhere")
