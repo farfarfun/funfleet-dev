@@ -556,6 +556,24 @@ context_window = 200000
                     break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
+            if acp_agent in ("dsh","kimi","grok","copilot","antigravity"):
+                defaults_url=f"/api/sessions/{root}"
+                field,route=("modelReasoningEffort","model-reasoning-effort") if acp_agent=="dsh" else ("effort","effort")
+                alias='["deepseek","test"]' if acp_agent=="dsh" else "fixture"
+                assert api(defaults_url+"/model",dict(model=alias))["ok"]
+                assert api(defaults_url+"/"+route,{field:"medium"})["ok"]
+                saved=api(defaults_url)["session"]
+                assert saved[field]=="medium" and saved["model"]==alias
+                wrong="effort" if field=="modelReasoningEffort" else "modelReasoningEffort"
+                assert saved.get(wrong) is None
+                try:
+                    api(defaults_url+("/effort" if wrong=="effort" else "/model-reasoning-effort"),{wrong:"high"})
+                    raise AssertionError("accepted mismatched effort field")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==400
+                assert api(defaults_url+"/"+route,{field:None})["ok"]
+                assert api(defaults_url+"/model",dict(model=None))["ok"]
+                assert api(defaults_url)["session"].get(field) is None
             if acp_agent in ("kimi","grok"):
                 catalog=api(f"/api/machines/test/{acp_agent}-models?cwd=default")
                 assert catalog["success"] and {"modelId":"fixture"} in catalog["availableModels"]
@@ -886,6 +904,7 @@ context_window = 200000
                     assert api(pi_route+"/model",dict(model=pi_choice))["ok"]
                     assert api(pi_route+"/effort",dict(effort=task.pop("effort")))["ok"]
                     assert api("fleet?exact="+root)["sessions"][0]["sessionDefaults"]==dict(model=task.pop("model"),effort="medium")
+                    assert api(pi_route)["session"]["effort"]=="medium"
                 if agent=="claude" and expected=="history-ok":
                     claude_plan_observed.clear()
                     config_route=f"/api/sessions/{root}/permission-mode"

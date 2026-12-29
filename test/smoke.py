@@ -1257,6 +1257,7 @@ else:
                 assert api(settings_url+"model",admin,dict(model="legacy"))["ok"]
                 assert api(settings_url+"model-reasoning-effort",admin,dict(modelReasoningEffort="medium"))["ok"]
                 assert api("fleet?exact="+acp_root)["sessions"][0]["sessionDefaults"]==dict(model="legacy",effort="medium")
+                assert api(settings_url.rstrip("/"))["session"]["modelReasoningEffort"]=="medium"
                 assert api(settings_url+"model-reasoning-effort",admin,dict(modelReasoningEffort=None))["ok"]
                 msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow",model=None,effort=None)
             api("sessions", admin, msg)

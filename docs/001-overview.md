@@ -161,13 +161,13 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
 
-118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。新增空闲 Pi 的 model（字符串或 provider、modelId 对象）和独立 effort，OpenCode 的 model 和 model-reasoning-effort。模型与推理强度在下一轮生效，等待回环验证。其他 Agent 和运行中修改未实现。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。 新增 Flutter 会话操作菜单的默认模型和推理强度，Hub 仅对空闲、可恢复、非桌面共享的 Claude 和 Codex 返回 sessionDefaults。52392431677 的 Flutter 已通过清除默认模型与保存 xhigh，冒烟通过空闲时显示、排队时隐藏。
+118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。新增空闲 Pi 的 model（字符串或 provider、modelId 对象）和独立 effort，OpenCode 的 model 和 model-reasoning-effort。模型与推理强度在下一轮生效，等待回环验证。新增 Kimi、Grok、Copilot、Antigravity 的 effort 和 DSH 的 model-reasoning-effort，模型编号支持 DSH 紧凑 JSON 双字符串数组，尚待验证。未覆盖 Cursor、运行中修改及所有厂商特有推理等级。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。 新增 Flutter 会话操作菜单的默认模型和推理强度，Hub 仅对空闲、可恢复、非桌面共享的 Claude 和 Codex 返回 sessionDefaults。52392431677 的 Flutter 已通过清除默认模型与保存 xhigh，冒烟通过空闲时显示、排队时隐藏。
 
 118 新增 Codex 空闲会话 /service-tier，要求在线 Runner 声明 codex_tiers。主动选择 fast 后续聊和自动唤醒可能产生额外费用，standard 清除快速模式。52389004919 全部通过，52390201786 已验证真实 app-server 切换标准模式后保留历史，在线服务层级和计费未验。
 
-118 新增机器与会话 grok-models，在启用项目查询的登记目录使用 grok models，返回模型编号，按工作区缓存 60 秒。52415082577 的 Flutter 已通过选择，真实 CLI 待验证。未覆盖独立工作树、ACP 推理等级及当前模型返回。
+118 新增机器与会话 grok-models，在启用项目查询的登记目录使用 grok models，返回模型编号，按工作区缓存 60 秒。52415082577 的 Flutter 与真实 Grok CLI 回环查询已通过。未覆盖独立工作树、ACP 推理等级及当前模型返回。
 
-118 新增机器与会话 kimi-models，限启用项目查询的 Kimi Runner。从用户主目录执行 kimi provider list --json，只返回模型别名，按机器缓存 60 秒。52415082577 的 Flutter 已通过选择，真实 CLI 待验证。未覆盖旧版 CLI、默认模型和供应商展示。
+118 新增机器与会话 kimi-models，限启用项目查询的 Kimi Runner。从用户主目录执行 kimi provider list --json，只返回模型别名，按机器缓存 60 秒。52415082577 的 Flutter 和 52414604055 的真实 Kimi Code CLI 回环查询已通过。未覆盖旧版 CLI、默认模型和供应商展示。
 
 118 新增机器和会话 opencode-models。机器查询 cwd 只接受登记的工作区别名，要求显式开启项目查询和 FUNFLEET_OPENCODE_MODELS。Runner 使用 opencode models，Hub 仅返回最多 512 个供应商/模型编号，缓存 60 秒。52412334129 的 Flutter 已通过模型选择和发送。52412754742 已通过真实 OpenCode CLI 返回 19 个模型、越界拒绝和会话复读。未覆盖独立工作树、ACP 当前模型和变体查询。
 
