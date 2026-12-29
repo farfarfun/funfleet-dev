@@ -189,13 +189,20 @@ async function check(){
     assert.equal(continued.id,reply.id);
     assert.equal(continued.resume,native);
     await api('poll',{...poll,report:{id:continued.id,success:true,output:'CLI answer',resume:native}},runner);
-    // Flutter renders selectable replies as disabled textboxes, without DOM text.
-    const snapshot=reader.waitForResponse(res=>new URL(res.url()).searchParams.get('thread')===delivery.id
-      && new URL(res.url()).pathname==='/api/v1/fleet' && res.ok());
-    await reader.getByRole('button',{name:'刷新',exact:true}).click();
-    const turns=(await (await snapshot).json()).messages;
+    // The previous snapshot can still be in flight when the CLI report arrives.
+    const [request]=await Promise.all([
+      reader.waitForRequest(req=>{
+        const url=new URL(req.url());
+        return url.pathname==='/api/v1/fleet' && url.searchParams.get('thread')===delivery.id;
+      }),
+      reader.getByRole('button',{name:'刷新',exact:true}).click()
+    ]);
+    const snapshot=await request.response();
+    assert.ok(snapshot?.ok());
+    const turns=(await snapshot.json()).messages;
     assert.deepEqual(turns.map(m=>m.id),[continued.id,delivery.id]);
     assert.equal(turns[0].output,'CLI answer');
+    assert.equal(turns[1].output,'web answer');
     await reader.getByRole('group',{name:'done',exact:true}).waitFor();
     await reader.getByRole('group',{name:/large.txt done/}).waitFor();
     console.log('Chromium saw the CLI continuation of its Web session');
