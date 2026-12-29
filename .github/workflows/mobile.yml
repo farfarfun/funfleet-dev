@@ -50,6 +50,7 @@ jobs:
         working-directory: mobile
         run: |
           cp ../apps/funfleet-client/android-host/MainActivity.kt android/app/src/main/kotlin/com/farfarfun/funfleet_client/MainActivity.kt
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android/app/src/main/AndroidManifest.xml
           sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
           sed -i '/<\/activity>/i\
                     <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />\
@@ -82,6 +83,7 @@ jobs:
         if: matrix.platform == 'ios'
         working-directory: mobile
         run: |
+          /usr/libexec/PlistBuddy -c 'Add :NSMicrophoneUsageDescription string 录制最多一分钟的音频，确认后上传转写到草稿。' ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c 'Add :NSCameraUsageDescription string 扫描用户选择的配对二维码，填入可信的 Hub 地址与配对码。' ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c 'Add :FlutterDeepLinkingEnabled bool false' \
             -c 'Add :CFBundleURLTypes array' -c 'Add :CFBundleURLTypes:0 dict' \

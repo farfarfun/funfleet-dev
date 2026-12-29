@@ -178,7 +178,7 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
     timeout: 30000
 ${android?'':`- tapOn: "(?s).*输入消息.*"
 - inputText: "mobile123"
-- hideKeyboard
+- assertVisible: "(?s).*mobile123.*"
 `}- tapOn: "发送"
 - extendedWaitUntil:
     visible: "(?s).*mobile-response-ok.*"
