@@ -4,6 +4,12 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 
 [安装与恢复](docs/project/project-governance/008-release.md) · [发布记录与摘要](docs/project/project-governance/009-personal-release.md) · [验收状态与未验证项](docs/001-overview.md)
 
+## 团队协作开发版
+
+`development/team-collaboration` 包含受邀账号、独立项目和 Agent、Skill 管理、多人群聊、审批执行以及微信、钉钉、Telegram 入口。团队功能默认关闭。当前正式包及 FunDeploy 安装项仍为个人版。试用前请核对[隔离验证范围和限制](docs/project/project-governance/011-team-evidence.md)，使用独立测试站点。
+
+[启用单 Hub 和 Casdoor](docs/010-team-setup.md) · [渠道配对与投递](docs/008-channels-integration.md) · [团队库备份和恢复](docs/009-team-operations.md)
+
 ## 在本机试用调试构件
 
 从 [Actions](https://github.com/farfarfun/funfleet-dev/actions/workflows/ci.yml) 的同一次成功运行下载 Linux x64 和 Web 构件。将前者解压至空目录、后者解压至该目录的 web/，确认 web/index.html 存在。不要在 web/ 内放入私有文件。仅在可信环境使用。
@@ -41,7 +47,7 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 
 ## 授权单文件修改
 
-普通消息默认只读。开启[隔离写入](docs/project/project-governance/008-release.md#显式开启受控写入)后，在已有 Codex 会话中选“单次写入”，或按[命令行操作](apps/funfleet-cli/README.md#codex-单文件授权)申请。批准前请核对机器、目录、文件、指令、模型和未提交的修改。批准仅对本次副本有效，文件内容和指令将发送至配置的模型服务。
+普通消息默认只读。开启[隔离写入](docs/project/project-governance/008-release.md#显式开启受控写入)后，在已有 Codex 会话中选“单次写入”，或按[命令行操作](https://github.com/farfarfun/funfleet-cli/blob/47737ec4c7c6466672ea47831e21673466487104/README.md#codex-单文件授权)申请。批准前请核对机器、目录、文件、指令、模型和未提交的修改。批准仅对本次副本有效，文件内容和指令将发送至配置的模型服务。
 
 执行结束后先看实际差异。保留副本后，文件在执行机的 `$FUNFLEET_WRITE_ROOT/<任务 ID>/candidate`，原始内容在同一目录的 `base`。请自行审查再应用。丢弃只清理指定副本。任务在停止中或状态未知时先恢复对应的 Runner，核对实际退出情况，避免重复提交。
 

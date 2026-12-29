@@ -4,9 +4,11 @@
 
 ## 当前进度
 
-2026-12-30 所有者确认本轮以二至六期全量开发及 GitHub Actions 隔离验证为交付目标。真实 Casdoor、模型、微信、钉钉及 Telegram 等待后续测试环境，单列上线验收。以下保留原上线统计。
+2026-12-30（上海时间），按所有者确认的交付范围，二至六期开发与隔离验证 **35/35**，连同一期 **59/59**。二期 8/8、三期 6/6、四期 8/8、五期 5/5、六期 8/8。工作区 `9fe461e`，分支 `development/team-collaboration`。完整组件提交、对应作业和各项边界见 [011 逐项证据](011-team-evidence.md)。试用见[团队部署说明](../../010-team-setup.md)。
 
-2026-12-29 开发基线 `4d00143`，API `6250aa9`、CLI `a7aa874`、Core `cbbcb15`、Flutter `e69a63a`。接续二到六期全部 35 项。按用户要求在 `development/team-collaboration` 并行开发，2A01 已通过，主线从 2A02 继续验收。隔离环境中的验证与真实账号、真机和生产开放分栏记录。已验收 25/59 项。
+**下一步为真实环境验收。** 从 2A02 的 Casdoor 测试应用接续，再验模型与各 IM 测试应用。账号、资质和回调环境未就绪。前置条件满足后由身份、渠道和运维维护者逐项复核，下表“隔离通过”不授权对真实用户开放。当前没有发布或部署团队版，也未修改 FunDeploy 的个人版安装目标。
+
+开工记录保留原验收口径。2026-12-29 开发基线 `4d00143`，API `6250aa9`、CLI `a7aa874`、Core `cbbcb15`、Flutter `e69a63a`。开工后按所有者要求并行处理 35 项。首轮 [2A01 基线](https://github.com/farfarfun/funfleet-dev/actions/runs/52558072830/job/162618276424)通过，原记录为 25/59 项。隔离验证与实际账号、真机及生产验收分栏记录。
 
 2026-12-29 所有者批准一期个人版正式发布，随后接入 FunDeploy，默认端口 8820。此项为一期交付的补充工作，沿用 59 项计划。FunDeploy 仅合入主分支，不发布它的新版本。保持单一可信所有者和回环监听，未授权生产部署。
 
@@ -40,13 +42,43 @@
 | 1C03 | 已验收 | 线上验收维护者 | dev 2d7e6bb | [手动预演](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561725) · [真实两轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52512179884) | 两次 HTTP 200，刷新重连后无漏轮或重复 |
 | 1C04 | 已验收 | 集成维护者 | dev 2d7e6bb | [同包集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561825) · [功能证据](007-evidence.md) · [上线检查](002-codex-launch.md) | 集成 7/7、功能 95/95、上线检查 12/12 均通过 |
 | 1C05 | 已验收 | 发布维护者 | dev 2d7e6bb → ce6ad8a | [正式发布](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0) · [交付记录](009-personal-release.md) · [安装与回退](008-release.md) | 1C01–04 在正式版本重新通过。只发布轻量包和对应校验清单。Docker 镜像随临时 Actions 构件自然过期 |
-| 2A01 | 已验收 | 身份与集成维护者 | dev cc9693d，API 346138b | [旧入口边界](010-team-contract.md) · [首轮迁移与旧凭据断言](https://github.com/farfarfun/funfleet-dev/actions/runs/52558072830/job/162618276424) | 独立库迁移失败事务回滚，旧库保留。后续钉钉断言失败单列 |
-| 2A02–08 | 并行开发 | 身份与集成维护者 | API 2e854e1，Flutter 60608cb | [OIDC 和项目](010-team-contract.md) | 独立数据库、项目和会话，Actions 待验 |
-| 3A01–4A08 | 并行开发 | IM、Agent 和客户端维护者 | API 2e854e1，Core d009f2d | [协作任务单](005-collaboration-backlog.md) | 首批群聊和讨论，隔离验证准备中 |
-| 5A01–05 | 并行开发 | 执行与客户端维护者 | 任务契约 | [任务方案](../../005-im.md) | 确认、受控执行和摘要发布 |
-| 6A01–08 | 并行开发 | 渠道与集成维护者 | API 2e854e1，客户端 e50b95c | [渠道方案](../../006-channels.md) | 仅接入测试替身，尚未联调外部账号 |
+| 2A01 | 隔离通过 | 身份与迁移 | dev 9fe461e | [身份与迁移](011-team-evidence.md#二期受邀团队) | 旧历史只读。迁移前另备份个人库和附件 |
+| 2A02 | 隔离通过 | 身份与运维 | dev 9fe461e | [统一登录](011-team-evidence.md#二期受邀团队) | 需真实 Casdoor 应用和精确回调联调 |
+| 2A03 | 隔离通过 | 身份与客户端 | dev 9fe461e | [账号与客户端](011-team-evidence.md#二期受邀团队) | 真实受邀账号及其跨设备退出待验 |
+| 2A04 | 隔离通过 | 身份与审计 | dev 9fe461e | [身份与审计](011-team-evidence.md#二期受邀团队) | 上游没有事件时以短会话兜底，实际传播时间待测 |
+| 2A05 | 隔离通过 | 项目与客户端 | dev 9fe461e | [项目与客户端](011-team-evidence.md#二期受邀团队) | 每个资源独占机器名，访客无资源列表 |
+| 2A06 | 隔离通过 | 授权与集成 | dev 9fe461e | [资源授权](011-team-evidence.md#二期受邀团队) | Web 单次 1–32 条正文，排除附件与任务卡。已下载副本不能撤回 |
+| 2A07 | 隔离通过 | 执行机与 API | dev 9fe461e | [执行机](011-team-evidence.md#二期受邀团队) | Linux x64 专用执行环境，不同租户不能共享宿主凭据或工作树 |
+| 2A08 | 隔离通过 | 集成与运维 | dev 9fe461e | [集成与恢复](011-team-evidence.md#二期受邀团队) | 真实 Casdoor 撤权仍需复验 |
+| 3A01 | 隔离通过 | IM 与 API | dev 9fe461e | [群与成员](011-team-evidence.md#三期自有群聊) | 项目成员关系与群关系分开维护 |
+| 3A02 | 隔离通过 | 消息与存储 | dev 9fe461e | [消息一致性](011-team-evidence.md#三期自有群聊) | 设备需要保留重试键，第三方回执另行核对 |
+| 3A03 | 隔离通过 | 消息与客户端 | dev 9fe461e | [消息客户端](011-team-evidence.md#三期自有群聊) | 覆盖 Flutter Web，未验原生手机包 |
+| 3A04 | 隔离通过 | 同步与客户端 | dev 9fe461e | [增量同步](011-team-evidence.md#三期自有群聊) | SSE 仅通知刷新，断线后重新鉴权获取可见内容 |
+| 3A05 | 隔离通过 | 讨论与客户端 | dev 9fe461e | [固定助手](011-team-evidence.md#三期自有群聊) | 讨论使用无状态 Responses 协议，不创建执行任务 |
+| 3A06 | 隔离通过 | 讨论与集成 | dev 9fe461e | [跨群隔离](011-team-evidence.md#三期自有群聊) | 模型服务使用回环替身，不复用原生会话 |
+| 4A01 | 隔离通过 | 技能与客户端 | dev 9fe461e | [技能中心](011-team-evidence.md#四期角色与技能) | 预览仅处理受限的文本素材，不运行脚本 |
+| 4A02 | 隔离通过 | 技能与 Core | dev 9fe461e | [版本与导入](011-team-evidence.md#四期角色与技能) | Git 对象来自回环替身，未验真实 GitHub 限流、私有仓库及其他托管站点 |
+| 4A03 | 隔离通过 | 角色与客户端 | dev 9fe461e | [职业与角色](011-team-evidence.md#四期角色与技能) | 调整范围须先退出所有会话。旧内容隔离存档，切回不恢复。真实模型人格表现待测 |
+| 4A04 | 隔离通过 | 角色与执行机 | dev 9fe461e | [技能加载](011-team-evidence.md#四期角色与技能) | 任务按操作说明匹配，模型端读取测试标记，未调用真实模型服务 |
+| 4A05 | 隔离通过 | 记忆与客户端 | dev 9fe461e | [记忆与隐私](011-team-evidence.md#四期角色与技能) | 查询「积分兑换」的授权命中样本见 011，未评估语义召回率 |
+| 4A06 | 隔离通过 | 角色与 API | dev 9fe461e | [经验审核](011-team-evidence.md#四期角色与技能) | 人工复核仍然必要，未验证真实计费或全量敏感信息识别 |
+| 4A07 | 隔离通过 | 讨论与客户端 | dev 9fe461e | [讨论调度](011-team-evidence.md#四期角色与技能) | 单话题只有一个活动讨论，普通跟帖不会自动进入进行中的模型请求 |
+| 4A08 | 隔离通过 | IM 与集成 | dev 9fe461e | [多人协作](011-team-evidence.md#四期角色与技能) | 单附件上限 1 MiB。外部收件人已保存的副本无法保证删除 |
+| 5A01 | 隔离通过 | 任务与客户端 | dev 9fe461e | [任务建议](011-team-evidence.md#五期任务执行) | 从获准的项目群发起，由真人填写执行指令 |
+| 5A02 | 隔离通过 | 任务与 API | dev 9fe461e | [确认与审批](011-team-evidence.md#五期任务执行) | 只批准一次模型调用。变更后必须重新预览 |
+| 5A03 | 隔离通过 | 执行机与 API | dev 9fe461e | [隔离执行](011-team-evidence.md#五期任务执行) | 单个受支持的文本文件，最多 32 KiB。仅返回评审或副本差异，不自动合并 |
+| 5A04 | 隔离通过 | 任务与客户端 | dev 9fe461e | [结果可见性](011-team-evidence.md#五期任务执行) | 核对入口不授予群史、路径和结果访问权 |
+| 5A05 | 隔离通过 | 集成与渠道 | dev 9fe461e | [跨群交付](011-team-evidence.md#五期任务执行) | 四端均使用测试身份。回执不明时不自动重投 |
+| 6A01 | 隔离通过 | 渠道与客户端 | dev 9fe461e | [账号绑定](011-team-evidence.md#六期渠道与恢复) | 原个人版 Telegram 绑定不继承。真实账号仍需逐个平台核对 |
+| 6A02 | 隔离通过 | 渠道与 API | dev 9fe461e | [认证与投递](011-team-evidence.md#六期渠道与恢复) | 外部平台没有全局恰好一次保证。未知结果先人工核对 |
+| 6A03 | 隔离通过 | Telegram 接入 | dev 9fe461e | [Telegram](011-team-evidence.md#六期渠道与恢复) | Bot、私聊话题授权和 Mini App 真机待验 |
+| 6A04 | 隔离通过 | 微信接入 | dev 9fe461e | [微信小程序](011-team-evidence.md#六期渠道与恢复) | 在 Node 中运行小程序页面逻辑，微信运行时、真机与正式域名待验 |
+| 6A05 | 隔离通过 | 微信与运维 | dev 9fe461e | [微信提醒](011-team-evidence.md#六期渠道与恢复) | 类目、模板审批、真机订阅和真实送达待验 |
+| 6A06 | 隔离通过 | 钉钉接入 | dev 9fe461e | [钉钉](011-team-evidence.md#六期渠道与恢复) | 实际组织、工作台可见范围及主动单聊权限待验。企业撤权由管理员操作 |
+| 6A07 | 隔离通过 | 四端集成 | dev 9fe461e | [四端同群](011-team-evidence.md#六期渠道与恢复) | 四端界面与服务协议分层验证，未向真实账号发信 |
+| 6A08 | 隔离通过 | 运维与集成 | dev 9fe461e | [单 Hub 恢复](011-team-evidence.md#六期渠道与恢复) | 临时 Linux 虚拟机、合成样本。生产异机恢复、真实断电和持续高负载待验 |
 
-未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
+未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、隔离通过、已验收。隔离通过表示该项开发及限定环境验证完成，真实验收以逐项证据和未验清单为准。出现回归时重新打开原任务，暂停依赖它的交付。
 
 ## 一期交付补充 · FunDeploy
 
@@ -97,6 +129,14 @@
 
 ## 候选复验问题记录
 
+- 2026-12-30 在复核 4A02–03 时发现，普通成员转交未发布技能后再按原账号读取详情会导致整个事务回滚。`9fe461e` 将转交响应改为仅含 ID、版本和新所有者的回执，敏感操作需要最近五分钟内认证。[团队集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52581311190/job/162699360413)检查双方的读写权限、草稿发布、访客、个人范围、重复提交、过期认证与错误接收人。
+- 2026-12-30 个人版对话组件的 10 条点击警告已在开发分支处理。下拉框按实际控件定位，滚动回可见区域后再折叠，禁用按钮直接断言不可操作。[首次修正](https://github.com/farfarfun/funfleet-dev/actions/runs/52578926444/job/162690409184)和 `9fe461e` 的[组件复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52581311190/job/162698658358)均通过 73 项，无点击未命中警告。`1538d37` 另移除多余导入，修正 `detach --help` 与 `runner team --help`，由[个人版回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52581311190/job/162699360449)核对没有登录凭据时也能查看帮助。
+
+- 2026-12-30 团队权限变更后重验下载条件。`aaf3bc2` 的[窄屏下载](https://github.com/farfarfun/funfleet-dev/actions/runs/52577166583/job/162685490537)核对真实文件。`6b5adb8` 的[浏览器回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52577887066/job/162688118465)另检查下载完成后临时链接失效。已复制的文件仍须由用户保管。
+- 2026-12-30 `ad4bbbf` 在[团队集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52574854451/job/162676882641)、[四端](https://github.com/farfarfun/funfleet-dev/actions/runs/52574854451/job/162677369702)和[另一台虚拟机](https://github.com/farfarfun/funfleet-dev/actions/runs/52574854451/job/162677550721)补验角色换范围后的旧历史隔离、同名群与提醒、审阅外发和跨机恢复。团队库升级到版本 2，旧程序不得打开新库。
+- 2026-12-30 新增窄屏撤回用例时，[首次](https://github.com/farfarfun/funfleet-dev/actions/runs/52569975344/job/162659195685)仍显示弹窗，[分段断言](https://github.com/farfarfun/funfleet-dev/actions/runs/52571101787/job/162663115055)和[同步后复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52572497663/job/162667975540)显示请求在刷新时中断。将界面断言移出模拟 HTTP 定时回调，按刷新通知和游标推进等待。保留撤回后正文与草稿清理断言。[复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52573995108/job/162673190325)同时验证项目仍可读时降权会关闭一次性凭据弹窗。
+- 2026-12-30 [早期 Chromium 流程](https://github.com/farfarfun/funfleet-dev/actions/runs/52565430391/job/162645236261)无法通过文档根节点找到 Flutter 只读控件，改用可穿透开放 Shadow DOM 的 Playwright 定位和可访问性属性。[双浏览器复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52566650178/job/162649376991)通过。[恢复脚本初验](https://github.com/farfarfun/funfleet-dev/actions/runs/52563378924/job/162636932196)因参数名不一致中断，[修复后复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52564116829/job/162639494958)通过。
+
 - 2026-12-30 协作分支首次 [接口集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52556566068)。10cd5f3 的讨论参数与调用方未一同纳入，Rust 格式和发布构建被拒，346138b 已修复。Flutter 撤权组件测试没有使用逻辑屏幕尺寸，c4dd327 调整测试视口。cc9693d 的 [团队作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52558072830/job/162618276424) 通过身份、项目与两群讨论隔离，模拟禁用重验至失效为 0.005 秒。钉钉毫秒过期校验失败，833c5e5 使用毫秒并预留请求时延。
 
 - 1B09 的 [无头环境](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) 只模拟页面隐藏。改用有界面 Chromium 后，[首次](https://github.com/farfarfun/funfleet-dev/actions/runs/52505284663/job/162439858356)与[第二次](https://github.com/farfarfun/funfleet-dev/actions/runs/52506092511/job/162441320471)仍未真正切到后台。关闭 Playwright 原调试连接的强制前台设置后，[五次标签页切换](https://github.com/farfarfun/funfleet-dev/actions/runs/52506889221/job/162444004509)及隐私检查通过。
@@ -135,6 +175,7 @@
 
 | 日期 | 基线或变更 | 影响 |
 | --- | --- | --- |
+| 2026-12-30 | 所有者确认先完成全部开发和隔离验证，真实平台待提供测试环境。 | 2A01–6A08 分别登记隔离结果和真实验收缺口。实测环境为 GitHub Actions。未连接真实 Casdoor、外部消息账号或线上模型。 |
 | 2026-12-29 | 用户明确要求完成全部剩余开发，允许并行。按已冻结接口并行准备 Rust 身份和项目、Flutter、原生群聊和角色、渠道客户端与回调。 | 2A01–6A08。依赖项按序集成验收。外部真实账号未就绪时继续隔离实现和验证，受影响能力默认关闭。未经验证不开放生产，不再调用一期候选的模型账号。 |
 | 2026-12-29 | 原候选仅能监听 7310。为满足 FunDeploy 8820 接入，Hub 增加可选端口，未配置时保留 7310。新增轻量 Linux x64 包与完整包。所有者指定正式页只放轻量包和对应校验值，含镜像的 Actions 构件按原期限过期。FunDeploy 配置向导区分 Hub 和 Runner。 | 1C01–05 按正式版本重建、复验和记录，原 2d7e6bb 证据单列。发布到产品仓库后，FunDeploy 校验正式附件、启动并验证 8820。 |
 | 2026-12-29 | 沿用单人 Codex 首发及六期路线，细化开发顺序、证据和失败路径 | 1A01 至 6A08，正式发布日期和具体人员待定 |

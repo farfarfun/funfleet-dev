@@ -4,6 +4,8 @@
 
 以下为建议设计。将登录、空间成员、项目成员、群成员和执行授权分开保存。一个公网 Hub 可服务多个空间，平台账号以 Hub 为范围，业务数据以空间为外层边界。首期不做跨空间群。
 
+当前实现采用受邀加入和独立团队库，服务端按 `issuer + sub` 识别用户。旧令牌不具备认领资格。实际登录、会话时限、旧历史只读授权与故障处理见[身份边界](project/project-governance/010-team-contract.md)和[配置手册](010-team-setup.md)。真实 Casdoor 尚待测试应用联调。
+
 ## Casdoor 统一登录
 
 建议将现有 [id.farfarfun.com](https://id.farfarfun.com) 作为首选真人登录入口。账号注册、密码、认证因素和第三方登录方式由 Casdoor 管理。Hub 只维护业务用户、登录会话和授权。Agent、Runner、机器人应用各用独立主体，不申请真人单点登录账号。

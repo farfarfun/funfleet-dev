@@ -4,6 +4,8 @@
 
 已定目标是让各平台上的真人进入同一个 FunFleet 群。用户可以只使用自己熟悉的平台。首期不桥接现有第三方群，不读取个人微信聊天记录。以下接入路径需要平台资质、接口和客户端实测，不能作为上线承诺。
 
+团队开发分支的微信小程序、钉钉 H5、Telegram Mini App 与 Bot 共用同一个 Hub。用户先在 Web 完成团队登录，再与对应入口双向确认。参见[实际配置与投递核对](008-channels-integration.md)和[四端隔离验证](project/project-governance/011-team-evidence.md)。
+
 ## 三条独立关系
 
 | 记录 | 回答的问题 | 例子 |
