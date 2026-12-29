@@ -4,7 +4,9 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1B09**。已验收 18/59 项，一期 18/24 项，1A 10/10 项，1B 8/9 项。95 项功能中 82 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 **一期个人版候选已验收**。总计完成 24/59 项，一期 24/24 项，1A 10/10 项，1B 9/9 项，1C 5/5 项。按一期范围，95/95 项功能和 12/12 项上线检查通过。历史 HAPI 记录独立计算。未合并 master、正式发布或部署生产。下一项为二期 2A01，尚未启动。
+
+执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -26,10 +28,12 @@
 | 1B06 | 已验收 | Flutter 与集成维护者 | dev a9e8f0e，Flutter adf96ba | [首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52499572218/job/162419031728) · [焦点](https://github.com/farfarfun/funfleet-dev/actions/runs/52500547902) · [输入](https://github.com/farfarfun/funfleet-dev/actions/runs/52501861109) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) | 桌面与窄屏、重登、撤销、审阅及处置均通过 |
 | 1B07 | 已验收 | 终端维护者 | dev a9e8f0e，CLI 6c6f476，API d4b9799 | [终端与租约](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162430718910) · [组件](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162430270649) | Unix 输入与写入权限独立，详见 007 |
 | 1B08 | 已验收 | 协作维护者 | dev a9e8f0e，API d4b9799 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274) · [私有 CA](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258341/job/162431635892) | 受限 MCP、幂等唤醒、分组解散与写授权隔离通过 |
-| 1B09 | 进行中 | 客户端及集成维护者 | dev ccc98f9 → Flutter e69a63a | [无头环境](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) | 无头环境模拟可见性，改用真实标签页切换。补用量无记录与零消耗区分 |
-| 1C01 | 进行中 | 构件维护者 | dev 1771e22 | 待验 | 准备同版安装验证，不发布 |
-| 1C02 | 进行中 | 集成维护者 | dev 1771e22 | 待验 | 临时受限域名、备份及恢复脚本 |
-| 1C03 | 进行中 | 线上验收维护者 | dev 1771e22 | 待验 | 仅准备脚本，候选确定后调用 |
+| 1B09 | 已验收 | 客户端及集成维护者 | dev 04476f2，Flutter e69a63a | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52509002820) · [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52509023970) · [安装包](https://github.com/farfarfun/funfleet-dev/actions/runs/52509002790) | 01–07、11–12 通过，真实后台及退出、用量、存储、活动见 007 |
+| 1C01 | 已验收 | 构件维护者 | dev 2d7e6bb | [构建](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288492/job/162454075492) | 版本、摘要和组件见 [009](009-personal-release.md) |
+| 1C02 | 已验收 | 集成维护者 | dev 2d7e6bb | [临时 HTTPS 与回退](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288492/job/162455595395) | 454,656 字节库备份 0.003 秒、还原与核对 0.121 秒，旧凭据失效，已验证回退 |
+| 1C03 | 已验收 | 线上验收维护者 | dev 2d7e6bb | [手动预演](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561725) · [真实两轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52512179884) | 两次 HTTP 200，刷新重连后无漏轮或重复 |
+| 1C04 | 已验收 | 集成维护者 | dev 2d7e6bb | [同包集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561825) · [功能证据](007-evidence.md) · [上线检查](002-codex-launch.md) | 集成 7/7、功能 95/95、上线检查 12/12 均通过 |
+| 1C05 | 已验收 | 发布维护者 | dev 2d7e6bb | [下载构件](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288492/artifacts/18138639984) · [交付记录](009-personal-release.md) · [安装与回退](008-release.md) | 已核对包摘要、安装、恢复和回退，列明使用限制。未执行正式发布 |
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
 
@@ -58,19 +62,37 @@
 | 1B07 | 035、104 | 2 | Unix 终端控制与 Flutter 接管界面 |
 | 1B08 | 052、088–098 | 12 | 协作、分组、草稿、后台任务和 MCP |
 | 1B09 | 106、111、113–116 | 6 | 分享、通知、设置、存储、活动和用量 |
-| 1C01 | 001–002、007 | 3 | ci.yml、install.yml、test/installer.py |
+| 1C01 | 001–002、007 | 3 | candidate.yml、同包 ci.yml、test/release.py 及 test/installer.py |
 | 1C02 | 008、117 | 2 | HTTPS、SSE 和健康检查 |
 | 1C03 | 032、118 | 2 | online.yml 线上 Codex 和常用 REST 契约回归 |
 
 上线检查另记 01–12。01–07 在 1A10 复核，11–12 在 1B09 复核，08–10 在 1C01–03 执行，1C04 汇总全部。首发新增写入能力即使没有单独的 HAPI 编号，也必须完成 1B01–06。
 
-## 1A01 环境登记
+## 1A01 环境登记（开工快照）
 
 - 2026-12-29 以 dev `3c0df41` 的五个固定组件为基线，测试提交 `05b342a` 未改变指针。API 工作树的 hub.rs、hub/control.rs、hub/machine.rs 有启动和恢复草稿，未进入该次检出，1A08 再核对。
 - Actions 提供临时 Ubuntu 运行环境，受控写入所需的进程隔离能力待 1B02 验证。受限 HTTPS 测试域名和备份目标尚未确认，1C02 前由运维核对。Casdoor 域名仅用于统一认证。
 - 仅核对到 online.yml 使用的仓库模型地址变量和凭据条目已配置，未读取密钥、调用线上模型或确认余额。模型可用性、预算和测试账号范围待 1C03 前确认。
 
-## 依赖与风险
+## 候选复验问题记录
+
+- 1B09 的 [无头环境](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) 只模拟页面隐藏。改用有界面 Chromium 后，[首次](https://github.com/farfarfun/funfleet-dev/actions/runs/52505284663/job/162439858356)与[第二次](https://github.com/farfarfun/funfleet-dev/actions/runs/52506092511/job/162441320471)仍未真正切到后台。关闭 Playwright 原调试连接的强制前台设置后，[五次标签页切换](https://github.com/farfarfun/funfleet-dev/actions/runs/52506889221/job/162444004509)及隐私检查通过。
+- df61ee2 的 [Chromium 跨端检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52508348358/job/162447464319)在页面已有两轮时截获了较早发出的快照请求，只读到一轮。04476f2 改为只取 CLI 回报后发起的请求，保留两轮 ID 顺序并同时断言两次输出，[首次复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52509023970)通过。
+- df61ee2 的 [Ubuntu 26.04 同包验证](https://github.com/farfarfun/funfleet-dev/actions/runs/52508348386/job/162448691293)显示归档与构建机相同，但 Docker 导入 ID 发生变化，Runner 探测失败并保持只读。f41fcfa 改为核验归档、唯一导入 ID、目标平台和有序文件系统层，仍要求明确的本机 ID，禁止浮动标签。2d7e6bb 将 Docker 子进程环境与 Runner 对齐，要求唯一成功回执。[Ubuntu 26.04 同包复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561825/job/162459451340)中再次观察到 ID 不同，新安装器成功核验层摘要，隔离与修改通过。
+- 1C02 的旧版[首次](https://github.com/farfarfun/funfleet-dev/actions/runs/52498551120/job/162417113524)和[再次](https://github.com/farfarfun/funfleet-dev/actions/runs/52499572184/job/162419282437)误将新建草稿预期状态设为 200，46bb12d 按契约改为 201。[后续整组](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258341)通过，实际交付以 009 的版本和数据为准。
+- f41fcfa 的[通用 Web Push 注入](https://github.com/farfarfun/funfleet-dev/actions/runs/52509532486/job/162451504911)偶发未读到通知，原因未定。2d7e6bb 的 [Web 复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52510288435)通过。111 的网页打开时后台提醒有独立标签页切换与退出验证，关页推送和厂商投递仍待验证，个人版保持 Web Push 默认关闭。
+
+## 1C03 请求台账
+
+仅允许手动验收本次候选，6 次短请求为总授权。每个线上运行在发出请求前预留 2 次，失败和取消不释放预留。不得重跑原线上作业。预演使用回环模型，不带线上密钥。
+
+| 版本与运行 | 状态 | 预留 | 发出或结果不确定 | 说明 |
+| --- | --- | ---: | ---: | --- |
+| df61ee2 [预演](https://github.com/farfarfun/funfleet-dev/actions/runs/52508348271) | 通过 | 0 | 0 | 旧候选，未发起线上验证 |
+| 2d7e6bb [预演](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561725) | 通过 | 0 | 0 | 同包、无模型凭据 |
+| 2d7e6bb [线上](https://github.com/farfarfun/funfleet-dev/actions/runs/52512179884) | 通过 | 2 | 2 | 仅发随机短样本，两轮已逐字核对。累计预留 2/6，实耗 2/6，未使用余量 |
+
+## 依赖与风险（按最迟核对节点登记）
 
 | 事项与影响 | 责任角色 | 最迟核对节点 | 处置与解除条件 |
 | --- | --- | --- | --- |
@@ -89,6 +111,6 @@
 | 日期 | 基线或变更 | 影响 |
 | --- | --- | --- |
 | 2026-12-29 | 沿用单人 Codex 首发及六期路线，细化开发顺序、证据和失败路径 | 1A01 至 6A08，正式发布日期和具体人员待定 |
-| 2026-12-29 | 所有者指定在 GitHub Actions 临时单域名环境用专用测试证书和受限访问做恢复演练。授权本次候选线上验证合计最多 6 次短模型请求，仅限随机标识和无敏感样本。 | 1C02–03，不操作生产域名、不记录密钥。跨运行累计计数，未确认是否到达提供商的请求按已用计，预算用完后停止。当前已用 0/6。 |
+| 2026-12-29 | 所有者指定在 GitHub Actions 临时单域名环境用专用测试证书和受限访问做恢复演练。授权本次候选线上验证合计最多 6 次短模型请求，仅限随机标识和无敏感样本。 | 1C02–03，不操作生产域名、不记录密钥。跨运行累计计数，未确认是否到达提供商的请求按已用计，预算用完后停止。预占和实耗见 [1C03 请求台账](#1c03-请求台账)。 |
 | 2026-12-29 | 所有者要求加快进度并行开发。由最早未验收项牵头，分组件并行开发，按依赖顺序集成与逐项验收。同一候选可复用完整回归，失败只阻断相关依赖。 | 1B03–1C05。API 负责中断与副本，Flutter 按冻结契约开发，构件、受限环境和线上样本分开准备。正式发布仍需另行授权。 |
 | 2026-12-29 | 受控写入的模型选择在两个客户端均为必填。Runner 无可用默认模型，旧版 API 却接受空值，可能使已确认任务在建立副本后才失败。 | 1B01、1B03。新写入改在 Hub 提前拒绝空模型，复验缺省、空值及非法选项。已有普通只读会话保持兼容。 |

@@ -1,8 +1,17 @@
 # FunFleet 功能验收
 
-对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前是开发预览。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
+对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前单一可信所有者个人版候选已通过一期验收。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
 
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
+
+## 一期个人版候选
+
+2026-12-29，工作区 `2d7e6bb` 通过一期 [95/95 项功能复验](project/project-governance/007-evidence.md)及 [12/12 项上线检查](project/project-governance/002-codex-launch.md)。[下载、校验与回退](project/project-governance/009-personal-release.md)提供原始构件、组件版本和限制。未合入 master、打标签、公开发布或部署生产。
+
+- 仅验 Linux x64、单一可信所有者、同源 Web 与 CLI。GitHub Actions 临时单域名采用专用证书和受限 HTTPS，已验升级、小样本 SQLite 备份恢复、回退与切回。未验生产 DNS、公网负载、长期续证、异机灾备、执行机资料迁移或手机真机安装。
+- 真实模型仅验两轮短答、刷新续聊与断线恢复。隔离写入使用真实 Codex exec 和回环模型，每次只改一个已跟踪的 UTF-8 文件副本，最大 32 KiB。普通会话和 app-server 只读。未验真实模型改代码、多文件写入或自动合并。
+- Flutter 组件测试有 10 条点击未命中警告。网页保持打开时的后台提醒单独通过。通用 Web Push 早期注入测试偶发空结果，原因未定，默认关闭。未验关页、厂商推送或真实订阅余额。
+- 首发范围包含原清单 87 项及 8 项限定场景，另有 [24 项后移](project/project-governance/003-hapi-scope.md#后移的-24-项)。原清单的部分通过项未改计为全部通过。
 
 ## FunFleet 协作平台设计与未验证清单
 
@@ -19,7 +28,9 @@
 
 ## 已有证据
 
-1B06–08 在 dev a9e8f0e 通过[浏览器审阅、终端和协作复验](project/project-governance/007-evidence.md#1b0608-网页审阅终端及协作)。仅 Linux 单槽 Runner 的隔离 Codex exec 可以申请单个已跟踪文本文件的副本。未验证手机真机、Windows 终端、跨机副本还原、真实厂商执行修改或 app-server 写入。后台通知的无头样本模拟了页面隐藏，真实后台另行核对。
+**1B 完成。** dev 04476f2 的 [七项集成作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52509002820)、[浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52509023970)及[受限 HTTPS 安装](https://github.com/farfarfun/funfleet-dev/actions/runs/52509002790)通过。1B09 核对真实 Chromium 标签页切换、退出和撤权后提醒、活动隔离及缺少用量时的界面。网页保持打开时的提醒只显示数量。已验证配额不可用提示，真实订阅余额、实际计费、手机系统安装和关页推送未验证。客户端的通用 Web Push 注入测试另有[间歇性空结果](https://github.com/farfarfun/funfleet-dev/actions/runs/52509532486/job/162451504911)，原因未定，默认关闭。
+
+1B06–08 在 dev a9e8f0e 通过[浏览器审阅、终端和协作复验](project/project-governance/007-evidence.md#1b0608-网页审阅终端及协作)。仅 Linux 单槽 Runner 的隔离 Codex exec 可以申请单个已跟踪文本文件的副本。未验证手机真机、Windows 终端、跨机副本还原、真实厂商执行修改或 app-server 写入。此轮在无头环境模拟页面隐藏，1B09 已另验真实标签页切换。
 
 1B04–05 在 dev 5fe8914 通过 [完整集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835)。Docker 中断、Hub 重启、迟到回报、源文件漂移和隔离副本处置通过。后续浏览器操作与恢复演练另行登记，未验证生产机器灾难恢复或跨机副本迁移。
 

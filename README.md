@@ -1,6 +1,6 @@
 # FunFleet
 
-FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。个人版面向单一可信所有者。请按[候选构件安装与恢复](docs/project/project-governance/008-release.md)核对 Linux x64、Web 和隔离镜像，并查看[验收状态与未验证项](docs/001-overview.md)。
+FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。个人版面向单一可信所有者。请从[个人版交付记录](docs/project/project-governance/009-personal-release.md)取得构件和校验摘要，按[安装与恢复说明](docs/project/project-governance/008-release.md)核对 Linux x64、Web 和隔离镜像，并查看[验收状态与未验证项](docs/001-overview.md)。
 
 ## 在本机试用调试构件
 
