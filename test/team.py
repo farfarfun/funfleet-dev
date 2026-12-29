@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import team_agent_projects
 import team_channels
+import team_documents
 import team_im
 import team_invitations
 import team_projects
@@ -807,6 +808,7 @@ def main():
             check_login(suite)
             check_projects(suite)
             team_invitations.run(suite)
+            team_documents.run(suite)
             team_im.run(suite)
             team_agent_projects.run(suite)
             print(

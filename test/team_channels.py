@@ -45,6 +45,7 @@ class Platforms:
     replies: list[dict] = field(default_factory=list)
     lock: threading.Condition = field(default_factory=threading.Condition)
     release: threading.Event = field(default_factory=threading.Event)
+    release_retry: threading.Event = field(default_factory=threading.Event)
     reject_notice: threading.Event = field(default_factory=threading.Event)
     next_id: int = 80
 
@@ -179,7 +180,9 @@ def fixture() -> Iterator[Platforms]:
                     # The Hub was terminated after handing off this request.
                     # Deliberately drop its receipt on the closed socket.
                     return
-                if "retry-limited" in text and not seen:
+                if "retry-after-pair" in text:
+                    fake.release_retry.wait(5)
+                if ("retry-limited" in text or "retry-after-pair" in text) and not seen:
                     self.answer(
                         {
                             "ok": False,
@@ -271,6 +274,7 @@ def fixture() -> Iterator[Platforms]:
             yield fake
         finally:
             fake.release.set()
+            fake.release_retry.set()
             server.shutdown()
             worker.join()
 
@@ -651,9 +655,16 @@ def check_ding(
     assert delivery(suite, ding, limited, "sent")[2] == 2
 
 
+def wechat_decision(wx: Device, room: str, accepted: bool = True) -> dict:
+    target = {"connection_id": wx.connection, "room_id": room}
+    preview = wx.call("POST", CHANNELS + "/preview", dict(target, mode="notice"))
+    return dict(
+        target, accepted=accepted, template="notice-safe", preview_id=preview["id"]
+    )
+
+
 def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
     fake = suite.channels
-    wc = {"connection_id": wx.connection, "room_id": room, "template": "notice-safe"}
     wx.call(
         "POST",
         CHANNELS + "/preview",
@@ -661,12 +672,22 @@ def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
         403,
     )
     subscribe(wx, wx, room, "notice")
-    wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=False))
+    # The browser replaces this exact subscription while a platform prompt is open.
+    # Its stale answer cannot grant or cancel a replacement, even in the same room.
+    stale = wechat_decision(wx, room)
+    subscribe(suite.bob, wx, room, "notice")
+    wx.call("POST", CHANNELS + "/consent", stale, 409)
+    wx.call("POST", CHANNELS + "/consent", dict(stale, accepted=False), 409)
+    reject = wechat_decision(wx, room, False)
+    wx.call("POST", CHANNELS + "/consent", dict(reject, room_id=other), 409)
+    wx.call("POST", CHANNELS + "/consent", reject)
+    wx.call("POST", CHANNELS + "/consent", dict(reject, accepted=True), 410)
     denied = send(suite.alice, room, "用户拒绝订阅")
     delivery(suite, wx, denied, "cancelled")
     assert not fake.wechat
     subscribe(wx, wx, other, "notice")
-    wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+    grant = wechat_decision(wx, room)
+    wx.call("POST", CHANNELS + "/consent", grant)
     elsewhere = send(suite.alice, other, "不得借用另一群的微信授权")
     delivery(suite, wx, elsewhere, "cancelled")
     assert not fake.wechat
@@ -680,6 +701,7 @@ def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
             "data": {"thing1": {"value": "群聊有新消息"}},
         }
     ]
+    wx.call("POST", CHANNELS + "/consent", grant, 410)
     later = send(suite.alice, room, "次数已用尽")
     delivery(suite, wx, later, "cancelled")
     assert len(fake.wechat) == 1
@@ -690,13 +712,13 @@ def check_wechat(suite: Suite, wx: Device, room: str, other: str) -> None:
     # must remain usable without an administrator re-sending the denied one.
     fake.reject_notice.set()
     try:
-        wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+        wx.call("POST", CHANNELS + "/consent", wechat_decision(wx, room))
         refused = send(suite.alice, room, "微信端拒绝送达")
         delivery(suite, wx, refused, "cancelled")
         assert len(fake.wechat) == 2
     finally:
         fake.reject_notice.clear()
-    wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+    wx.call("POST", CHANNELS + "/consent", wechat_decision(wx, room))
     granted = send(suite.alice, room, "再次同意后可正常送达")
     delivery(suite, wx, granted, "sent")
     assert fake.wechat == [fake.wechat[0]] * 3
@@ -882,10 +904,9 @@ def check_configuration(
             item["enabled"] = False
         if item["app"] == "other":
             item["tenant"] = "corp-new"
-    target = {"connection_id": wx.connection, "room_id": room}
-    preview = wx.call("POST", CHANNELS + "/preview", dict(target, mode="notice"))
-    grant = dict(target, accepted=True, template="notice-safe")
+    grant = wechat_decision(wx, room)
     wx.call("POST", CHANNELS + "/consent", grant)
+    prompt = wechat_decision(wx, room)
     before = len(fake.wechat)
     suite.env["FUNFLEET_CHANNELS"] = json.dumps(choices)
     suite.env["FUNFLEET_CHANNEL_HOOK"] = key()
@@ -893,8 +914,11 @@ def check_configuration(
         suite.restart()
         ding.call("GET", ROOMS, status=503)
         other.call("GET", ROOMS, status=401)
-        wx.call("POST", CHANNELS + "/confirm", {"id": preview["id"]}, 409)
-        wx.call("POST", CHANNELS + "/consent", grant, 403)
+        wx.call("POST", CHANNELS + "/confirm", {"id": prompt["preview_id"]}, 409)
+        wx.call("POST", CHANNELS + "/consent", prompt, 403)
+        wx.call(
+            "POST", CHANNELS + "/consent", dict(prompt, template="notice-next"), 409
+        )
         message = send(suite.login("alice"), room, "旧模板同意不可用于新模板")
         delivery(suite, wx, message, "cancelled")
         assert len(fake.wechat) == before
@@ -925,7 +949,13 @@ def check_configuration(
 
 
 def check_revocation(
-    suite: Suite, tg: Device, wx: Device, ding: Device, other: Device, room: str
+    suite: Suite,
+    tg: Device,
+    wx: Device,
+    ding: Device,
+    other: Device,
+    room: str,
+    second: str,
 ) -> None:
     alice, bob = suite.alice, suite.bob
     fake = suite.channels
@@ -935,13 +965,33 @@ def check_revocation(
     preview = old.call(
         "POST", CHANNELS + "/pending/preview", {"id": pending["id"], "room_id": room}
     )
-    tg = pair(suite, alice, "tg", fake.grant())
+    # Received, unknown and in-flight deliveries each lose authority when
+    # the same person replaces their device without changing preferences.
+    receipt = delivery(suite, old, send(wx, room, "before-pair"), "sent")[1]
+    lost = delivery(
+        suite, old, send(wx, room, "unknown-receipt-before-pair"), "unknown"
+    )
+    late = send(wx, second, "retry-after-pair")
+    fake.wait("retry-after-pair")
+    try:
+        tg = pair(suite, alice, "tg", fake.grant())
+    finally:
+        fake.release_retry.set()
+    assert delivery(suite, tg, late, "cancelled")[2] == 1
+    alice.call("POST", CHANNELS + "/resolve", {"id": lost[0], "decision": "retry"}, 409)
+    delivery(suite, tg, send(wx, room, "after-pair"), "sent")
+    alice.call("POST", CHANNELS + "/resolve", {"id": lost[0], "decision": "cancel"})
     assert old.connection == tg.connection
     old.call("GET", ROOMS, status=401)
     tg.call("POST", CHANNELS + "/pending/confirm", {"id": preview["id"]}, 410)
     tg.call("POST", CHANNELS + "/unlink", {"connection_id": tg.connection}, 403)
     tg.call("POST", CHANNELS + "/admin", {"app": "ding", "paused": True}, 403)
     assert tg.call("GET", CHANNELS + "/pending")["pending"][0]["id"] == pending["id"]
+    assert (
+        receipt
+        and webhook(suite, telegram(40, "旧设备引用", reply=int(receipt)))["state"]
+        == "choose"
+    )
     alice.call(
         "POST", CHANNELS + "/admin", {"app": "ding", "paused": True, "revoke": True}
     )
@@ -1023,7 +1073,7 @@ def run(suite: Suite) -> None:
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)
     check_configuration(suite, tg, wx, ding, other, second)
-    check_revocation(suite, tg, wx, ding, other, first)
+    check_revocation(suite, tg, wx, ding, other, first, second)
 
 
 def browser_callbacks(suite: Suite) -> list[str]:

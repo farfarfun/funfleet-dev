@@ -124,6 +124,16 @@ def check_task(suite, room, policy, agent, skill, other):
     # Revoking a local skill must invalidate pending work even if re-enabled
     # before the next worker heartbeat. A grant update has the same effect.
     for change in ["skill", "policy"]:
+        if change == "policy":
+            # Creating a new proposal collects previously expired previews.
+            old = preview
+            preview = alice.call("POST", PROPOSALS, request)
+            alice.call(
+                "POST",
+                PROPOSALS + "/" + old["id"] + "/confirm",
+                {"key": key(), "version": old["version"]},
+                404,
+            )
         path, decision, report = launch(suite, request, token, machine)
         alice.call("POST", path + "/approve", decision)
         if change == "skill":
@@ -139,12 +149,12 @@ def check_task(suite, room, policy, agent, skill, other):
         }
         report("cancelled")
         assert alice.call("GET", path)["state"] == "cancelled"
-    alice.call(
-        "POST",
-        PROPOSALS + "/" + preview["id"] + "/confirm",
-        {"key": key(), "version": preview["version"]},
-        410,
-    )
+        alice.call(
+            "POST",
+            PROPOSALS + "/" + preview["id"] + "/confirm",
+            {"key": key(), "version": preview["version"]},
+            410,
+        )
 
 
 def run(original):

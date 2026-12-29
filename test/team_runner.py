@@ -25,7 +25,14 @@ class Handler(BaseHTTPRequestHandler):
         )
         raw = self.rfile.read(int(self.headers["Content-Length"]))
         body = json.loads(raw)
-        assert not body["tools"] and not body["store"] and body["model"] == "gpt-5.4"
+        assert (
+            not body["tools"]
+            and body["tool_choice"] == "none"
+            and not body["store"]
+            and body["model"] == "gpt-5.4"
+            and not body.get("previous_response_id")
+            and not body.get("conversation")
+        )
         assert not any(s.encode() in raw for s in self.server.denied)
         assert b"approved-dirty-source" in raw and b"review-context-only" in raw
         if b"verify invoices" in raw:
@@ -62,6 +69,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"event: {kind}\ndata: {content}\n\n".encode())
 
         send("response.created", response=response)
+        if b"reject mixed stream" in raw:
+            # A benign final message must never make a prior tool event safe.
+            send(
+                "response.output_item.added",
+                output_index=0,
+                item={"type": "function_call", "name": "unavailable"},
+            )
         send("response.output_item.done", output_index=0, item=item)
         send(
             "response.completed",
@@ -294,6 +308,11 @@ def run(suite, binary, bootstrap):
                         assert report["result"] == "This is the reviewed summary"
                     assert file.read_text() == dirty
                 assert server.calls == 2
+                mixed = enqueue(instruction="reject mixed stream")
+                approve(mixed)
+                refused = wait(alice, mixed, ["failed"], runner)
+                assert refused["result"] is None and server.calls == 3
+                assert file.read_text() == dirty
                 pending = enqueue(instruction="hold for revocation")
                 approve(pending)
                 assert server.started.wait(45)
@@ -303,7 +322,7 @@ def run(suite, binary, bootstrap):
                     {},
                 )
                 stopped = wait(alice, pending, ["cancelled"], runner)
-                assert stopped["result"] is None and server.calls == 3
+                assert stopped["result"] is None and server.calls == 4
                 assert (
                     file.read_text() == dirty
                     and (other / "hidden.rs").read_text() == secret
@@ -312,7 +331,7 @@ def run(suite, binary, bootstrap):
                 assert runner.wait(timeout=25) != 0
                 assert sorted(x.name for x in private.iterdir()) == ["team-resource"]
                 print(
-                    "2A07 / 4A04 / 5A03 offline Codex: dedicated resource, pinned file and skills, no ambient context, review, diff, revocation and cleanup passed",
+                    "2A07 / 4A04 / 5A03 offline Codex: dedicated resource, pinned file and skills, no ambient context, review, diff, tool rejection, revocation and cleanup passed",
                     flush=True,
                 )
             finally:

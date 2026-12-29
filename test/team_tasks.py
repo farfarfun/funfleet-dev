@@ -218,7 +218,7 @@ def run(suite):
         {
             "kind": "group",
             "name": "客户群",
-            "allow_model": True,
+            "allow_model": False,
             "project_id": project,
             "members": [
                 {"kind": "user", "id": bob_id},
@@ -227,9 +227,16 @@ def run(suite):
         },
     )
     room = ROOMS + "/" + customer["id"]
+    private_source = post(bob, room, key())
+    alice.call("PATCH", room, {"version": customer["version"], "allow_model": True})
     m1 = post(alice, room, "考虑积分和现金")
     m2 = post(bob, room, "核对退款")
     request, token, worker = resource(suite, customer["id"], [m1["id"], m2["id"]])
+    assert (
+        alice.call("GET", room + "/messages/" + private_source["id"]) == private_source
+    )
+    for messages in ([private_source["id"]], [m1["id"], private_source["id"]]):
+        alice.call("POST", PROPOSALS, dict(request, messages=messages), 403)
     guest = suite.login("guest")
     guest.call("POST", PROPOSALS, request, 403)
     alice.call("POST", PROPOSALS, dict(request, path="../secrets"), 400)
@@ -321,6 +328,9 @@ def run(suite):
     path, decision, report = launch(suite, request, token, worker)
     with suite.db() as db:
         db.execute("UPDATE team_tasks SET seen=0 WHERE id=?", [path.split("/")[-1]])
+    # A stale lease cannot authorize a call even before background reconciliation.
+    alice.call("POST", path + "/approve", decision, 409)
+    assert not alice.call("GET", path).get("approval")
     # Reconciliation may run before the Runner's next heartbeat.
     import time
 
@@ -367,6 +377,14 @@ def run(suite):
         {"user": alice.call("GET", API + "/me")["id"], "version": rev["version"]},
     )
     assert alice.call("GET", path)["state"] == "failed"
+    # Widening the delivery policy also advances the upload floor. Original task
+    # details stay visible to authorized humans, including the old source.
+    previous = alice.call("GET", path)["sources"]
+    version = alice.call("GET", room)["version"]
+    alice.call("PATCH", room, {"version": version, "external": "notice"})
+    assert alice.call("GET", path)["sources"] == previous
+    alice.call("POST", PROPOSALS, request, 403)
+    request["messages"] = [post(bob, room, key())["id"]]
     path, decision, report = launch(suite, request, token, worker)
     alice.call(
         "POST", f"{API}/projects/{project}/resources/{request['resource']}/revoke", {}
@@ -387,6 +405,6 @@ def run(suite):
             == "cancelled"
         )
     print(
-        "5A01–05 confirmation, task scope, approvals, unknown outcome, late report, card, audience and closed-room task retention checks passed",
+        "5A01–05 confirmation, model upload floor, live lease, task scope, approvals, unknown outcome, late report, card, audience and closed-room task retention checks passed",
         flush=True,
     )
