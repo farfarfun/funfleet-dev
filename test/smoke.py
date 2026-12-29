@@ -1455,7 +1455,15 @@ else:
         peer = cli("spawn-peer", "--name=peer-fixture", "--agent=codex", "--machine=alpha", "--wait=3.5",
                    "--message-file=-", text="peer message")["thread"]
         assert cli("search-peers", "peer-fixture")[0]["thread"] == peer
-        for command in ["ping-peer","inspect-peer","search-peers","spawn-peer","runner","terminal","job","hub","doctor","resume","import","mcp"]:
+        status_env={"FUNFLEET_URL":"https://alice:private@hub.example/private?key=private",
+                    "FUNFLEET_TOKEN":"private","FUNFLEET_RUNNER_TOKEN":"private"}
+        report=subprocess.check_output([binary,"auth","status"],env=status_env,text=True,timeout=5)
+        assert "https://hub.example" in report and "private" not in report and "alice" not in report
+        assert report.count("set (environment)")==2 and "FUNFLEET_PEER_TOKEN: missing" in report
+        for retired in ("notify","connect"):
+            result=subprocess.run([binary,retired],env={},capture_output=True,text=True,timeout=5)
+            assert result.returncode==1 and "direct-connect" in result.stderr
+        for command in ["auth","ping-peer","inspect-peer","search-peers","spawn-peer","runner","terminal","job","hub","doctor","resume","import","mcp"]:
             assert command in subprocess.check_output([binary,command,"--help"],env={},text=True,timeout=5)
         assert cli("inspect-peer","--limit=1",peer[:8])["session"]["thread"]==peer
         assert cli("search-peers","--limit=1","--","--unknown","words")==[]
