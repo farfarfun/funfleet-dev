@@ -27,6 +27,7 @@ import team_agent_projects
 import team_channels
 import team_documents
 import team_engines
+import team_guest_agent
 import team_im
 import team_invitations
 import team_model_policy
@@ -451,6 +452,8 @@ def check_migration(suite):
     (suite.root / "clean.sqlite").replace(path)
     with suite.db() as db:
         db.execute("PRAGMA user_version=1")
+        db.execute("DROP VIEW team_guest_agents")
+        db.execute("DROP TABLE channel_revocations")
         db.execute("DROP TABLE team_model_policies")
         db.execute("DROP TABLE team_project_agents")
         db.execute("DROP TABLE im_invites")
@@ -862,6 +865,7 @@ def main():
                 else:
                     team_agent_projects.run(suite)
                     team_model_policy.run(suite)
+                    team_guest_agent.run(suite)
                     team_engines.run(suite)
                 return
             if "--runner" in sys.argv:

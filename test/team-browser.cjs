@@ -104,10 +104,15 @@ async function verifyChatRole(alice, project) {
   await go(alice, 'AI 与技能');
   await button(alice, '新建AI 角色').click();
   await field(alice, /^名称/, name);
-  stage = 'select the space and Chat Completions engine';
-  await label(alice, '可用范围').click();
+  // The review note also mentions the field label. Open the dropdown by
+  // its current value so the note cannot swallow the click.
+  stage = 'open the role scope dropdown';
+  await label(alice, '个人').click();
+  stage = 'choose the whole space for the role';
   await label(alice, '整个空间').click();
-  await label(alice, '引擎').click();
+  stage = 'open the engine dropdown';
+  await label(alice, 'Codex').click();
+  stage = 'choose Chat Completions for the role';
   await label(alice, 'Chat Completions · 仅讨论').click();
   const agent = await action(alice, '保存', '/agents');
   assert.equal(agent.name, name);
