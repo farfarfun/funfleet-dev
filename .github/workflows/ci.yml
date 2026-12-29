@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - run: node test/push.cjs
       - name: Verify same-origin Passkeys with a virtual authenticator
         timeout-minutes: 2
         run: |
