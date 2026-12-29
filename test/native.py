@@ -49,6 +49,18 @@ claude_complete = threading.Event()
 
 
 class Model(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path!="/coding/v1/usages" or self.headers.get("Authorization")!="Bearer quota-fixture":
+            self.send_error(404)
+            return
+        body=json.dumps(dict(limits=[dict(detail=dict(remaining=30,limit=40,resetTime="2030-01-01T00:00:00Z"))],
+                             usage=dict(remaining="5",limit="20"),secret="quota-fixture")).encode()
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.path.endswith("/responses"):
@@ -526,7 +538,8 @@ api_key = "fixture"
 context_window = 200000
 """)
     if acp_agent=="kimi":
-        env.update(FUNFLEET_ACP='["kimi"]')
+        env.update(FUNFLEET_ACP='["kimi"]',FUNFLEET_AGENT_QUOTAS="1",FUNFLEET_KIMI_QUOTA_KEY="quota-fixture",
+                   FUNFLEET_KIMI_QUOTA_LOCAL_PORT=str(model.server_port))
     if acp_agent=="copilot":
         providers=Path(tmp)/"providers.json"
         providers.write_text(json.dumps(dict(
@@ -622,6 +635,14 @@ context_window = 200000
                 assert all(set(m)=={"modelId"} and isinstance(m["modelId"],str) for m in catalog["availableModels"])
                 assert api(f"/api/sessions/{root}/dsh-models")==catalog
                 print("DSH model IDs verified",len(catalog["availableModels"]),flush=True)
+            if acp_agent=="kimi":
+                usage=api("/api/machines/test/usage-query/query",dict(agent="kimi",force=True))
+                assert usage["status"]=="success" and usage["templateId"]=="kimi-coding-plan"
+                assert usage["fiveHour"]==dict(usedPercent=25,resetsAt=1893456000000)
+                assert usage["sevenDay"]==dict(usedPercent=75,resetsAt=None)
+                quotas=api("/api/machines/test/agent-quotas")
+                assert "quota-fixture" not in str((quotas,usage)) and quotas["fetchedAt"]==usage["queriedAt"]
+                print("Kimi Coding windows verified",flush=True)
             if acp_agent in ("kimi","grok"):
                 catalog=api(f"/api/machines/test/{acp_agent}-models?cwd=default")
                 assert catalog["success"] and {"modelId":"fixture"} in catalog["availableModels"]

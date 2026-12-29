@@ -40,6 +40,8 @@
 
 [用量与存储](https://github.com/farfarfun/funfleet-dev/actions/runs/52217804496) 验证控制台按日、模型、Agent 查询，附加空间拒绝查询，三种 CLI 均有用量输出。该轮 Codex 第二轮返回累计值，[修正后](https://github.com/farfarfun/funfleet-dev/actions/runs/52218435251) 测得两轮均为 10 个输入、1 个输出。用量统计仅覆盖保留的会话，默认按 UTC 聚合，模型按请求参数归类。新增 IANA 时区选择，按当地日期聚合和确定 7 天、30 天起点。Actions 52340094528 的 smoke 核对上海、纽约和加德满都的日期及窗口起点，52340465042 的 Web 作业通过时区切换。52341081038 的 Rust 测试通过纽约夏令时开始和结束的日期边界。速率按全轮秒数计算，含等待时间。实时生成速率和上下文窗口占用未验证。尚未验证真实计费和在线账户配额。其他 Agent 的统计范围见下文。
 
+115、118 新增 Kimi Coding 固定模板。Runner 同时开启 FUNFLEET_AGENT_QUOTAS=1 并单独设置 FUNFLEET_KIMI_QUOTA_KEY 后，只向 api.kimi.com 的 /coding/v1/usages 发送 GET，禁用重定向。FUNFLEET_KIMI_QUOTA_LOCAL_PORT 仅供回环测试，测试时只用假密钥。默认空间所有者经 agent-quotas 或 usage-query/query 读取五小时和七天窗口，复用整机配额缓存。回环和实际账户待验。尚未支持模板编辑和测试。
+
 115 Runner 显式设置 FUNFLEET_AGENT_QUOTAS=1 后，默认空间所有者可在“用量与存储”中查询在线机器的 Codex 配额。每次调用 app-server 的 account/rateLimits/read，仅读取主要与次要窗口的百分比、窗口时长与重置时间。未返回账户凭据，未取得窗口时显示不可用。Actions 52279232635 与 52279485899 已通过 Codex 协议替身与 Flutter 界面检查。新增同一开关下并行查询 Claude Code 五小时和七天窗口，使用 get_usage，禁用项目设置及钩子。Claude 协议替身通过 Actions 52280383977 冒烟检查。Hub 每台机器暂存 60 秒，允许强制刷新，Actions 52280773424 的冒烟测试已验证两种入口复用同一份结果及强制刷新。新增 Codex rateLimitsByLimitId 分组窗口、两种字段拼写和重复窗口过滤，52358488968 的 smoke 已通过协议替身验证。新增已启用 Antigravity ACP 的机器并行调用 agy usage --json，仅读取五小时与周窗口，52364335282 的 smoke 已验证协议替身、异常值和凭据隔离。52375101333 的 smoke 和 Flutter 测试已验证 Codex 积分、免费重置次数、套餐、支出上限、未登录及 API 密钥状态。仅读取白名单字段，不发送邮箱。新增 Claude get_status 识别登录过期和自定义端点，不回传账号或端点，52385125898 的 smoke 已验证乱序响应、过期优先和隐私字段排除，Flutter 已通过自定义服务显示。新增执行机显示名及按 Agent 隔离查询失败，配额命令失败时返回 error，缓存 30 秒，可强制刷新，保留同批其他 Agent 窗口。52395750848 的冒烟和 Flutter 已通过失败隔离、缓存读取及界面检查。新增 Hub 按当前窗口平均消耗速度估算耗尽时间和剩余量，样本至少一分钟，取窗口的 1% 且最多等一小时，缺少数据不预测。仅作提示，未用于调度。52400240425 的冒烟、Rust 单测与 Flutter 已通过时间预测、样本门槛和显示。新增 Codex 账户读取失败时保留成功读取的窗口，配额读取错误不再误报 API 密钥无配额。52405884910 整轮已通过协议异常、界面及真实 CLI 无订阅回环，Codex 返回 error，Claude 返回 custom_provider，均无虚构窗口。真实账户、其他 Agent 与自定义提供商的实际配额未验证。
 
 [已读回执](https://github.com/farfarfun/funfleet-dev/actions/runs/52218171135) 覆盖手动未读冲突、未来版本拒绝、旧回执保留新消息、Flutter 前台自动提交。回执按空间共享，仅在前台显示最新输出后自动提交。离线回执重试另见下文，多设备实测、旧版时间戳迁移尚未验证。
@@ -167,9 +169,9 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 036、072、118、119 Claude 空闲会话支持 set-mode 和 permission-mode 的 plan 与 default。52386518639 的 smoke 已检查实际传入替身的参数、原生会话编号和计划模式拒绝协作写入，52386797539 的 Flutter 已验证切换。52386797539 全部通过，普通 Claude 与 Claude-control 两轮回环验证了真实 CLI 的计划指令和恢复默认，冒烟覆盖旧 Runner 和排队、运行中拒绝。新 Runner 需与对应 Hub 一起升级，旧 Hub 无法识别 Claude 模式。
 
-036、118 新增显式开启的 DSH 机器和会话模型查询，保留 JSON 双字符串编号，按机器缓存 60 秒。探测只关闭自己创建的会话，异常退出可能留下空记录。52423798477 已通过 Flutter 和 DSH CLI 回环模型查询。Copilot 按工作区缓存 60 秒，仅返回模型编号，52424307379 的 Flutter 已过，未登录 models.list 返回 502。新增 Unix 读取显式 COPILOT_PROVIDERS_CONFIG 绝对路径中的自定义模型，待验。新增 FUNFLEET_AGY_MODELS=1 开启 Antigravity 机器模型查询，支持 refresh=true，只接受结构化编号。52425724136 已通过真实 CLI 回环和 Flutter 查询。旧表格输出和离线目录未支持。
+036、118 新增显式开启的 DSH 机器和会话模型查询，保留 JSON 双字符串编号，按机器缓存 60 秒。探测只关闭自己创建的会话，异常退出可能留下空记录。52423798477 已通过 Flutter 和 DSH CLI 回环模型查询。Copilot 按工作区缓存 60 秒，仅返回模型编号，52424307379 的 Flutter 已过，未登录 models.list 返回 502。新增 Unix 读取显式 COPILOT_PROVIDERS_CONFIG 绝对路径中的自定义模型，52425724136 的回环查询已通过。登录后 models.list 未验。新增 FUNFLEET_AGY_MODELS=1 开启 Antigravity 机器模型查询，支持 refresh=true，只接受结构化编号。52425724136 已通过真实 CLI 回环和 Flutter 查询。旧表格输出和离线目录未支持。
 
-036、118 新增 OpenCode 机器 opencode-model-variants，使用登记的 cwd 和 FUNFLEET_OPENCODE_MODELS 开关。执行机从 models --verbose 提取编号，独立缓存 60 秒。Flutter 在可用变体中只提供 Hub 支持的 low、medium、high。实际 CLI 和 Flutter 待验证。
+036、118 新增 OpenCode 机器 opencode-model-variants，使用登记的 cwd 和 FUNFLEET_OPENCODE_MODELS 开关。执行机从 models --verbose 提取编号，独立缓存 60 秒。Flutter 在可用变体中只提供 Hub 支持的 low、medium、high。52426559041 的 Flutter 已过，实际 CLI 待验证。
 
 036、118 新增运行中 OpenCode、Kimi、Copilot、Grok 的 reasoning-effort-options 查询，Runner 从 ACP 配置提取选项值和当前值，Hub 按运行任务暂存，结束后清除。52423205443 的冒烟已通过 OpenCode 协议替身、选项分组、去重、隔离和清除。未覆盖四种真实 CLI 的全部配置和运行中修改。
 
