@@ -4011,6 +4011,20 @@ def check_delegated_write_boundaries(root):
             current=api(terminal,admin,{},headers=auth)["control"]
             denied(terminal,admin,{},409,{**auth,**old})
             assert api(claim,node,{}) is None and api(path)==approved
+            denied(f"/api/sessions/{parent}/archive",admin,{},409)
+            route=f"sessions/{parent}/dissolve"
+            denied(route,admin,api(route),409)
+            # The blocked parent cannot prevent an independently authorized sibling from proceeding.
+            other=api("/api/machines/alpha/spawn",admin,dict(agent="codex",directory="default"))["sessionId"]
+            second=api(writes,admin,dict(id=str(uuid.uuid4()),scope=dict(scope,thread=other)))
+            second_path=writes+"/"+second["id"]
+            api(second_path+"/approve",admin,dict(generation=second["generation"],scope=second["scope"]))
+            granted=api(claim,node,{})
+            assert granted["id"]==second["id"] and api(path)==approved
+            denied(f"/api/sessions/{other}/archive",admin,{},409)
+            api("/api/v2/runner/writes/"+second["id"]+"/report",node,
+                dict(generation=second["generation"],lease=granted["lease"],state="failed"))
+            assert api(f"/api/sessions/{other}/archive",admin,{})["ok"]
             # The lease is stored in the Hub's temporary table and lasts 30 real seconds.
             for _ in range(36):
                 if not api("fleet?thread="+parent)["terminalControlled"]:

@@ -148,16 +148,22 @@ async function verify(context, page) {
   const snapshot = match => page.waitForResponse(async res =>
     res.ok() && new URL(res.url()).pathname === '/api/v1/fleet' && match(await res.json()));
   async function notice(body) {
-    const state = await page.waitForFunction(async body => {
-      const worker = await navigator.serviceWorker.ready;
-      const notices = await worker.getNotifications();
-      if (body ? notices.some(n => n.body === body) : !notices.length)
+    // Poll from Node so a hidden tab cannot throttle the timer. Resolve the native
+    // notification list before testing it and keep the exact snapshot that matched.
+    const deadline = Date.now() + 25000;
+    let displayed;
+    do {
+      displayed = await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        const notices = await registration.getNotifications();
         return notices.map(n => [n.title, n.tag, n.body]);
-    }, body, {polling: 40});
-    assert.deepEqual(await state.jsonValue(), body ? [['FunFleet', tag, body]] : []);
-    await state.dispose();
+      });
+      if (body ? displayed.some(n => n[2] === body) : displayed.length === 0) break;
+      await delay(40);
+    } while (Date.now() < deadline);
     if (body) expected.push([true, 'FunFleet', {body, tag}]);
     assert.deepEqual(await page.evaluate(() => window.noticeCalls), expected);
+    assert.deepEqual(displayed, body ? [['FunFleet', tag, body]] : []);
   }
 
   stage = 'same-ID namespace isolation and background approval';

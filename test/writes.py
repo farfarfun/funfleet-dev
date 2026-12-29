@@ -247,6 +247,7 @@ def verify_edit(root,image,model):
         task=approve(scope)
         result=wait_state(task,"review")
         assert model.calls==1 and result["dirty"]==1
+        api("/api/sessions/"+sid+"/archive",{},status=409)
         copy=Path(root)/"copies"/task["id"]
         assert (copy/"base").read_text()==original and (copy/"candidate").read_text()==original.replace("41","42")
         assert tracked.read_text()==original and git("status","--porcelain")==b" M test.py\n"
@@ -315,8 +316,10 @@ def verify_edit(root,image,model):
         api(path+"/resolve",dict(action="discard",generation=generation),status=409)
     with hub(root), ExitStack() as stack:
         assert wait_state(active,"unknown")["state"]=="unknown"
+        api("/api/sessions/"+sid+"/archive",{},status=409)
         api(path+"/resolve",dict(action="discard",generation=generation),status=409)
         assert api(writes+"?thread="+sid)["tasks"][0]["id"]==active["id"]
+        tls = None
         runner_env, browser_env = {}, {}
         if os.environ.get("FUNFLEET_TEST_TLS") == "1":
             from release_https import temporary_https
@@ -335,11 +338,16 @@ def verify_edit(root,image,model):
             assert api(path+"/diff")["diff"]==""
             assert api(path+"/resolve",dict(action="discard",generation=generation))["state"]=="discarded"
             print("Stopped write survived Runner loss and Hub restart, no stale completion or duplicate dispatch",flush=True)
+            from write_cli import verify_write_cli
+            stopped, rejected, retained = verify_write_cli(binary, owner, sid, tls)
+            assert model.calls==6 and tracked.read_text()==original
+            assert not (copy.parent/stopped["id"]).exists() and not (copy.parent/rejected["id"]).exists()
+            assert (copy.parent/retained["id"]/"candidate").read_text()==original.replace("41","42")
             if "FUNFLEET_TEST_WEB" in os.environ:
                 (Path(root)/"web").symlink_to(Path(os.environ["FUNFLEET_TEST_WEB"]).resolve())
                 subprocess.run(["node","test/browser-writes.cjs"],check=True,timeout=300,
                     env=dict(os.environ,FUNFLEET_TOKEN=owner,FUNFLEET_WRITE_THREAD=sid,**browser_env))
-                assert model.calls==8 and tracked.read_text()==original
+                assert model.calls==10 and tracked.read_text()==original
                 rows=api(writes+"?thread="+sid)["tasks"][:6]
                 assert [r["state"] for r in rows]==["kept","discarded","cancelled"]*2
                 for row in rows:

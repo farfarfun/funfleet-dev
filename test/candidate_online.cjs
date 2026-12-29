@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const enterField = require('./browser-input.cjs');
 const { chromium } = require('playwright-core');
 
 const origin = process.env.FUNFLEET_URL;
@@ -66,8 +67,7 @@ async function verify() {
     for (let i = 0; i < 2; i++) {
       stage = 'compose turn ' + (i + 1);
       await send.waitFor();
-      await page.getByRole('textbox', { disabled: false }).last().click();
-      await page.keyboard.insertText(prompts[i]);
+      await enterField(page, page.getByRole('textbox', { disabled: false }).last(), prompts[i]);
       stage = 'send turn ' + (i + 1);
       const [response] = await Promise.all([
         page.waitForResponse(res => res.url() === origin + '/api/v1/sessions' && res.request().method() === 'POST'),
@@ -108,7 +108,7 @@ async function verify() {
 }
 
 // Playwright 的诊断可能包含完整 URL、页面或请求正文。
-verify().catch(() => {
-  console.log('Chromium failed at ' + stage);
+verify().catch(error => {
+  console.log('Chromium failed at ' + stage, error.name);
   process.exitCode = 1;
 });

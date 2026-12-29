@@ -37,6 +37,8 @@ class Loopback(BaseHTTPRequestHandler):
         if self.path != "/v1/responses" or b"release-only" not in payload:
             self.send_error(400)
             return
+        if b"release-only follow up" in payload:
+            assert b"release-only first" in payload and b"loopback-ok" in payload
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -300,6 +302,30 @@ def turn(site: Site, owner: str, thread: str | None = None, *, prompt="release-o
     raise TimeoutError("Loopback Codex did not finish")
 
 
+def cli_turns(home: Path, site: Site, owner: str, node: str) -> None:
+    env = dict(FUNFLEET_URL=site.tls.url, FUNFLEET_CA_CERT=str(site.tls.ca),
+               FUNFLEET_TOKEN=owner, FUNFLEET_RUNNER_TOKEN=node)
+    thread = None
+    for args, prompt in [(["--dir", "default"], "release-only first"),
+                         (["resume", "--last"], "release-only follow up")]:
+        result = subprocess.check_output(
+            [home / "current/funfleet", "codex", *args, "--prompt", prompt, "--json"],
+            env=env, stdin=subprocess.DEVNULL, timeout=15,
+        )
+        receipt = json.loads(result)
+        thread = thread or receipt["thread"]
+        assert receipt["thread"] == thread
+        for _ in range(300):
+            row = site.request(FLEET + "?thread=" + thread, owner)["messages"][0]
+            if row["id"] == receipt["id"] and row["state"] not in ("queued", "running"):
+                assert row["state"] == "done" and row["output"] == "loopback-ok"
+                break
+            time.sleep(0.2)
+        else:
+            raise TimeoutError("Installed CLI did not finish its HTTPS turn")
+    print("Installed CLI started and resumed the same TLS session with its context", flush=True)
+
+
 def install(bundle: Path, home: Path, sha: str, *, reject=False):
     result = subprocess.run(
         [sys.executable, "-B", "scripts/release_install.py", bundle, sha],
@@ -366,6 +392,7 @@ def verify(temp: Path, port: int) -> None:
                 assert (peer["state"], peer["output"]) == ("done", "loopback-ok")
                 assert any("list_peers" in tool["title"] for tool in peer["tools"])
                 print("Codex MCP list_peers verified through the private CA", flush=True)
+                cli_turns(fresh, site, owner, node)
         print(
             "001/002/007/008/117 clean installation, TLS, ACL, login, SSE replay and registration passed",
             flush=True,

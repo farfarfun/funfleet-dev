@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const enterField = require('./browser-input.cjs');
 const {chromium} = require('playwright-core');
 
 const origin = process.env.FUNFLEET_URL || 'http://127.0.0.1:7310';
@@ -56,9 +57,9 @@ async function verify(browser, width) {
     stage = prompt + ' enter scope';
     for (const [name, value] of [['已跟踪文件的相对路径', 'test.py'], ['模型 ID', 'gpt-5.4'], ['本次修改指令', prompt]]) {
       // Flutter adds an editing textbox when a field receives focus.
-      await page.getByRole('textbox', {name, exact: true, disabled: false}).last().click();
-      await page.keyboard.press('Control+a');
-      await page.keyboard.insertText(value);
+      stage = prompt + ' enter ' + name;
+      const field = page.getByRole('textbox', {name, exact: true, disabled: false}).last();
+      await enterField(page, field, value);
     }
     stage = prompt + ' prepare and request without execution';
     await button('核对授权范围').waitFor();

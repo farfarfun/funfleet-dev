@@ -97,3 +97,7 @@ Core 提供固定的无网络容器参数。Runner 启动时以普通用户执�
 - 写入列表为 `GET /api/v2/writes?thread=<会话 UUID>`，返回 tasks 数组，最新优先。单项包含 id、generation、scope、expires、state、dirty 及可空的 decision。除最近 100 条外保留全部未完成记录。decision 为 keep 或 discard 时，仅允许重试原处置，不能换成其他选择。prepare 接收 thread、path、prompt、model，返回 scope 和 dirty 布尔值。请求和确认沿用 1B01。expires 是 Unix 秒。完整 id 用于后续操作。
 - `POST /api/v2/writes/{id}/stop` 发送 generation，返回任务。停止中 stopping、失联 unknown 均未确认退出，不允许清理。进入 review 才能审阅。
 - `GET /api/v2/writes/{id}/diff` 返回 path、diff、drift、copyId。drift 为 true 表示源文件已改变。副本无差异时 diff 为空。保留和丢弃通过 `POST /api/v2/writes/{id}/resolve` 发送 generation 和 action（keep 或 discard），成功返回终态任务 kept 或 discarded。保留只保留副本，丢弃只清理该副本。源文件变化时展示冲突，禁止覆盖源文件。重复操作不创建新任务。
+
+## 同版命令行与网页
+
+按 [003 的同版复验](003-hapi-scope.md#同一候选版本怎样复验)，两种入口都通过同一受限 HTTPS 地址核对。命令行使用与 Flutter 相同的写入业务 API，原有的 `funfleet codex` 普通启动和恢复仍为只读。写入请求以标准输入接收指令。审批要求明确确认，并按用户审阅过的完整请求回传 id、代次和范围。查询和审阅不产生批准、执行或合并。丢弃、停止与保留都绑定任务代次。
