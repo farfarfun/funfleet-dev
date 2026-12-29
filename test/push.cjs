@@ -47,7 +47,7 @@ const {setTimeout:delay}=require('node:timers/promises');
     let hubId;
     for(const token of ['ios','expired','retry','muted','team','deleted','no-key']){
       const registration=await post(devices,{token,deviceId:token,platform:token==='ios'?'ios':'phone',
-        pushKey:token==='no-key'?undefined:key.toString('base64'),preferences:{ready:token!=='muted'}
+        pushKey:token==='no-key'?undefined:key.toString('base64'),preferences:{ready:token!=='muted',permissionRequest:token==='ios',inputRequest:token==='muted'}
       },token==='team'?team:owner);
       hubId=registration.hubId;
     }
@@ -62,6 +62,21 @@ const {setTimeout:delay}=require('node:timers/promises');
       const report={id,success:true,output:'private output',resume:randomUUID()};
       await poll(report);
       await poll(report);
+      await check(expected,id,'ready');
+    }
+    const id=randomUUID();
+    await post('v1/sessions',{id,machine:'test',agent:'codex',prompt:'private prompt'});
+    assert.equal((await poll()).id,id);
+    for(const question of [false,true]){
+      const key=randomUUID();
+      const progress={id,output:'',ask:{key,question,details:'private details'}};
+      for(let i=0;i<2;i++){
+        const reply=await post('v1/poll',{agents:['codex'],busy:true,progress},runner);
+        assert.equal(reply.allow,null);
+      }
+      await check([question?'muted':'ios'],id,question?'input-request':'permission-request',key);
+    }
+    async function check(expected,id,type,requestId){
       for(let i=0;i<60 && requests.length<expected.length;i++)await delay(50);
       await delay(200);
       assert.deepEqual(requests.map(r=>r.token).sort(),expected);
@@ -80,7 +95,8 @@ const {setTimeout:delay}=require('node:timers/promises');
         const notification=JSON.parse(message);
         assert.equal(notification.sessionId,id);
         assert.equal(notification.hubId,hubId);
-        assert.equal(notification.type,'ready');
+        assert.equal(notification.type,type);
+        assert.equal(notification.requestId,requestId);
       }
     }
   }finally{
