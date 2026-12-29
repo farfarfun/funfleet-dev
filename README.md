@@ -49,9 +49,9 @@ DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLE
 
 由 FarFarFun 维护，更多项目见 https://github.com/farfarfun 。
 
-### 查询 Claude、Pi、Kimi 和 OpenCode 模型
+### 查询 Claude、Pi、Kimi、Grok 和 OpenCode 模型
 
-在可信的 Git 工作区配置 `FUNFLEET_PROJECT=1` 并安装对应 CLI。Claude 查询从用户主目录初始化，只加载用户配置，禁用钩子和 MCP。在新建或续聊的模型设置里点“查询 Pi 可用模型”，按 `provider/modelId` 选择。Kimi 查询在主目录运行 `kimi provider list --json`，只返回别名，命令不可用时可手动填写。Hub 缓存结果 60 秒。查询不会启动对话。手动填写时，高级思考等级需要对应模型已声明支持。
+在可信的 Git 工作区配置 `FUNFLEET_PROJECT=1` 并安装对应 CLI。Claude 查询从用户主目录初始化，只加载用户配置，禁用钩子和 MCP。在新建或续聊的模型设置里点“查询 Pi 可用模型”，按 `provider/modelId` 选择。Grok 在登记的工作区运行 `grok models`。Kimi 查询在主目录运行 `kimi provider list --json`，只返回别名，命令不可用时可手动填写。Hub 缓存结果 60 秒。查询不会启动对话。手动填写时，高级思考等级需要对应模型已声明支持。
 
 OpenCode 需要 Runner 同时启用 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_OPENCODE_MODELS=1`。点击“查询 OpenCode 可用模型”会在登记的工作区运行 `opencode models`，可能加载项目配置和插件，只在可信目录启用。Hub 按执行机和工作区别名缓存 60 秒。独立工作树会话仍需手动填写。
 

@@ -165,6 +165,8 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 118 新增 Codex 空闲会话 /service-tier，要求在线 Runner 声明 codex_tiers。主动选择 fast 后续聊和自动唤醒可能产生额外费用，standard 清除快速模式。52389004919 全部通过，52390201786 已验证真实 app-server 切换标准模式后保留历史，在线服务层级和计费未验。
 
+118 新增机器与会话 grok-models，在启用项目查询的登记目录使用 grok models，返回模型编号，按工作区缓存 60 秒。真实 CLI 和 Flutter 选择待验证。未覆盖独立工作树、ACP 推理等级及当前模型返回。
+
 118 新增机器与会话 kimi-models，限启用项目查询的 Kimi Runner。从用户主目录执行 kimi provider list --json，只返回模型别名，按机器缓存 60 秒。真实 CLI 和 Flutter 选择待验证。未覆盖旧版 CLI、默认模型和供应商展示。
 
 118 新增机器和会话 opencode-models。机器查询 cwd 只接受登记的工作区别名，要求显式开启项目查询和 FUNFLEET_OPENCODE_MODELS。Runner 使用 opencode models，Hub 仅返回最多 512 个供应商/模型编号，缓存 60 秒。52412334129 的 Flutter 已通过模型选择和发送，真实 CLI 待验证。未覆盖独立工作树、ACP 当前模型和变体查询。
