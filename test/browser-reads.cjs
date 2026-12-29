@@ -113,12 +113,11 @@ async function check(){
     await rejectStaleTarget();
     for(const changed of [{agents:['pi']},{workspaces:['docs']}]){
       assert.equal(await api('poll',{...poll,...changed},runner),null);
-      await reader.getByRole('button',{name:'刷新',exact:true}).click();
-      await reader.getByText(/离线/).first().waitFor({state:'hidden'});
+      const name=changed.agents ? 'test pi' : 'test codex';
+      await reader.getByRole('button',{name,exact:true}).waitFor();
       await sendState(true);
       await rejectStaleTarget();
       assert.equal(await api('poll',poll,runner),null);
-      await reader.getByRole('button',{name:'刷新',exact:true}).click();
       await sendState(false);
     }
     console.log('Verified offline, changed agents and workspaces, and recovery before sending');
