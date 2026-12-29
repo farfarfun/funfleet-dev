@@ -141,7 +141,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 108 新增 Android text/plain 分享入口，限 16 KiB，登录前不显示正文，确认后仅添加到本地输入框。52385499158 的 Android 模拟器已通过冷启动、热启动、隐藏正文和忽略，52386005154 已通过 HTTPS 配对后预览、手动插入与未发起任务检查。新增单个 Android content URI 分享，只有用户确认后才读取有临时授权的 UTF-8 文本、PNG 或 JPEG，最多 1 MiB，只加入本地附件。只保留最后一个待确认分享，52393384169 的 Android 35 模拟器已通过 MediaStore PNG 分享、确认前无附件、手动加入及未自动发送。新增同类型多文件分享，合并 EXTRA_STREAM 与 ClipData 并去重，最多 8 个，合计 1 MiB，失败时不添加部分文件。测试 APK 通过测试代码把两条已授权 URI 组装为 Android 列表，52395238776 已验证 Android 模拟器显示两个 PNG、重复 URI 去重、确认后出现附件及未发起任务。新增附件栏自动滚动到最新文件，52410214194 的 Flutter 测试通过窄屏可见性。52411368878 在 Android 35 模拟器通过 JPEG、UTF-8 文本、单个和多个 PNG 的分享确认、手动发送、回环 Runner 核对五份附件与回复显示。第三方发送应用和真机待验。
 
-109 新增 phone、wear、ios 设备注册、按空间注销、推送密钥格式和偏好校验，公开稳定的 hubId。注册数据与推送密钥保存在空间的 SQLite 中，新建 Unix 数据库权限 0600，已有数据库和备份须单独保护。注册接口已通过 Actions 52238630229，新增显式启用的 FUNFLEET_PUSH_RELAY_URL，启用后重新注册且有独立密钥的 phone、ios 接收加密 ready、permission-request 和 input-request 通知，每次最多 32 个设备，超限或网络失败不补发。协议向量、回环投递、审批去重、偏好、注销与令牌清理待验证。未接入系统推送 SDK、真实中继、FCM/APNs 投递、其他事件和原生通知操作。
+109 新增 phone、wear、ios 设备注册、按空间注销、推送密钥格式和偏好校验，公开稳定的 hubId。注册数据与推送密钥保存在空间的 SQLite 中，新建 Unix 数据库权限 0600，已有数据库和备份须单独保护。注册接口已通过 Actions 52238630229，新增显式启用的 FUNFLEET_PUSH_RELAY_URL，启用后重新注册且有独立密钥的 phone、ios 接收加密 ready、permission-request 和 input-request 通知，每次最多 32 个设备，超限或网络失败不补发。52414115798 的 Rust 测试和回环中继已通过上游信封向量、独立解密、跨空间隔离、审批去重、偏好、注销、410 清理与 429 保留检查。未接入系统推送 SDK、真实中继、FCM/APNs 投递、其他事件和原生通知操作。
 
 054 Unix 支持显式 funfleet attach --socket 绝对路径 --list。校验套接字、对端身份和外部 CODEX_HOME，仅读已加载的持久根线程。真实 Codex 0.154.0 列表通过 Actions 52281152916。在目标工作目录用 attach 线程编号 --socket 路径，每 3 秒同步已完成文字到默认工作区只读会话，跳过工具、推理和图片。Actions 52282548562 验证机器鉴权、基线已读、增量未读、重复导入、拒绝历史缩短与远程发送。Ctrl+C 或 detach 会话编号停止本机观察，--new-view 另建视图。Actions 52285252354 已通过真实 Codex 与回环模型两轮文字同步、新视图、两种断开和外部线程保留。Flutter 按钮和键盘发送禁用也已通过。新增 paginated 历史按升序每页 32 轮读取，仅同步完整文本，重复轮次和游标、超过 500 轮时拒绝。Actions 52370122182 已通过分页协议替身及真实 Codex 非分页同步回归。尚未支持实时双向操作、自动接管或 GUI 同步，macOS 桌面未验证。
 
@@ -164,6 +164,8 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 118 新增 POST /api/sessions/{id}/model、Claude 的 /effort 和 Codex 的 /model-reasoning-effort。限空闲且可恢复的 Claude、Codex，修改下轮默认值，单轮显式参数优先，null 清除。推理强度支持 low、medium、high，Codex 另支持 xhigh。其他 Agent、模型对象、运行中修改未实现。52387536533 已通过普通续聊默认值与清除，52388054044 冒烟已通过跨重启的同组回执与后台唤醒继承。 新增 Flutter 会话操作菜单的默认模型和推理强度，Hub 仅对空闲、可恢复、非桌面共享的 Claude 和 Codex 返回 sessionDefaults。52392431677 的 Flutter 已通过清除默认模型与保存 xhigh，冒烟通过空闲时显示、排队时隐藏。
 
 118 新增 Codex 空闲会话 /service-tier，要求在线 Runner 声明 codex_tiers。主动选择 fast 后续聊和自动唤醒可能产生额外费用，standard 清除快速模式。52389004919 全部通过，52390201786 已验证真实 app-server 切换标准模式后保留历史，在线服务层级和计费未验。
+
+118 新增机器与会话 kimi-models，限启用项目查询的 Kimi Runner。从用户主目录执行 kimi provider list --json，只返回模型别名，按机器缓存 60 秒。真实 CLI 和 Flutter 选择待验证。未覆盖旧版 CLI、默认模型和供应商展示。
 
 118 新增机器和会话 opencode-models。机器查询 cwd 只接受登记的工作区别名，要求显式开启项目查询和 FUNFLEET_OPENCODE_MODELS。Runner 使用 opencode models，Hub 仅返回最多 512 个供应商/模型编号，缓存 60 秒。52412334129 的 Flutter 已通过模型选择和发送，真实 CLI 待验证。未覆盖独立工作树、ACP 当前模型和变体查询。
 

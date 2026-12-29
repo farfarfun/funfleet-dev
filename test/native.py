@@ -556,6 +556,12 @@ context_window = 200000
                     break
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
+            if acp_agent=="kimi":
+                catalog=api("/api/machines/test/kimi-models?cwd=default")
+                assert catalog["success"] and {"modelId":"fixture"} in catalog["availableModels"]
+                assert all(set(m)=={"modelId"} for m in catalog["availableModels"])
+                assert api(f"/api/sessions/{root}/kimi-models")==catalog
+                print("Kimi provider aliases verified",flush=True)
             if acp_agent=="antigravity":
                 verify_form(acp_agent,"native-agy-form")
             for path in (".agents/skills/shared/SKILL.md",".grok/skills/grok/SKILL.md",
