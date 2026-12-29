@@ -99,6 +99,29 @@ async function check(){
     await api('poll',poll,runner);
     await reader.getByRole('button',{name:'刷新',exact:true}).click();
     await reader.getByRole('button',{name:'新会话',exact:true}).click();
+    const sendState=disabled=>reader.getByRole('button',{name:'发送',exact:true,disabled}).waitFor();
+    const rejectStaleTarget=async()=>{
+      const response=await fetch(origin+'/api/v1/sessions',{method:'POST',
+        headers:{authorization:'Bearer '+user,'content-type':'application/json'},
+        body:JSON.stringify({id:randomUUID(),machine:'test',agent:'codex',workspace:'default',prompt:'stale'})});
+      assert.equal(response.status,409);
+    };
+    await sendState(false);
+    // Let the real heartbeat expire. A stale client must also be rejected by the Hub.
+    await reader.getByText(/离线/).first().waitFor({timeout:40000});
+    await sendState(true);
+    await rejectStaleTarget();
+    for(const changed of [{agents:['pi']},{workspaces:['docs']}]){
+      assert.equal(await api('poll',{...poll,...changed},runner),null);
+      await reader.getByRole('button',{name:'刷新',exact:true}).click();
+      await reader.getByText(/离线/).first().waitFor({state:'hidden'});
+      await sendState(true);
+      await rejectStaleTarget();
+      assert.equal(await api('poll',poll,runner),null);
+      await reader.getByRole('button',{name:'刷新',exact:true}).click();
+      await sendState(false);
+    }
+    console.log('Verified offline, changed agents and workspaces, and recovery before sending');
     const payload=Buffer.alloc(9*1024*1024,65);
     payload.write('last chunk',payload.length-10);
     const [chooser]=await Promise.all([reader.waitForEvent('filechooser'),
