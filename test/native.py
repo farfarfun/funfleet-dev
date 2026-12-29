@@ -557,6 +557,8 @@ context_window = 200000
                 assert result["state"]=="done" and result["resumable"] and result["output"]==expected,result
                 print(acp_agent,prompt,expected,flush=True)
                 if acp_agent=="copilot":
+                    if prompt=="prompt-turn-two":
+                        assert claude_plan_observed.is_set(), "Copilot did not send plan mode instructions"
                     route=f"/api/sessions/{root}/copilot-agent-mode"
                     mode="plan" if prompt=="prompt-turn-one" else "fleet"
                     assert api(route,dict(mode=mode))["ok"]

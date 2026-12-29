@@ -3383,6 +3383,41 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         assert [(m["prompt"],m["output"]) for m in branch_turns]==[("Q","alternate")]
         for invalid in (dict(sibling_reply,parentId="missing"),dict(sibling_reply,id="a"),dict(sibling_reply,parentId="c")):
             import_history(fork[:-1]+[invalid],"pi",ok=False)
+        legacy_copilot=dict(poll,agents=["copilot"],opencode_modes=True)
+        capable=dict(legacy_copilot,copilot_modes=True)
+        assert api("poll",worker,capable) is None
+        copilot_id=str(uuid.uuid4())
+        copilot_task=dict(id=copilot_id,machine="alpha",agent="copilot",prompt="first")
+        api("sessions",peers,copilot_task)
+        assert api("poll",worker,capable)["id"]==copilot_id
+        mode_url=f"/api/sessions/{copilot_id}/copilot-agent-mode"
+        def reject_copilot_change():
+            try:
+                api(mode_url,peers,dict(mode="interactive"))
+                raise AssertionError("changed busy or unsupported Copilot session")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==409
+        copilot_report=dict(first_report,id=copilot_id,resume=str(uuid.uuid4()))
+        api("poll",worker,dict(legacy_copilot,report=copilot_report))
+        reject_copilot_change()
+        assert api("poll",worker,capable) is None
+        for mode in ("plan","interactive"):
+            assert api(mode_url,peers,dict(mode=mode))["ok"]
+            follow=dict(copilot_task,id=str(uuid.uuid4()),thread=copilot_id)
+            if mode=="plan":
+                try:
+                    api("sessions",peers,dict(follow,allowPeerWrites=True))
+                    raise AssertionError("delegated writes in Copilot plan mode")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==400
+            api("sessions",peers,follow)
+            reject_copilot_change()
+            assert api("poll",worker,legacy_copilot) is None
+            claim=api("poll",worker,capable)
+            assert claim["id"]==follow["id"] and claim["copilot_plan"]==(mode=="plan")
+            assert "opencode_mode" not in claim and "claude_mode" not in claim
+            reject_copilot_change()
+            api("poll",worker,dict(capable,report=dict(copilot_report,id=claim["id"])))
         # Seed a long inactive transcript without executing thousands of CLI turns.
         export_url="/api/sessions/export-0/export"
         with sqlite3.connect(Path(directory)/"funfleet.sqlite") as db:
