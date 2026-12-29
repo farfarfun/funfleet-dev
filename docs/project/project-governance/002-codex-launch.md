@@ -89,3 +89,11 @@ Core 提供固定的无网络容器参数。Runner 启动时以普通用户执�
 - 所有者用 `POST /api/v2/writes/prepare` 传 thread、path、prompt、model，取得目标、基线与已修改标志。再按 1B01 创建并确认。仅支持通过路径和大小检查的已跟踪源文件，禁止隐藏路径、链接、非文本和敏感材料。
 - Runner 以独立凭据从 `/api/v2/runner/writes/claim` 领取。Hub 原子绑定任务代次和随机凭据。执行机核对登记目录、HEAD 与内容摘要，建立单独副本，以 `/api/v2/runner/writes/{id}/report` 回报状态。机器、代次或凭据不符均不能更新。
 - 普通会话不分发副本任务。副本保留只读基线和候选文件，以任务 ID 定位。不合并、不提交、不推送。容器执行中断或结果不明时禁止自动重跑。
+
+## 1B04–06 写入审阅契约
+
+现有 fleet 的 owner 为 true，机器 writeIsolation 为 1，且 Hub 返回 writesEnabled 为 true 时允许提议。仅支持当前在线 Codex 普通会话。通过控制台 Bearer 使用以下接口，错误需明确反馈，超时不假定成功或重试创建。
+
+- 写入列表为 `GET /api/v2/writes?thread=<会话 UUID>`，返回 tasks 数组，最新优先。单项始终含 id、generation、scope、expires、state 和 dirty。prepare 接收 thread、path、prompt、model，返回 scope 和 dirty 布尔值。请求和确认沿用 1B01。expires 是 Unix 秒。完整 id 用于后续操作。
+- `POST /api/v2/writes/{id}/stop` 发送 generation，返回任务。停止中 stopping、失联 unknown 均未确认退出，不允许清理。进入 review 才能审阅。
+- `GET /api/v2/writes/{id}/diff` 返回 path、diff、drift、copyId。drift 为 true 表示源文件已改变。副本无差异时 diff 为空。保留和丢弃通过 `POST /api/v2/writes/{id}/resolve` 发送 generation 和 action（keep 或 discard），成功返回终态任务 kept 或 discarded。保留只保留副本，丢弃只清理该副本。源文件变化时展示冲突，禁止覆盖源文件。重复操作不创建新任务。

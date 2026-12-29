@@ -158,3 +158,7 @@ dev 24c2f28、API b4c78fb 的 [集成运行](https://github.com/farfarfun/funfle
 ## 1B02 离线容器
 
 dev ed11373、Core b42518c、API f471db8 的 [isolation 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52491371988/job/162390111273) 在 Ubuntu Docker 构建 Codex 0.154.0 镜像后通过。Runner 的 isolation_probe.cjs 核对用户与子进程 uid 65534、零有效能力、禁止提权、只读根、无主机凭据、仅回环接口及链接越界失败。test/writes.py 的 verify_isolation 另验浮动标签和缺失本地镜像均不声明写入能力，Hub 拒绝新写入。此项只验证隔离前提，未执行模型写入。
+
+## 1B03 基线和隔离副本
+
+dev 1771e22、API 54f6ac8、Core b42518c 的 [容器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068163) 在 Linux Docker 中通过 [verify_edit](../../../test/writes.py)。临时仓库有一处未提交修改、一个链接和一个无关文件。Runner 拒绝链接，过期摘要没有触发模型请求。Codex CLI 0.154.0 通过一次性套接字连接回环 Responses 服务，无关文件内容、Runner 令牌未进入请求。副本中的示例数值从 41 改为 42，基线、原文件及 Git 状态保持不变。app-server 仅支持原有只读路径。
