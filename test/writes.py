@@ -195,11 +195,14 @@ class Model(BaseHTTPRequestHandler):
             usage=dict(input_tokens=10,output_tokens=8,total_tokens=18)))
 
 
-def wait_state(task, *states):
+def wait_state(task, *states, recovering=False):
     for _ in range(320):
         current=api(writes+"/"+task["id"])
         if current["state"] in states:
             return current
+        if current["state"]=="unknown" and recovering:
+            time.sleep(0.25)
+            continue
         if current["state"] in ("failed","unknown","expired","cancelled"):
             raise AssertionError(current["state"])
         time.sleep(0.25)
@@ -244,6 +247,28 @@ def verify_edit(root,image,model):
         assert tracked.read_text()==original and git("status","--porcelain")==b" M test.py\n"
         assert not (copy/"model.sock").exists()
         print("Real isolated Codex changed only the authorized copy, refused stale input and preserved the dirty source",flush=True)
+        saved=writes+"/"+task["id"]
+        change=api(saved+"/diff")
+        assert change["copyId"]==task["id"] and change["path"]=="test.py" and not change["drift"]
+        assert "-answer = 41" in change["diff"] and "+answer = 42" in change["diff"]
+        tracked.write_text("independent later edit")
+        assert api(saved+"/diff")["drift"]
+        keep=dict(action="keep",generation=task["generation"])
+        api(saved+"/resolve",keep,runner,401)
+        api(saved+"/resolve",dict(keep,generation=0),status=409)
+        for _ in range(2):
+            assert api(saved+"/resolve",keep)["state"]=="kept"
+        api(saved+"/resolve",dict(keep,action="discard"),status=409)
+        assert tracked.read_text()=="independent later edit" and (copy/"candidate").exists()
+        tracked.write_text(original)
+        discarded=approve(scope)
+        wait_state(discarded,"review")
+        discarded_path=writes+"/"+discarded["id"]
+        for _ in range(2):
+            assert api(discarded_path+"/resolve",dict(action="discard",generation=discarded["generation"]))["state"]=="discarded"
+        assert not (copy.parent/discarded["id"]).exists() and (copy/"candidate").exists()
+        assert tracked.read_text()==original
+        print("Diff, source drift, retained copy and idempotent scoped discard passed",flush=True)
         pending=api(writes,dict(id=unique(),scope=scope))
         stop=writes+"/"+pending["id"]+"/stop"
         assert api(stop,dict(generation=pending["generation"]))["state"]=="cancelled"
@@ -262,18 +287,22 @@ def verify_edit(root,image,model):
         for key,gen in ((lease,generation),(unique(),generation),(lease,generation+1)):
             api(report,dict(state="review",lease=key,generation=gen),runner,409)
         assert api(path)["state"]=="stopping"
+        api(path+"/resolve",dict(action="discard",generation=generation),status=409)
     with hub(root):
         assert wait_state(active,"unknown")["state"]=="unknown"
+        api(path+"/resolve",dict(action="discard",generation=generation),status=409)
         assert api(writes+"?thread="+sid)["tasks"][0]["id"]==active["id"]
         with isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=url):
-            wait_state(active,"review")
+            wait_state(active,"review",recovering=True)
             model.release.set()
-            assert model.calls==2
+            assert model.calls==3
             assert (Path(root)/"copies"/active["id"]/"base").read_text()==original
             assert tracked.read_text()==original
             assert not subprocess.check_output(["docker","ps","-aq","--filter","label=funfleet.run"]).strip()
             api(report,dict(state="running",lease=lease,generation=generation,dirty=True),runner,409)
             assert api(path)["state"]=="review"
+            assert api(path+"/diff")["diff"]==""
+            assert api(path+"/resolve",dict(action="discard",generation=generation))["state"]=="discarded"
             print("Stopped write survived Runner loss and Hub restart, no stale completion or duplicate dispatch",flush=True)
 
 
