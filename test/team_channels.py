@@ -541,8 +541,32 @@ def check_device_permissions(suite: Suite, tg: Device, wx: Device) -> None:
 
 def check_invited_guest(suite: Suite) -> None:
     """A new WeChat guest uses a room code on Web, then pairs before joining."""
+    from team_im import AGENTS, inspect_discussion
+    from team_tasks import API, publish_case
+
     alice = suite.alice
-    room = alice.call("POST", ROOMS, {"kind": "group", "name": "First invitation"})
+    project = alice.call("POST", API + "/projects", {"name": key()})
+    alice.call(
+        "POST",
+        f"{API}/projects/{project['id']}/members",
+        {"user": suite.bob.call("GET", API + "/me")["id"], "role": "developer"},
+    )
+    agent = alice.call(
+        "POST",
+        AGENTS,
+        {"scope": "space", "name": "老王", "persona": key(), "guest_persona": key()},
+    )
+    room = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "kind": "group",
+            "name": "First invitation",
+            "allow_model": True,
+            "project_id": project["id"],
+            "members": [{"kind": "agent", "id": agent["id"]}],
+        },
+    )
     target = ROOMS + "/" + room["id"]
     send(alice, room["id"], "Private history")
     ticket = alice.call("POST", target + "/invites", {"version": room["version"]})
@@ -560,14 +584,33 @@ def check_invited_guest(suite: Suite) -> None:
         {"invitation_id": ticket["invitation_id"], "accept": True},
     )
     assert not accepted["internal"] and not history(wx, room["id"])
-    assert send(wx, room["id"], "My first message")["author_id"] == wx.login["user_id"]
+    assert accepted["has_guests"] and accepted["project_id"] is None
+    assert accepted["can_discuss"] and not accepted["can_execute"]
+    need = send(wx, room["id"], "请整理积分兑换需求", mentions=[agent["id"]])
+    assert need["author_id"] == wx.login["user_id"]
+    inspect_discussion(alice, target, need["id"], "completed")
+    model = suite.model.calls[-1]
+    assert agent["guest_persona"] in model["instructions"]
+    assert (
+        agent["persona"] not in json.dumps(model)
+        and "Private history" not in model["input"]
+    )
+    assert history(wx, room["id"])[-1]["author_id"] == agent["id"]
+    reviewed = publish_case(
+        suite, room["id"], [need["id"]], agent["id"], "经核对的兑换规则"
+    )
+    visible = history(wx, room["id"])
+    assert visible[-1] == reviewed and len(visible) == 3
+    assert "/srv/private" not in json.dumps(visible)
+    assert guest.call("GET", API + "/tasks")["tasks"] == []
+    wx.call("GET", API + "/tasks", status=403)
     attempt = suite.anon.call(
         "POST", CHANNELS + "/pair/start", {"app": "wx", "code": "first-guest-conflict"}
     )
     suite.bob.call("POST", CHANNELS + "/pair/preview", {"code": attempt["code"]}, 409)
     assert guest.call("GET", "/api/v2/projects")["projects"] == []
     print(
-        "6A04 guest Web enrollment, WeChat pairing and separate group consent verified",
+        "6A04 WeChat guest enrollment, group consent, public AI profile and reviewed-only delivery verified",
         flush=True,
     )
 

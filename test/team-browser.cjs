@@ -99,6 +99,7 @@ async function reopen(page) {
 
 async function verifyChatRole(alice, project) {
   const name = 'Chat facilitator';
+  const guestPersona = 'Summarize the public agenda for guests.';
   stage = 'create a discussion-only role using the enabled gateway';
   assert.ok((await fixture(alice, '/capabilities')).engines.includes('chat'));
   await go(alice, 'AI 与技能');
@@ -114,12 +115,18 @@ async function verifyChatRole(alice, project) {
   await label(alice, 'Codex').click();
   stage = 'choose Chat Completions for the role';
   await label(alice, 'Chat Completions · 仅讨论').click();
+  await field(alice, /^访客说明/, guestPersona);
+  stage = 'approve the separate guest-facing description';
+  await label(alice, '确认此说明可以用于含访客的群聊').click();
   const agent = await action(alice, '保存', '/agents');
   assert.equal(agent.name, name);
   assert.equal(agent.engine, 'chat');
   assert.equal(agent.scope, 'space');
+  assert.equal(agent.guest_persona, guestPersona);
   await button(alice, '导出文件').waitFor();
   await displayed(alice, 'Chat Completions · 仅讨论', 'verify the role engine in the catalog');
+  await displayed(alice, guestPersona, 'verify the approved guest description in role details');
+  console.log('Verified explicit guest persona consent and the saved role description');
   await reopen(alice);
   await go(alice, '项目');
   await label(alice, 'Ocean Lab').click();

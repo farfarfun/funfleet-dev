@@ -68,8 +68,12 @@ def limited(site, path, unauthorized):
             conn.request(
                 "POST",
                 path,
-                "{}",
-                {"Content-Type": "application/json", "X-Forwarded-For": f"192.0.2.{n}"},
+                '{"bootstrap":"invalid"}' if path == AUTH + "/start" else "{}",
+                {
+                    "Origin": site.tls.url,
+                    "Content-Type": "application/json",
+                    "X-Forwarded-For": f"192.0.2.{n}",
+                },
             )
             response = conn.getresponse()
             payload = response.read()
@@ -77,7 +81,7 @@ def limited(site, path, unauthorized):
                 assert response.getheader("Retry-After") == "60"
                 assert json.loads(payload) == {"error": "RATE_LIMITED"} and n > 0
                 return
-            assert response.status == unauthorized
+            assert response.status == unauthorized, (path, n, response.status)
     raise AssertionError("Expected a proxy rate limit")
 
 
