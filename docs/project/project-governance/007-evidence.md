@@ -13,6 +13,8 @@
 | K | 05b342a | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52443820349)，浏览器键盘与已读专项，通过 |
 | L2 | d9f1afc | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52446640509)，临时 Hub、两空间、两机与 Supervisor |
 | K2 | d9f1afc | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52446639079)，真实 Hub、Chromium、模拟心跳和能力变更 |
+| L3 | 5df40ee | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871)，API 0c93774，Codex CLI 0.154.0 双路径回环及故障替身 |
+| W3 | 5df40ee | [ci.yml · web](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871)，Flutter 参数、问答与交互 |
 
 S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [test/native.py](../../../test/native.py) 的真实 CLI 与回环模型，F 指 [conversation_test.dart](../../../apps/funfleet-client/test/conversation_test.dart) 的模拟 API。行号基于表中提交。其余 Dart 用例相对 apps/funfleet-client/test，脚本相对 test。标为「待验」的行只指出可复用入口和下一步，不以整个作业成功推断全部验收条件已满足。
 
@@ -37,11 +39,11 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 018 | Runner 服务管理及诊断 | 1A02 | L2 | S:1255–1268、3632–3686 | 通过。诊断、Supervisor 重启与忙时保护 |
 | 019 | 多工作目录选择 | 1A02 | L2+K2 | S:2067–2079、2348–2361、browser-reads.cjs | 通过。拒绝未登记目录与跨目录恢复 |
 | 020 | 同机并行会话 | 1A02 | L2 | S:2348–2357 | 通过。同机双目录并发且同会话串行 |
-| 021 | Codex CLI 两轮上下文 | 1A03 | L | N:929–1060 | 待验。两轮上下文包含随机标识 |
+| 021 | Codex CLI 两轮上下文 | 1A03 | L3 | N:965–1051、S:2092–2100 | 通过。exec 和 app-server 两轮分别校验首轮随机标识和回复，错误 ID 不接收新输出 |
 | 032 | 三种已测 CLI 的在线模型验证 | 1C03 | L | N:929、online.yml → online.py（未运行） | 待验。N 回环只作预检，另需授权的线上两轮证据 |
-| 033 | Codex app-server 双向交互 | 1A03 | L | N:1216–1262 | 待验。app-server 转向、提问和只读 |
+| 033 | Codex app-server 双向交互 | 1A03 | L3 | N:1228–1274、S:2209–2273 | 通过。app-server 转向、提问、只读和缺失原生历史 |
 | 035 | 本地终端与远程接管 | 1B07 | L | S:1627–1689 | 待验。本地控制权与远程接管互斥 |
-| 036 | Agent 特有模式与向后兼容 | 1A03 | L | S:1207–1212、2000–2012 | 待验。Codex 计划模式、忙时拒绝和旧能力降级 |
+| 036 | Agent 特有模式与向后兼容 | 1A03 | L3 | S:1104–1118、2019、N:1015–1039 | 通过。Codex 计划模式、旧能力拒绝和切回默认 |
 | 037 | 创建和幂等重试 | 1A04 | L | S:637–646、2012 | 待验。同键重试与变参冲突 |
 | 038 | 续聊和历史读取 | 1A04 | L | S:963–974、N:1038 | 待验。核对原生上下文和历史排序 |
 | 039 | 跨机器续聊拒绝 | 1A04 | L | S:967、2359 | 待验。错机器和错目录续聊 |
@@ -72,14 +74,14 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 066 | 增量文本实时展示 | 1A05 | L | N:1216–1262 | 待验。回环暂停期间验证增量可见 |
 | 067 | 排队编辑和重排 | 1A05 | L | S:2323–2332 | 待验。编辑与置前，运行中拒绝 |
 | 068 | 运行中转向 | 1A05 | L | N:1216–1262 | 待验。补充指令只送达目标轮次 |
-| 070 | 阻止错误审批请求和 Runner 自批 | 1A03 | L | S:1411、3294 | 待验。过期审批、Runner 自批及跨空间拒绝 |
-| 071 | 交互式问答 | 1A03 | L | N:296、1262 | 待验。非敏感回答、拒绝与超时 |
+| 070 | 阻止错误审批请求和 Runner 自批 | 1A03 | L3 | S:1418、3316 | 通过。过期、越权及跨空间回答拒绝 |
+| 071 | 交互式问答 | 1A03 | L3+W3 | N:298、1274、S:2209–2250、question_test.dart | 通过。非敏感提问和输入选项，敏感字段过滤 |
 | 073 | 工具调用详情与进度 | 1A05 | L | S:3261–3285 | 待验。嵌套工具状态恢复和详情脱敏 |
 | 074 | Web 选择历史会话并发送 | 1A04 | W | F:57 | 待验。选择历史后继续发送 |
 | 075 | Web 独立新会话发送 | 1A04 | W | F:57 | 待验。新会话与历史隔离、幂等 |
-| 076 | CLI 模型和推理强度参数传递 | 1A03 | L | N:967–980 | 待验。模型和推理强度进入真实请求 |
-| 077 | Web 模型与推理强度设置 | 1A03 | W | F:1188–1194、1989–1990 | 待验。模型强度设置和清除 |
-| 078 | 动态发现模型和快速模式 | 1A03 | L | N:937–956、S:2190 | 待验。模型目录、快速模式、不可用降级 |
+| 076 | CLI 模型和推理强度参数传递 | 1A03 | L3 | N:986、1044–1051 | 通过。模型与 xhigh 进入第二轮请求 |
+| 077 | Web 模型与推理强度设置 | 1A03 | W3 | F:1188–1194、1989–1990 | 通过。模型强度设置和清除 |
+| 078 | 动态发现模型和快速模式 | 1A03 | L3 | N:939–958、S:2198–2213 | 通过。模型目录、快速模式和无效强度拒绝 |
 | 079 | 附件上传与发送 | 1A06 | L+K | S:3074–3169、browser-reads.cjs | 待验。分块失败清理、防重和逐字节核对 |
 | 080 | 生成图片展示 | 1A06 | W | response_test.dart:32 | 待验。有界本地 PNG，拒绝非法图片 |
 | 081 | Markdown 与代码块 | 1A06 | W | response_test.dart:46 | 待验。Markdown 和代码块，外部图片默认关闭 |

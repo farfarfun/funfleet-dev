@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1A03 的 [Linux 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871/job/162252281220) 在 dev 5df40ee、API 0c93774 通过。Codex CLI 0.154.0 的 exec 和 app-server 分别使用独立的首轮随机标识，回环服务核对第二轮请求内的首轮用户标识、助手回复、模型与 xhigh 参数。新增 Runner 保护，在 exec 确认恢复到指定线程前不展示回复和工具事件。单元测试覆盖缺少确认及错号，冒烟用替身验证错号时原轮次未被覆盖、app-server 找不到原生历史时返回错误。未模拟真实厂商服务、删除生产会话或验证所有 CLI 版本。此校验约束输出归属，不能保证 CLI 未在本地创建其他线程。Web 首次 Chromium 推送断言未读到通知，[同提交重跑](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871/job/162259529545) 通过，首次原因未查明。
+
 1A02 在 d9f1afc 通过 [Linux 和 Web 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52446640509) 及 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52446639079)。复验原有空间、机器凭据、同机目录、配对码替换与重放。Chromium 连接真实 Hub，模拟 Runner 停止心跳、移除 Codex 或取消登记原目录时，发送按钮禁用，直接提交均收到 409。恢复后重新启用，首条消息 9 MiB 附件在领取端逐字节一致。未验证真实断网、操作系统级项目隔离或长时间离线。
 
 一期 [逐项证据](project/project-governance/007-evidence.md) 按候选版本独立登记。[05b342a 的集成检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52443653907) 的 Linux 与 Web 作业均通过，Rust 格式和工作区测试、Flutter 分析与交互、Web 构建及 Linux 冒烟步骤已通过。005 新增临时 SQLite v5 最小样本，与默认空间的旧文字记录同 ID。在首次迁移及 Hub 再次启动后核对原提示、输出、文件名和存储的 Base64 原文，并验证两空间不串附件。未覆盖任意生产库、损坏库、迁移中断恢复、数据降级及生产附件备份。[同版浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52443820349) 已通过。
