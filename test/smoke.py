@@ -1246,7 +1246,19 @@ else:
                 set_mode("yolo",2)
                 set_mode("plan")
                 assert api(f"/api/sessions/{acp_root}")["session"]["permissionMode"]=="plan"
-                msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow",model="legacy",effort=None)
+                settings_url=f"/api/sessions/{acp_root}/"
+                for route,body in [("model",dict(model="provider/../bad")),("effort",dict(effort="high")),
+                                    ("model-reasoning-effort",dict(modelReasoningEffort="xhigh"))]:
+                    try:
+                        api(settings_url+route,admin,body)
+                        raise AssertionError("invalid OpenCode default accepted")
+                    except urllib.error.HTTPError as exc:
+                        assert exc.code==400
+                assert api(settings_url+"model",admin,dict(model="legacy"))["ok"]
+                assert api(settings_url+"model-reasoning-effort",admin,dict(modelReasoningEffort="medium"))["ok"]
+                assert api("fleet?exact="+acp_root)["sessions"][0]["sessionDefaults"]==dict(model="legacy",effort="medium")
+                assert api(settings_url+"model-reasoning-effort",admin,dict(modelReasoningEffort=None))["ok"]
+                msg.update(id=str(uuid.uuid4()), thread=acp_root, prompt="follow",model=None,effort=None)
             api("sessions", admin, msg)
             until(lambda: api("fleet")["approvals"])
             request = api("fleet")["approvals"][0]

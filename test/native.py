@@ -875,6 +875,17 @@ context_window = 200000
                     assert "medium" in entry["supportedReasoningEfforts"]
                     for level in ("max","xhigh"):
                         assert (level in entry["supportedReasoningEfforts"]) == (entry.get("thinkingLevelMap",{}).get(level) is not None)
+                    pi_route=f"/api/sessions/{root}"
+                    pi_choice=dict(provider="anthropic",modelId="claude-sonnet-4-6")
+                    for patch in [dict(model=pi_choice,effort="medium"),dict(model=dict(pi_choice,provider="../bad"))]:
+                        try:
+                            api(pi_route+"/model",patch)
+                            raise AssertionError("invalid Pi model patch accepted")
+                        except urllib.error.HTTPError as exc:
+                            assert exc.code==400
+                    assert api(pi_route+"/model",dict(model=pi_choice))["ok"]
+                    assert api(pi_route+"/effort",dict(effort=task.pop("effort")))["ok"]
+                    assert api("fleet?exact="+root)["sessions"][0]["sessionDefaults"]==dict(model=task.pop("model"),effort="medium")
                 if agent=="claude" and expected=="history-ok":
                     claude_plan_observed.clear()
                     config_route=f"/api/sessions/{root}/permission-mode"
