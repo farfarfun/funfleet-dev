@@ -10,6 +10,10 @@ on:
       - 'scripts/artifacts.py'
       - 'scripts/write.Dockerfile'
       - 'test/release*.py'
+      - 'test/writes.py'
+      - 'test/browser-writes.cjs'
+      - 'test/candidate_online.*'
+      - '.github/workflows/online.yml'
       - 'docs/project/project-governance/008-release.md'
   workflow_dispatch:
 permissions:
@@ -94,7 +98,7 @@ jobs:
           node-version: 24
       - name: Install only the pinned Codex CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/agents" --ignore-scripts --no-audit --no-fund @openai/codex@0.154.0
+          npm install --prefix "$RUNNER_TEMP/agents" --ignore-scripts --no-audit --no-fund @openai/codex@0.154.0 playwright-core@1.66.1
           echo "$RUNNER_TEMP/agents/node_modules/.bin" >> "$GITHUB_PATH"
           echo "FUNFLEET_HOME=$RUNNER_TEMP/installed" >> "$GITHUB_ENV"
       - run: bash scripts/release_https.sh
@@ -113,4 +117,5 @@ jobs:
         run: |
           mkdir -p target/debug
           ln -s "$FUNFLEET_HOME/current/funfleet" target/debug/funfleet
-          python3 test/writes.py
+          export NODE_PATH="$RUNNER_TEMP/agents/node_modules" CHROME_BIN="$(command -v google-chrome)"
+          FUNFLEET_TEST_WEB="$FUNFLEET_HOME/current/web" python3 test/writes.py

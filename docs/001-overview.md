@@ -19,7 +19,7 @@
 
 ## 已有证据
 
-1B03 在 dev 1771e22、API 54f6ac8 通过 [单文件副本专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068163)。真实 Codex exec 对接回环服务，在独立副本中改动一个已跟踪文本文件。未验证多文件修改、自动合并、app-server 写入、生产模型写入或进程中断后的副本恢复。
+1B03 通过 [同版集成复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828)。在 dev 1771e22、API 54f6ac8 通过 [单文件副本专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068163)。真实 Codex exec 对接回环服务，在独立副本中改动一个已跟踪文本文件。未验证多文件修改、自动合并、app-server 写入、生产模型写入或进程中断后的副本恢复。
 
 1B02 在 dev ed11373、Core b42518c、API f471db8 通过 [Linux 离线容器探测](https://github.com/farfarfun/funfleet-dev/actions/runs/52491371988/job/162390111273)。限定镜像、非特权身份、子进程、容器只读根、临时 HOME 和无镜像拒绝已核对。未验证其他容器运行时、非 Linux 主机、生产镜像以及实际写入。
 

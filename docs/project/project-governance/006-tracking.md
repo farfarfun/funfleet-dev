@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1B03**。已验收 12/59 项，一期 12/24 项，1A 10/10 项。95 项功能中 68 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 建立任务基线。**下一项为 1B04**。已验收 13/59 项，一期 13/24 项，1A 10/10 项，1B 3/9 项。95 项功能中 68 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -20,10 +20,13 @@
 | 1A10 | 已验收 | dev 集成维护者 | dev bfe16cd，五个组件见 007 | [首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52467421699) · [集成复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52469013621) · [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52469011732) | 01–07 通过。首次取消后清理目录失败，改为等待 Runner 完成后续任务并核对旧任务仍取消。首次 Chromium 推送为空，复验通过，原因未定。下一项 1B01 |
 | 1B01 | 已验收 | API 与 dev 集成维护者 | dev 24c2f28，API b4c78fb | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52488078756) | 授权专项、Linux 与 Web 回归已通过 |
 | 1B02 | 已验收 | Core、API 与 dev 集成维护者 | dev ed11373，Core b42518c，API f471db8 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52491371988) | 隔离作业、Linux 与 Web 回归通过 |
-| 1B03 | 待验收 | API、Runner 与 dev 集成维护者 | dev 1771e22，API 54f6ac8 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828) | Codex exec 隔离副本通过，等待全量回归 |
+| 1B03 | 已验收 | API、Runner 与 dev 集成维护者 | dev 1771e22，API 54f6ac8 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828) | Codex exec 隔离副本通过，首次 Web 通知为空，[同版复验通过](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162413102548) |
 | 1B04 | 进行中 | API、Runner | dev 1771e22 | 待验 | 2026-12-29 停止与恢复 |
 | 1B05 | 进行中 | API、Runner | dev 1771e22 | 待验 | 差异及副本处置 |
 | 1B06 | 进行中 | Flutter | dev 1771e22，客户端 ae1e990 | 待验 | 按契约并行开发，1B05 后验收 |
+| 1B07 | 进行中 | 终端维护者 | dev ef69787 | 待验 | 终端租约及子进程边界 |
+| 1B08 | 进行中 | 协作维护者 | dev ef69787 | 待验 | 受限协作及独立写入权 |
+| 1B09 | 进行中 | 客户端及集成维护者 | dev ef69787 | 待验 | 推送、设置、用量和授权退出 |
 | 1C01 | 进行中 | 构件维护者 | dev 1771e22 | 待验 | 准备同版安装验证，不发布 |
 | 1C02 | 进行中 | 集成维护者 | dev 1771e22 | 待验 | 临时受限域名、备份及恢复脚本 |
 | 1C03 | 进行中 | 线上验收维护者 | dev 1771e22 | 待验 | 仅准备脚本，候选确定后调用 |

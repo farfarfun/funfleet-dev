@@ -114,6 +114,11 @@ def verify_approval(root):
     with hub(root):
         assert api(path) == approved[0] == api(approve, confirm)
         assert api("/api/v1/poll", poll, runner) is None
+        with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
+            db.executemany("INSERT INTO write_tasks(id,scope,state) VALUES(?,?,'cancelled')",
+                           [(unique(),json.dumps(scope)) for _ in range(101)])
+        history = api(writes+"?thread="+sid)["tasks"]
+        assert len(history) == 101 and history[-1] == approved[0]
         print("Owner-only write approval, immutable scope, expiry, concurrency and restart passed", flush=True)
 
 
@@ -264,8 +269,17 @@ def verify_edit(root,image,model):
         discarded=approve(scope)
         wait_state(discarded,"review")
         discarded_path=writes+"/"+discarded["id"]
+        extra=copy.parent/discarded["id"]/"unexpected"
+        extra.write_text("preserve")
+        discard=dict(action="discard",generation=discarded["generation"])
+        api(discarded_path+"/resolve",discard,status=409)
+        assert extra.read_text()=="preserve" and (extra.parent/"candidate").exists()
+        assert api(discarded_path)["decision"]=="discard"
+        assert api(writes+"?thread="+sid)["tasks"][0]["decision"]=="discard"
+        api(discarded_path+"/resolve",dict(discard,action="keep"),status=409)
+        extra.unlink()
         for _ in range(2):
-            assert api(discarded_path+"/resolve",dict(action="discard",generation=discarded["generation"]))["state"]=="discarded"
+            assert api(discarded_path+"/resolve",discard)["state"]=="discarded"
         assert not (copy.parent/discarded["id"]).exists() and (copy/"candidate").exists()
         assert tracked.read_text()==original
         print("Diff, source drift, retained copy and idempotent scoped discard passed",flush=True)
@@ -273,6 +287,17 @@ def verify_edit(root,image,model):
         stop=writes+"/"+pending["id"]+"/stop"
         assert api(stop,dict(generation=pending["generation"]))["state"]=="cancelled"
         api(writes+"/"+pending["id"]+"/approve",dict(generation=pending["generation"],scope=scope),status=409)
+        live=approve(dict(scope,prompt="wait for stop"))
+        assert model.blocked.wait(30)
+        live_path=writes+"/"+live["id"]
+        assert api(live_path+"/stop",dict(generation=live["generation"]))["state"]=="stopping"
+        wait_state(live,"review",recovering=True)
+        assert api(live_path+"/diff")["diff"]==""
+        assert api(live_path+"/resolve",dict(action="discard",generation=live["generation"]))["state"]=="discarded"
+        assert not subprocess.check_output(["docker","ps","-aq","--filter","label=funfleet.run"]).strip()
+        model.release.set()
+        model.blocked.clear()
+        model.release=threading.Event()
         active=approve(dict(scope,prompt="wait for stop"))
         assert model.blocked.wait(30)
         processes[0].kill()
@@ -295,7 +320,7 @@ def verify_edit(root,image,model):
         with isolated_runner(root,image,FUNFLEET_WRITE_MODEL_URL=url):
             wait_state(active,"review",recovering=True)
             model.release.set()
-            assert model.calls==3
+            assert model.calls==4
             assert (Path(root)/"copies"/active["id"]/"base").read_text()==original
             assert tracked.read_text()==original
             assert not subprocess.check_output(["docker","ps","-aq","--filter","label=funfleet.run"]).strip()
@@ -304,6 +329,19 @@ def verify_edit(root,image,model):
             assert api(path+"/diff")["diff"]==""
             assert api(path+"/resolve",dict(action="discard",generation=generation))["state"]=="discarded"
             print("Stopped write survived Runner loss and Hub restart, no stale completion or duplicate dispatch",flush=True)
+            if "FUNFLEET_TEST_WEB" in os.environ:
+                (Path(root)/"web").symlink_to(Path(os.environ["FUNFLEET_TEST_WEB"]).resolve())
+                subprocess.run(["node","test/browser-writes.cjs"],check=True,timeout=300,
+                    env=dict(os.environ,FUNFLEET_TOKEN=owner,FUNFLEET_WRITE_THREAD=sid))
+                assert model.calls==8 and tracked.read_text()==original
+                rows=api(writes+"?thread="+sid)["tasks"][:6]
+                assert [r["state"] for r in rows]==["kept","discarded","cancelled"]*2
+                for row in rows:
+                    folder=copy.parent/row["id"]
+                    if row["state"]=="kept":
+                        assert (folder/"candidate").read_text()==original.replace("41","42")
+                    else:
+                        assert not folder.exists()
 
 
 if "FUNFLEET_TEST_IMAGE" in os.environ:

@@ -162,3 +162,5 @@ dev ed11373、Core b42518c、API f471db8 的 [isolation 作业](https://github.c
 ## 1B03 基线和隔离副本
 
 dev 1771e22、API 54f6ac8、Core b42518c 的 [容器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068163) 在 Linux Docker 中通过 [verify_edit](../../../test/writes.py)。临时仓库有一处未提交修改、一个链接和一个无关文件。Runner 拒绝链接，过期摘要没有触发模型请求。Codex CLI 0.154.0 通过一次性套接字连接回环 Responses 服务，无关文件内容、Runner 令牌未进入请求。副本中的示例数值从 41 改为 42，基线、原文件及 Git 状态保持不变。app-server 仅支持原有只读路径。
+
+Linux 回归通过。Web 首次 [Chromium 推送为空](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068636)，[同版复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162413102548) 通过。稳定性另在 1B09 核对。

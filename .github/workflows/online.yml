@@ -1,12 +1,21 @@
 name: FunFleet online model checks
+run-name: ${{ inputs.check == 'candidate-online' && inputs.budget == '2' && '1C03 reserve 2 of 6' || inputs.check == 'candidate-rehearsal' && format('1C03 rehearsal {0}', inputs.candidate_run_id) || github.workflow }}
 on:
   workflow_dispatch:
     inputs:
       check:
         description: Online validation
         type: choice
-        options: [catalog, codex, claude, pi, anthropic, responses, all]
+        options: [catalog, codex, claude, pi, anthropic, responses, all, candidate-rehearsal, candidate-online]
         default: catalog
+      candidate_run_id:
+        description: Successful candidate.yml run on this branch and commit
+        type: string
+      budget:
+        description: Reserve two of the six approved requests for candidate-online
+        type: choice
+        options: ['0', '2']
+        default: '0'
 permissions:
   contents: read
 concurrency:
@@ -38,7 +47,7 @@ jobs:
               print(family, ', '.join(choices[:40]) or 'not listed')
           PY
   native:
-    if: github.ref == 'refs/heads/master' && inputs.check != 'catalog'
+    if: github.ref == 'refs/heads/master' && inputs.check != 'catalog' && !startsWith(inputs.check, 'candidate-')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -59,3 +68,84 @@ jobs:
           MODEL_KEY: ${{ secrets.FUNFLEET_MODEL_KEY }}
           CHECK: ${{ inputs.check }}
         run: PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/online.py
+  candidate:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'farfarfun/funfleet-dev' &&
+      github.ref == 'refs/heads/development/1b-controlled-writes' &&
+      github.actor == 'farfun' && github.triggering_actor == 'farfun' &&
+      (inputs.check == 'candidate-rehearsal' || (inputs.check == 'candidate-online' && github.run_attempt == '1'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Verify candidate, rehearsal and shared reservation count
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          MODE: ${{ inputs.check }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          echo "FUNFLEET_HOME=$RUNNER_TEMP/installed" >> "$GITHUB_ENV"
+          echo "NODE_PATH=$RUNNER_TEMP/agents/node_modules" >> "$GITHUB_ENV"
+          runs="repos/$GITHUB_REPOSITORY/actions"
+          finished=$(gh api "$runs/runs/$CANDIDATE_RUN_ID" | jq -er '
+            select(.head_repository.full_name == env.GITHUB_REPOSITORY and
+                   .path == ".github/workflows/candidate.yml" and
+                   .head_branch == env.GITHUB_REF_NAME and .head_sha == env.GITHUB_SHA and
+                   .status == "completed" and .conclusion == "success") | .updated_at')
+          if [[ "$MODE" == candidate-rehearsal ]]; then
+            [[ "$BUDGET" == 0 ]]
+            exit 0
+          fi
+          [[ "$MODE" == candidate-online && "$BUDGET" == 2 && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          # 每次手动线上运行先占两次。失败、取消和结果不明均不退回额度。
+          reserved=$(gh api --paginate --slurp "$runs/workflows/online.yml/runs?per_page=100" |
+            jq -er --arg finished "$finished" '
+              [.[].workflow_runs[]] as $all |
+              select(($all | length) == .[0].total_count) |
+              select(any($all[];
+                .display_title == ("1C03 rehearsal " + env.CANDIDATE_RUN_ID) and
+                .event == "workflow_dispatch" and .actor.login == "farfun" and .triggering_actor.login == "farfun" and
+                .head_repository.full_name == env.GITHUB_REPOSITORY and
+                .head_branch == env.GITHUB_REF_NAME and .head_sha == env.GITHUB_SHA and
+                .created_at >= $finished and .conclusion == "success")) |
+              [$all[] | select(.display_title == "1C03 reserve 2 of 6")] |
+              select(any(.[]; (.id | tostring) == env.GITHUB_RUN_ID)) | length')
+          [[ "$reserved" =~ ^[123]$ ]] || { echo "Candidate model budget exhausted"; exit 1; }
+          echo "reservation=$reserved" >> "$GITHUB_OUTPUT"
+          echo "Reserved $((2 * reserved))/6 across online runs" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.candidate_run_id }}
+          name: funfleet-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - run: python3 scripts/release_install.py "$RUNNER_TEMP/candidate" "$GITHUB_SHA"
+      - run: bash scripts/release_https.sh
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/agents" --ignore-scripts --no-audit --no-fund @openai/codex@0.154.0 playwright-core@1.66.1
+          echo "$NODE_PATH/.bin" >> "$GITHUB_PATH"
+          echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Rehearse against the loopback model without provider credentials
+        if: inputs.check == 'candidate-rehearsal'
+        run: python3 test/candidate_online.py
+      - name: Verify two live Codex turns and loopback failure cases
+        if: inputs.check == 'candidate-online' && steps.gate.outputs.reservation != ''
+        env:
+          MODEL_URL: ${{ vars.FUNFLEET_MODEL_URL }}
+          MODEL_KEY: ${{ secrets.FUNFLEET_MODEL_KEY }}
+          MODEL_REQUESTS: ${{ inputs.budget }}
+          MODEL_RESERVATION: ${{ steps.gate.outputs.reservation }}
+        run: python3 test/candidate_online.py
