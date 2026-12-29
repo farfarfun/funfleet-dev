@@ -102,6 +102,12 @@ def run(suite):
     invitation = member.call("POST", path + "/invites", {"version": group["version"]})
     token = {"token": invitation["token"]}
     assert bob.call("POST", ROOMS + "/invites/preview", token)["id"] == room
+    other = alice.call("POST", ROOMS, {"kind": "group", "name": "Before suspension"})
+    outgoing = f"{ROOMS}/{other['id']}/invites"
+    pending_id = alice.call(
+        "POST", outgoing, {"version": other["version"], "user": user}
+    )["invitation_id"]
+    assert member.call("GET", ROOMS)["invitations"][0]["invitation_id"] == pending_id
     pending_file = member.call(
         "POST",
         path + "/attachments",
@@ -157,6 +163,14 @@ def run(suite):
     bob.call("POST", ROOMS + "/invites/accept", token, 404)
     bob.call("POST", API + "/invitations/accept", {"invite": grant["invite"]}, 403)
     fresh = suite.login(SUBJECT)
+    assert not fresh.call("GET", ROOMS)["invitations"]
+    assert not alice.call("GET", outgoing)["invitations"]
+    fresh.call(
+        "POST",
+        ROOMS + "/invites/respond",
+        {"invitation_id": pending_id, "accept": True},
+        404,
+    )
     assert fresh.call("GET", path)["owner_id"] == user
     assert fresh.call("GET", done)["state"] == "completed"
     assert fresh.call("GET", tasks.TASKS + "/" + queued)["state"] == "cancelled"

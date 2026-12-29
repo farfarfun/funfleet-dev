@@ -800,7 +800,9 @@ def check_agent_scope(suite: Suite, project: str, agent: dict, direct: dict) -> 
     alice.call(
         "PATCH", path, {"version": 1, "role_id": template["id"], "persona": marker}
     )
-    note = alice.call(
+    # A personal Agent cannot own shared project knowledge. Keep an actual
+    # private note to check it is retired on both subsequent scope changes.
+    alice.call(
         "POST",
         MEMORIES,
         {
@@ -809,6 +811,10 @@ def check_agent_scope(suite: Suite, project: str, agent: dict, direct: dict) -> 
             "agent_id": agent["id"],
             "text": marker,
         },
+        404,
+    )
+    note = alice.call(
+        "POST", MEMORIES, {"scope": "user", "agent_id": agent["id"], "text": marker}
     )
     alice.call("PATCH", path, share, 409)
     alice.call("PATCH", path, {**share, "version": 2}, 403)
