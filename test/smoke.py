@@ -680,6 +680,7 @@ else:
         assert sum("回答" in m["text"] for m in bot_notices)==1
         assert all(value not in str(bot_notices) for value in ("fixture",task["id"],bot_token))
         assert "关闭" in notices(133,enabled=False)["text"]
+        assert notices(136,age=15)=={}  # delayed opt-in must not undo the opt-out
         assert api("poll",runner,dict(poll,busy=True,progress=dict(id=task["id"],output=""))) is None
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
         service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY"))}
