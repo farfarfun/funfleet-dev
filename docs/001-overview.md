@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1A05 在 0f6a533 通过 [Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582) 和 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52453224416)。覆盖定时领取、重排、取消、超时与迟到回报、转向、流式输出、SSE 重放和轮询回退。仅对 Firefox 当前会话快照注入请求失败，恢复后两次刷新都恰有原轮和两轮新增记录。整机断网与公网切换未验证。
+
 1A04 复用 5df40ee 的 [集成运行](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871) 和 [Chromium、Firefox 专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52451947487)。覆盖 42 个会话与 43 条轮次的跨页去重、空页推进、取消后旧游标重置、同键仅一条、跨空间搜索拒绝、未归档删除保护、原生导入与分支、两端已读回放和历史导出。浏览器使用同一测试 Hub，不能推断多用户或跨公网设备已通过。
 
 1A03 的 [Linux 集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871/job/162252281220) 在 dev 5df40ee、API 0c93774 通过。Codex CLI 0.154.0 的 exec 和 app-server 分别使用独立的首轮随机标识，回环服务核对第二轮请求内的首轮用户标识、助手回复、模型与 xhigh 参数。新增 Runner 保护，在 exec 确认恢复到指定线程前不展示回复和工具事件。单元测试覆盖缺少确认及错号，冒烟用替身验证错号时原轮次未被覆盖、app-server 找不到原生历史时返回错误。未模拟真实厂商服务、删除生产会话或验证所有 CLI 版本。此校验约束输出归属，不能保证 CLI 未在本地创建其他线程。Web 首次 Chromium 推送断言未读到通知，[同提交重跑](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871/job/162259529545) 通过，首次原因未查明。

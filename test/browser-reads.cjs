@@ -158,6 +158,15 @@ async function check(){
     await chooser.setFiles({name:'large.txt',mimeType:'text/plain',buffer:payload});
     await reader.getByLabel(/large.txt/).or(reader.getByText('large.txt')).first().waitFor();
     await api('poll',poll,runner);
+    // Fail the second chunk once. Retrying must keep the attachment without another file selection.
+    await reader.route(url=>url.pathname.endsWith('/chunk') && url.searchParams.get('index')==='1',
+      route=>route.fulfill({status:503}),{times:1});
+    const [aborted]=await Promise.all([
+      reader.waitForResponse(res=>res.url().endsWith('/abort')),
+      reader.getByRole('button',{name:'发送',exact:true}).click()]);
+    assert.equal(aborted.status(),200);
+    await reader.getByText(/未确认提交/).first().waitFor();
+    assert.equal(await api('poll',poll,runner),null);
     const chunks=[];
     reader.on('response',res=>{if(res.url().includes('/chunk?index='))chunks.push(res.status());});
     const [created]=await Promise.all([

@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1A05**。已验收 4/59 项。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 建立任务基线。**下一项为 1A06**。已验收 5/59 项。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -12,7 +12,8 @@
 | 1A02 | 已验收 | dev 集成维护者 | 4266223 → d9f1afc，组件不变 | [首次浏览器失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52446130879) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52446639079) · [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52446640509) | 首次手动刷新遇到重复工具提示，改为等待状态变化，同版 Linux、Web、浏览器复验均通过 |
 | 1A03 | 已验收 | API 与 dev 集成维护者 | dev 5df40ee，API 0c93774 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871) | Linux 双路径通过。[首次 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871/job/162252280775) 未读到推送，[同 SHA 重试通过](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871/job/162259529545)，未确定首次缺失原因 |
 | 1A04 | 已验收 | dev 集成维护者 | 5df40ee | [双端浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52451947487) | 同版 19 项复验，含历史空页和旧游标重置，详见 007 |
-| 1A05 | 进行中 | dev 集成维护者 | 5df40ee | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52449630871) | 核对任务队列、断线和过期回报 |
+| 1A05 | 已验收 | dev 集成维护者 | 5df40ee → 0f6a533 | [首次专项失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52452634529) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52453224416) · [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582) | Firefox 离线模式未触发预期提示，改为中断快照请求，恢复两轮无重漏，同版三组通过 |
+| 1A06 | 进行中 | dev 集成维护者 | 0f6a533 | [逐项核对](007-evidence.md) | 核对 Git、上传、引用、窄屏和快捷键 |
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
 
