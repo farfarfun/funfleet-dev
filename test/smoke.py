@@ -51,7 +51,7 @@ if sys.argv[1] == "--version":
     sys.exit()
 assert "FUNFLEET_RUNNER_TOKEN" not in os.environ
 assert "FUNFLEET_GITHUB_KEY" not in os.environ
-assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY")) for k in os.environ)
+assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY","KIMI_QUOTA_KEY")) for k in os.environ)
 if sys.argv[1:] == ["app-server"]:
     def read():
         return json.loads(sys.stdin.readline())
@@ -696,7 +696,8 @@ else:
         assert notices(136,age=15)=={}  # delayed opt-in must not undo the opt-out
         assert api("poll",runner,dict(poll,busy=True,progress=dict(id=task["id"],output=""))) is None
         assert api("fleet")["sessions"][0]["prompt"] == task["prompt"]
-        service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY"))}
+        service_keys={k:v for k,v in hub_env.items() if k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY","KIMI_QUOTA_KEY"))}
+        service_keys["FUNFLEET_KIMI_QUOTA_KEY"]="quota-fixture"
         processes.append(subprocess.Popen([binary, "runner", "start-sync", directory],
             cwd=directory, env={**service_keys,"FUNFLEET_RUNNER_TOKEN": node, "FUNFLEET_GITHUB_KEY":"fixture", "PATH": directory, "FUNFLEET_PARALLEL":"2",
                 "FUNFLEET_WORKSPACES":json.dumps({"docs":str(Path(directory)/"docs")}), "FUNFLEET_ACP": '["opencode"]'}))
@@ -1803,7 +1804,7 @@ print('visible text')
         cli("job","set",peer,"progress","--label","sync","--run-id","x")
         assert cli("job","clear",peer,"progress","--expected-run-id","x")["ok"]
         subprocess.run([binary,"job","run",peer,"fixture","--label","key isolation","--progress","unknown","--","/usr/bin/python3","-c",
-            'import os; assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY")) for k in os.environ)'],
+            'import os; assert not any(k.endswith(("TRANSCRIPTION_KEY","TRANSLATION_KEY","TITLE_KEY","KIMI_QUOTA_KEY")) for k in os.environ)'],
             cwd=directory,env={**service_keys,"FUNFLEET_TOKEN":admin},check=True,timeout=10)
         for command,expected in [("/bin/true","completed"),("/bin/false","failed")]:
             job=subprocess.run([binary,"job","run",peer,"fixture","--label","runtime","--progress","unknown","--",command],
