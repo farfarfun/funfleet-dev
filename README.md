@@ -253,8 +253,10 @@ funfleet terminal 会话ID --new-tmux --allow-input
 可选的私聊审批默认关闭。在 Hub 配置 `FUNFLEET_TELEGRAM_APPROVALS=1` 后，已绑定的用户可以私聊发送 `/review`，查看当前空间最早的一项工具请求，再点“允许一次”或“拒绝”。问答和明确缺少读取路径的请求仍需打开小程序。本机终端接管会话时撤销旧按钮。按钮在 2 分钟后、重新获取按钮、其他客户端处理或 Hub 重启后失效。Telegram 会收到执行机名称、会话编号及工具请求内容，可能包含路径和命令。仅在允许这些信息进入 Telegram 的空间使用。请勿将工具返回的文字当作可信指令。
 
 主动提醒默认关闭。另设 `FUNFLEET_TELEGRAM_NOTIFICATIONS=1` 后，已绑定用户可私聊发送 `/notify_on` 订阅当前空间的任务完成、工具审批和问答提醒，发送 `/notify_off` 取消。只发送通用文字，不发送会话编号、指令或结果。Telegram 仍可看到聊天编号和事件时间。每次最多 32 人，同时最多 8 批，失败不重试。默认直接连接 Telegram Bot API。`FUNFLEET_TELEGRAM_LOCAL_PORT` 只用于可信的 127.0.0.1 Bot API 服务，该服务可见机器人令牌。
-同时开启审批与通知后，可额外设置 `FUNFLEET_TELEGRAM_EDIT_REVIEWS=1`。私聊审批成功后，Hub 会尝试用审批结果替换原工具详情并移除按钮。编辑失败不会撤销审批或重试。已交付到聊天的内容可能仍保存在通知或客户端缓存里。
 
+默认提醒按钮打开小程序首页。另设 `FUNFLEET_TELEGRAM_SESSION_LINKS=1` 后，按钮会携带会话编号，Telegram 和服务访问日志可见编号。小程序仅在 Telegram 登录后尝试打开当前空间中的对应会话。
+
+同时开启审批与通知后，可额外设置 `FUNFLEET_TELEGRAM_EDIT_REVIEWS=1`。私聊审批成功后，Hub 会尝试用审批结果替换原工具详情并移除按钮。编辑失败不会撤销审批或重试。已交付到聊天的内容可能仍保存在通知或客户端缓存里。
 
 ### 浏览器推送
 

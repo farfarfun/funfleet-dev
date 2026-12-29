@@ -694,6 +694,7 @@ else:
             for mid,text in [(105,"已允许一次"),(115,"已拒绝")]]
         until(lambda:len(bot_notices)>=4)
         assert len(bot_notices)==4 and all(m["chat_id"]==12345 and m["protect_content"] for m in bot_notices)
+        assert all(m["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"]=="https://hub.example/" for m in bot_notices)
         assert sum("审批" in m["text"] for m in bot_notices)==3
         assert sum("回答" in m["text"] for m in bot_notices)==1
         assert all(value not in str(bot_notices) for value in ("fixture",task["id"],bot_token))
