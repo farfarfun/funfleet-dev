@@ -666,6 +666,7 @@ def main():
                     timeout=210,
                     env=dict(os.environ, TEAM_URL=suite.url, TEAM_BOOTSTRAP=BOOTSTRAP),
                 )
+                team_channels.browser(suite)
                 return
             suite.restart()
             check_migration(suite)

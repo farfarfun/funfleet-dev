@@ -6,6 +6,8 @@ import base64
 import hashlib
 import hmac
 import json
+import os
+import subprocess
 import threading
 import time
 import uuid
@@ -814,3 +816,36 @@ def run(suite: Suite) -> None:
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)
     check_revocation(suite, tg, wx, ding, other, first)
+
+
+def browser(suite: Suite) -> None:
+    """Use the disposable users created in the preceding Flutter browser check."""
+    alice, bob = suite.login("alice"), suite.login("bob")
+    room = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "kind": "group",
+            "name": "四端联调",
+            "external": "notice",
+            "members": [{"kind": "user", "id": bob.call("GET", "/api/v2/me")["id"]}],
+        },
+    )
+    subprocess.run(
+        ["node", "apps/funfleet-client/channels/test/clients.cjs"],
+        check=True,
+        timeout=120,
+        env=dict(
+            os.environ,
+            TEAM_URL=suite.url,
+            TEST_ALICE=alice.cookie,
+            TEST_BOB=bob.cookie,
+            TEST_TG_GRANT=suite.channels.grant(),
+            ROOM_ID=room["id"],
+        ),
+    )
+    messages = history(alice, room["id"])
+    assert len(messages) == 3
+    assert messages[1]["reply_to"] == messages[0]["id"]
+    assert messages[1]["author_id"] == messages[2]["author_id"]
+    assert messages[0]["author_id"] != messages[1]["author_id"]
