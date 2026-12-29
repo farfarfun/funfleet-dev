@@ -11,6 +11,8 @@
 | L | 05b342a | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52443653907)，Ubuntu x64、临时 SQLite、Rust、模拟 CLI 或真实 Codex 0.154.0 回环 |
 | W | 05b342a | [ci.yml · web](https://github.com/farfarfun/funfleet-dev/actions/runs/52443653907)，Flutter 3.50.4 组件测试、Web release 与 Chromium 分享 |
 | K | 05b342a | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52443820349)，浏览器键盘与已读专项，通过 |
+| L2 | d9f1afc | [ci.yml · linux](https://github.com/farfarfun/funfleet-dev/actions/runs/52446640509)，临时 Hub、两空间、两机与 Supervisor |
+| K2 | d9f1afc | [shortcuts.yml](https://github.com/farfarfun/funfleet-dev/actions/runs/52446639079)，真实 Hub、Chromium、模拟心跳和能力变更 |
 
 S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [test/native.py](../../../test/native.py) 的真实 CLI 与回环模型，F 指 [conversation_test.dart](../../../apps/funfleet-client/test/conversation_test.dart) 的模拟 API。行号基于表中提交。其余 Dart 用例相对 apps/funfleet-client/test，脚本相对 test。标为「待验」的行只指出可复用入口和下一步，不以整个作业成功推断全部验收条件已满足。
 
@@ -25,16 +27,16 @@ S 指 [test/smoke.py](../../../test/smoke.py) 的临时 Hub 与替身，N 指 [t
 | 005 | 历史 SQLite 表升级并保留旧记录 | 1A01 | L | S:239–269、check_archive | 通过。无版本文字库、v5 附件库升级和重开，核对同 ID 跨空间隔离与附件字节 |
 | 007 | 自动安装和升级 | 1C01 | L | installer.py | 待验。复验空机安装、原版本升级及回退 |
 | 008 | 远程部署与中继隧道 | 1C02 | L | relay.py | 待验。离线隧道用例不覆盖正式域名、TLS 和 SSE 代理 |
-| 009 | 控制台令牌认证与 Runner 越权拒绝 | 1A02 | L | S:432–442、587–600 | 待验。错令牌、Runner 读管理端及撤销后重试 |
-| 010 | 按机器凭据隔离任务 | 1A02 | L | S:646、967、2252–2263 | 待验。同一空间错误机器抢领及跨机恢复拒绝 |
-| 011 | 机器上线和 Agent 发现 | 1A02 | L | S:609–616、1255–1257 | 待验。上线通知与实际 Agent 列表变化 |
-| 012 | 心跳离线及恢复 | 1A02 | L | S:2252–2258 | 待验。同一机器离线后原凭据恢复 |
-| 013 | 多命名空间数据隔离 | 1A02 | L | S:671–675、849、908–913 | 待验。同编号消息、附件与跨空间导出 |
-| 014 | 设备配对与绑定 | 1A02 | L | S:482–496 | 待验。配对码重放、替换和过期 |
-| 017 | 所有者与成员权限 | 1A02 | L | S:587–598 | 待验。成员访问管理资源应拒绝 |
-| 018 | Runner 服务管理及诊断 | 1A02 | L | S:1255、3632–3686 | 待验。诊断、Supervisor 重启与忙时保护 |
-| 019 | 多工作目录选择 | 1A02 | L | S:2348–2361、3676–3686 | 待验。未登记路径、切换目录和恢复限制 |
-| 020 | 同机并行会话 | 1A02 | L | S:2348–2357 | 待验。同机双目录并发且同会话串行 |
+| 009 | 控制台令牌认证与 Runner 越权拒绝 | 1A02 | L2 | S:432–442、587–600 | 通过。无效令牌、伪造 JWT、Runner 读控制台与用户凭据轮询均拒绝 |
+| 010 | 按机器凭据隔离任务 | 1A02 | L2 | S:646、967、1260–1267 | 通过。同一空间错误机器无法领取、续聊或停止其他机器任务 |
+| 011 | 机器上线和 Agent 发现 | 1A02 | L2+K2 | S:609–616、757–774、browser-reads.cjs | 通过。机器上线、Web 能力移除和恢复 |
+| 012 | 心跳离线及恢复 | 1A02 | L2+K2 | S:2252–2258、browser-reads.cjs | 通过。心跳过期禁止提交，原机器重连后可发送 |
+| 013 | 多命名空间数据隔离 | 1A02 | L2 | S:262–269、671–675、849、908–913 | 通过。同编号消息、附件与跨空间导出隔离 |
+| 014 | 设备配对与绑定 | 1A02 | L2 | S:482–496 | 通过。被替换及已使用的配对码均拒绝，未实测等待自然过期 |
+| 017 | 所有者与成员权限 | 1A02 | L2 | S:587–598 | 通过。成员读取用量和存储返回 403，限现有空间模型 |
+| 018 | Runner 服务管理及诊断 | 1A02 | L2 | S:1255–1268、3632–3686 | 通过。诊断、Supervisor 重启与忙时保护 |
+| 019 | 多工作目录选择 | 1A02 | L2+K2 | S:2067–2079、2348–2361、browser-reads.cjs | 通过。拒绝未登记目录与跨目录恢复 |
+| 020 | 同机并行会话 | 1A02 | L2 | S:2348–2357 | 通过。同机双目录并发且同会话串行 |
 | 021 | Codex CLI 两轮上下文 | 1A03 | L | N:929–1060 | 待验。两轮上下文包含随机标识 |
 | 032 | 三种已测 CLI 的在线模型验证 | 1C03 | L | N:929、online.yml → online.py（未运行） | 待验。N 回环只作预检，另需授权的线上两轮证据 |
 | 033 | Codex app-server 双向交互 | 1A03 | L | N:1216–1262 | 待验。app-server 转向、提问和只读 |
