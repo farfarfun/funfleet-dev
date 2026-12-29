@@ -2,7 +2,24 @@
 
 对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前是开发预览。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
 
+开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
+
+## FunFleet 协作平台设计与未验证清单
+
+从 [002 技术设计总览](002-architecture.md) 开始阅读。已确定采用单公网域名、单 Hub 和 FunFleet 自有群聊。以下是产品扩展方案，**全部未验证**，不计入 HAPI v0.37.5 对标通过项。已有同类能力的证据仅覆盖下文明确列出的范围。
+
+| 设计文档 | 尚未验证的能力 |
+| --- | --- |
+| [002 总体架构](002-architecture.md) | 单 Hub 承载多用户 IM、统一数据归属、跨组件新契约及原生群协作全链路 |
+| [003 身份与项目](003-access.md) | Casdoor OIDC 应用注册、授权码登录、退出与禁用同步、微信配对、旧账号认领、独立用户、多身份绑定与恢复、项目成员和访客授权、跨项目执行隔离、撤权及审计 |
+| [004 Agent 与 Skill](004-agents.md) | 技能导入审核与版本管理、职业模板、独立人格、分层记忆与遗忘、关系、跨引擎上下文隔离 |
+| [005 IM 与任务](005-im.md) | 单聊群聊与话题、个人已读、增量同步、三种发言模式、预算与停止、讨论转任务、审批和跨群交付 |
+| [006 跨平台接入](006-channels.md) | 微信小程序登录、邀请与订阅，钉钉应用及机器人，Telegram 个人绑定与 Bot，跨端路由、去重、降级、通知及真实平台审核 |
+| [007 部署与验收](007-deployment.md) | 公网入口、旧数据迁移与回退、渠道可达性、容量、备份恢复、故障演练及各阶段真实环境验收 |
+
 ## 已有证据
+
+一期 [逐项证据](project/project-governance/007-evidence.md) 按候选版本独立登记。[05b342a 的集成检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52443653907) 的 Linux 与 Web 作业均通过，Rust 格式和工作区测试、Flutter 分析与交互、Web 构建及 Linux 冒烟步骤已通过。005 新增临时 SQLite v5 最小样本，与默认空间的旧文字记录同 ID。在首次迁移及 Hub 再次启动后核对原提示、输出、文件名和存储的 Base64 原文，并验证两空间不串附件。未覆盖任意生产库、损坏库、迁移中断恢复、数据降级及生产附件备份。[同版浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52443820349) 已通过。
 
 [Actions 52207923070](https://github.com/farfarfun/funfleet-dev/actions/runs/52207923070) 在 Linux x64 使用临时 SQLite 和模拟 CLI，覆盖旧记录迁移、凭据隔离、机器路由、幂等提交、Codex 续聊参数、跨机拒绝、运行时输出、取消、未来任务暂缓、Claude 结果回传、改名、置顶、搜索、归档和恢复。该次 Web 构件仅覆盖原单轮界面。
 
@@ -159,7 +176,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 113、118 新增设置读取禁止缓存，Flutter 只提交有变化的设置并保留切换 Agent 前已编辑的模型。52383306365 的 smoke 和 Flutter 已验证禁止缓存、无修改不写入和两种 Agent 同时保存。Cursor 临时模型错误自动处理尚未实现。
 
-113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，Actions 52257941336 已通过冒烟验证。GET 消息历史新增时间和序号双游标、快照上界、待处理消息置顶与过期游标重置，通过 Actions 52258641894。使用任务时间与行号映射，输出变化会保守地重置历史。52258854861 已通过初版可读修订边界。新增按 HAPI 的最新页或追至当前快照末尾返回可读修订、仅返回当前方向游标、总消息数和空页推进，序号必须为正整数，时间不能为负，待 Actions 验证。新增上下文定位，返回目标前后各 20 条和待处理本地消息，已通过 Actions 52260150772 的 smoke。新增 tool-call:ID 上下文定位和工具调用结果，工具内容沿用双端显式启用限制，已通过 Actions 52261190790。新增带 localId 的转向历史、排队消息转向、投递中取消保护与不确定投递显式重试，通过 Actions 52262276172 冒烟检查。转向仅支持 Codex。新增 Hub 分配未提供的 localId、标记 webapp 来源和接收时间，精度为秒，旧转向沿用本轮开始时间，已通过 Actions 52262768267 冒烟检查。大附件、SSE 消息逐条回传、原生游标一致性仍有缺口。
+113、118 新增 POST /api/sessions/:id/messages 的文本排队、7 天内定时、运行中 Codex 转向和 localId 防重复。默认省略 deliveryMode 时排队，default 使用 Hub 所有者在设置中选择的偏好。既有 Flutter 发送入口保持显式排队和手动转向。Actions 52257379622 已通过设置保存和消息路由检查。新增 queued-state 查询、未确认转向标记、未执行后续轮次取消与已执行消息保护，Actions 52257941336 已通过冒烟验证。GET 消息历史新增时间和序号双游标、快照上界、待处理消息置顶与过期游标重置，通过 Actions 52258641894。使用任务时间与行号映射，输出变化会保守地重置历史。52258854861 已通过初版可读修订边界。新增按 HAPI 的最新页或追至当前快照末尾返回可读修订、仅返回当前方向游标、总消息数和空页推进，序号必须为正整数，时间不能为负，已通过 [Actions 52436572037](https://github.com/farfarfun/funfleet-dev/actions/runs/52436572037) 的分页回归。新增上下文定位，返回目标前后各 20 条和待处理本地消息，已通过 Actions 52260150772 的 smoke。新增 tool-call:ID 上下文定位和工具调用结果，工具内容沿用双端显式启用限制，已通过 Actions 52261190790。新增带 localId 的转向历史、排队消息转向、投递中取消保护与不确定投递显式重试，通过 Actions 52262276172 冒烟检查。转向仅支持 Codex。新增 Hub 分配未提供的 localId、标记 webapp 来源和接收时间，精度为秒，旧转向沿用本轮开始时间，已通过 Actions 52262768267 冒烟检查。大附件、SSE 消息逐条回传、原生游标一致性仍有缺口。
 
 119、113、118 新增默认关闭的 githubPrAwareness、运行中任务 link-pr 与 external-refs 查询、替换、更新和移除主关联，仅限 github.com，最多 32 条，不请求 GitHub。52359547389 的 Flutter 测试通过开关保存。新增主关联来源展示、可选中地址和命令行丢弃查询参数。52359547389 的 smoke 验证任务自身关联、跨空间拒绝、替换校验和移除，52359892015 的 Flutter 测试通过来源展示，同轮 smoke 验证去掉查询参数与忽略仓库名大小写去重。新增 Flutter 主 PR 关联、替换和解除。Hub 按上次显示的链接检查并发冲突，保留次要关联，待验。默认空间所有者可主动用 Hub 保存的凭据查询主 PR 状态及首批最多 100 项 check-runs 的统计。仅访问 api.github.com，禁止重定向，不保存结果。52430419959 的回环、Flutter 和冒烟已通过，不含企业域名、旧式 commit status 和真实仓库验证。
 
