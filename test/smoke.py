@@ -266,11 +266,12 @@ else:
         translated_inputs=[]
         title_inputs=[]
         bot_notices=[]
+        bot_edits=[]
         recordings=[]
         class Translator(BaseHTTPRequestHandler):
             def do_POST(self):
-                if self.path=="/bot"+bot_token+"/sendMessage":
-                    bot_notices.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                if self.path in ("/bot"+bot_token+"/sendMessage","/bot"+bot_token+"/editMessageText"):
+                    (bot_notices if self.path.endswith("/sendMessage") else bot_edits).append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
                     self.send_response(200)
                     self.end_headers()
                     self.wfile.write(b'{"ok":true}')
@@ -342,7 +343,7 @@ else:
             "TELEGRAM_BOT_TOKEN":bot_token,
             "FUNFLEET_TELEGRAM_WEBHOOK_SECRET":uuid.uuid4().hex,
             "FUNFLEET_TELEGRAM_APPROVALS":"1",
-            "FUNFLEET_TELEGRAM_NOTIFICATIONS":"1",
+            "FUNFLEET_TELEGRAM_NOTIFICATIONS":"1","FUNFLEET_TELEGRAM_EDIT_REVIEWS":"1",
             "FUNFLEET_TELEGRAM_LOCAL_PORT":str(translator.server_port),
             "FUNFLEET_TELEGRAM_WEBAPP_URL":"https://hub.example/",
             "CF_ACCESS_TEAM_DOMAIN":"team.cloudflareaccess.com","CF_ACCESS_AUD":"fleet",
@@ -646,7 +647,7 @@ else:
             return api(hook,"unused",dict(update_id=number,message=dict(telegram_message,text="/review")),headers=hook_headers)
         def callback(number,data,identity=12345):
             query={"id":str(number),"from":dict(id=identity,is_bot=False),"data":data,
-                   "message":{"chat":dict(chat,id=identity),"from":dict(id=99,is_bot=True)}}
+                   "message":{"message_id":number,"chat":dict(chat,id=identity),"from":dict(id=123,is_bot=True)}}
             return api(hook,"unused",dict(update_id=number,callback_query=query),headers=hook_headers)
         def notices(number,identity=12345,enabled=True,age=0):
             message={"chat":dict(chat,id=identity),"from":dict(id=identity,is_bot=False),
@@ -687,6 +688,10 @@ else:
             assert callback(number+5,data)=={}
             assert "失效" in callback(number+6,buttons[1 if allow else 0]["callback_data"])["text"]
             assert api("poll",runner,progress)["allow"]==allow
+        until(lambda:len(bot_edits)>=2)
+        assert sorted(bot_edits,key=lambda m:m["message_id"])==[
+            dict(chat_id=12345,message_id=mid,text=text,reply_markup=dict(inline_keyboard=[]))
+            for mid,text in [(105,"已允许一次"),(115,"已拒绝")]]
         until(lambda:len(bot_notices)>=4)
         assert len(bot_notices)==4 and all(m["chat_id"]==12345 and m["protect_content"] for m in bot_notices)
         assert sum("审批" in m["text"] for m in bot_notices)==3

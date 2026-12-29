@@ -240,6 +240,10 @@ funfleet terminal 会话ID --new-tmux --allow-input
 
 在支持 WebM Opus 的安全页面或 Android、iOS 客户端点击“录音转写”，授权麦克风后最多录制 60 秒。移动端在内存中生成单声道 WAV。取消或切到后台会丢弃录音。停止后确认上传并选择转写服务，音频才会经 Hub 交给所选服务，可能产生费用。结果写入草稿。
 
+### 会话关联 GitHub PR
+
+在 Hub 设置中开启“允许关联 GitHub PR”。在会话操作中填写 GitHub 链接或 `owner/repo#编号`，留空保存可解除主关联。保存和解除不访问 GitHub。默认空间所有者可点击主关联，再选择使用 Hub 保存的凭据向 GitHub 请求 PR 状态及前 100 项检查统计。需要仓库的 PR 和检查读取权限。统计不包含旧式 commit status。
+
 ### Telegram 私聊
 
 在 Hub 设置 `TELEGRAM_BOT_TOKEN`、`FUNFLEET_TELEGRAM_WEBAPP_URL`（HTTPS 根地址）和 `FUNFLEET_TELEGRAM_WEBHOOK_SECRET`（32 至 256 位字母、数字、下划线或短横线）。在 Telegram 配置指向 `/api/telegram/webhook` 的 webhook，并将相同的密钥设为 secret_token。
@@ -249,6 +253,8 @@ funfleet terminal 会话ID --new-tmux --allow-input
 可选的私聊审批默认关闭。在 Hub 配置 `FUNFLEET_TELEGRAM_APPROVALS=1` 后，已绑定的用户可以私聊发送 `/review`，查看当前空间最早的一项工具请求，再点“允许一次”或“拒绝”。问答和明确缺少读取路径的请求仍需打开小程序。本机终端接管会话时撤销旧按钮。按钮在 2 分钟后、重新获取按钮、其他客户端处理或 Hub 重启后失效。Telegram 会收到执行机名称、会话编号及工具请求内容，可能包含路径和命令。仅在允许这些信息进入 Telegram 的空间使用。请勿将工具返回的文字当作可信指令。
 
 主动提醒默认关闭。另设 `FUNFLEET_TELEGRAM_NOTIFICATIONS=1` 后，已绑定用户可私聊发送 `/notify_on` 订阅当前空间的任务完成、工具审批和问答提醒，发送 `/notify_off` 取消。只发送通用文字，不发送会话编号、指令或结果。Telegram 仍可看到聊天编号和事件时间。每次最多 32 人，同时最多 8 批，失败不重试。默认直接连接 Telegram Bot API。`FUNFLEET_TELEGRAM_LOCAL_PORT` 只用于可信的 127.0.0.1 Bot API 服务，该服务可见机器人令牌。
+同时开启审批与通知后，可额外设置 `FUNFLEET_TELEGRAM_EDIT_REVIEWS=1`。私聊审批成功后，Hub 会尝试用审批结果替换原工具详情并移除按钮。编辑失败不会撤销审批或重试。已交付到聊天的内容可能仍保存在通知或客户端缓存里。
+
 
 ### 浏览器推送
 
