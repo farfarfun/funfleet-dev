@@ -742,6 +742,53 @@ def check_git_import(suite: Suite, bob_id: str) -> None:
     )
 
 
+def check_transfer(suite: Suite, project: str, bob_id: str) -> None:
+    alice, bob = suite.alice, suite.bob
+    alice_id = alice.call("GET", "/api/v2/me")["id"]
+    guest_id = suite.login("guest").call("GET", "/api/v2/me")["id"]
+    draft = bob.call(
+        "POST", SKILLS, {"scope": "space", "name": "handoff", "content": key()}
+    )
+    path = SKILLS + "/" + draft["id"]
+    action = {"action": "transfer", "version": 1, "owner_id": alice_id}
+    suite.login("bob", problem="old").call("POST", path + "/action", action, 403)
+    for receiver, status in [(bob_id, 403), (guest_id, 403), (key(), 404)]:
+        bob.call("POST", path + "/action", {**action, "owner_id": receiver}, status)
+    bob.call("POST", path + "/action", {**action, "version": 2}, 409)
+    assert bob.call("POST", path + "/action", action) == {
+        "id": draft["id"],
+        "owner_id": alice_id,
+        "version": 1,
+    }
+    bob.call("GET", path, status=404)
+    bob.call("GET", path + "/versions", status=404)
+    bob.call("POST", path + "/action", action, 404)
+    assert alice.call("GET", path)["content"] == draft["content"]
+    assert asset_action(alice, SKILLS, draft, "publish")["owner_id"] == alice_id
+    assert bob.call("GET", path)["status"] == "published"
+
+    agent = alice.call(
+        "POST", AGENTS, {"name": "handoff", "scope": "project", "project_id": project}
+    )
+    path = AGENTS + "/" + agent["id"]
+    receipt = asset_action(alice, AGENTS, agent, "transfer", owner_id=bob_id)
+    assert receipt["id"] == agent["id"] and receipt["owner_id"] == bob_id
+    change = {"version": 1, "name": "new owner"}
+    alice.call("PATCH", path, change, 403)
+    assert bob.call("PATCH", path, change)["version"] == 2
+    private = alice.call("POST", AGENTS, {"name": "personal"})
+    alice.call(
+        "POST",
+        AGENTS + "/" + private["id"] + "/action",
+        {**action, "owner_id": bob_id},
+        403,
+    )
+    print(
+        "4A02–03 draft and Agent ownership transferred, former access rechecked",
+        flush=True,
+    )
+
+
 def check_agent_scope(suite: Suite, project: str, agent: dict, direct: dict) -> None:
     alice, bob = suite.alice, suite.bob
     path = AGENTS + "/" + agent["id"]
@@ -876,6 +923,7 @@ def check_catalog(suite: Suite, bob_id: str) -> list[str]:
     project_room_path = project_room(suite, bob_id, [])
     project_room_info = alice.call("GET", project_room_path)
     project = project_room_info["project_id"]
+    check_transfer(suite, project, bob_id)
     check_agent_scope(suite, project, private_agent, private_room)
     project_skill = asset_action(
         alice,
