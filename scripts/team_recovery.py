@@ -187,10 +187,16 @@ def no_sidecars(path: Path) -> None:
 
 
 def check_database(db: sqlite3.Connection) -> None:
-    require(
-        db.execute("PRAGMA user_version").fetchone() == (1,),
-        "Unsupported team database version",
-    )
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    require(version in (1, 2), "Unsupported team database version")
+    if version == 2:
+        require(
+            db.execute(
+                "SELECT 1 FROM team_assets WHERE scope_since IS NULL OR scope_since NOT BETWEEN 1 AND head LIMIT 1"
+            ).fetchone()
+            is None,
+            "Invalid Agent history boundary",
+        )
     tables = {
         row[0]
         for row in db.execute(

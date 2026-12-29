@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from select import select as wait_for_input
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -757,9 +758,12 @@ def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
     assert published["kind"] == "summary" and published["author_kind"] == "system"
     assert published["text"] == approved and published["task_id"] is None
     delivery(suite, ding, published, "sent")
-    assert approved in json.loads(suite.channels.ding[-1]["msgParam"])["content"]
+    ding_summary = json.loads(suite.channels.ding[-1]["msgParam"])["content"]
+    assert approved in ding_summary and "已审阅摘要 · alice" in ding_summary
     delivery(suite, tg, published, "sent")
-    assert len(suite.channels.wait(approved)) == 1
+    telegram_summary = suite.channels.wait(approved)
+    assert len(telegram_summary) == 1
+    assert "已审阅摘要 · alice" in telegram_summary[0]["text"]
     assert "/srv/private" not in json.dumps(
         [suite.channels.telegram, suite.channels.ding, suite.channels.wechat]
     )
@@ -1013,17 +1017,84 @@ def run(suite: Suite) -> None:
     check_revocation(suite, tg, wx, ding, other, first)
 
 
+def browser_callbacks(suite: Suite) -> list[str]:
+    """Route two repeated private texts through the real callback endpoints."""
+    texts = ["积分退回原账户", "现金原路退回"]
+    tg = telegram(71, texts[0])
+    ding = {
+        "createAt": int(time.time() * 1000),
+        "msgId": key(),
+        "senderCorpId": "corp-a",
+        "robotCode": "ding-test",
+        "senderStaffId": "same-staff",
+        "msgtype": "text",
+        "conversationType": "1",
+        "text": {"content": texts[1]},
+    }
+    for _ in range(2):
+        assert webhook(suite, tg)["state"] == "choose"
+        result = suite.anon.call(
+            "POST", DINGTALK, ding, headers=suite.channels.ding_headers()
+        )
+        assert result["state"] == "choose"
+    return texts
+
+
+def browser_task(suite: Suite, room: str, agent: str, texts: list[str]) -> str:
+    """Approve the two H5 choices as the only sources of an internal task."""
+    from team_im import inspect_discussion
+    from team_tasks import complete, resource
+
+    messages = history(suite.alice, room)
+    assert [m["text"] for m in messages[3:5]] == texts
+    assert messages[5]["mentions"] == [agent]
+    discussion = inspect_discussion(
+        suite.alice, f"{ROOMS}/{room}", messages[5]["id"], "completed"
+    )
+    assert discussion["calls"] == 1
+    messages = history(suite.alice, room)
+    assert len(messages) == 7 and messages[6]["author_id"] == agent
+    sources = [m["id"] for m in messages[3:5]]
+    request, token, worker = resource(suite, room, sources, agent)
+    task = complete(suite, request, token, worker)
+    internal = history(suite.alice, request["recipient"])
+    assert any(m["task_id"] == task.rsplit("/", 1)[-1] for m in internal)
+    assert history(suite.alice, room) == messages
+    return task
+
+
 def browser(suite: Suite) -> None:
     """Start with an independent database, even after a partial UI sign-in."""
-    alice = suite.login("alice", bootstrap=suite.env["FUNFLEET_TEAM_BOOTSTRAP"])
+    suite.alice = alice = suite.login(
+        "alice", bootstrap=suite.env["FUNFLEET_TEAM_BOOTSTRAP"]
+    )
     invite = alice.call("POST", "/api/v2/invitations", {"role": "member"})["invite"]
-    bob = suite.login("bob", invite)
+    suite.bob = bob = suite.login("bob", invite)
     project = alice.call("POST", "/api/v2/projects", {"name": "四端联调项目"})
     member = bob.call("GET", "/api/v2/me")["id"]
     alice.call(
         "POST",
         f"/api/v2/projects/{project['id']}/members",
         {"user": member, "role": "developer"},
+    )
+    agent = alice.call(
+        "POST",
+        "/api/v2/agents",
+        {
+            "name": "老王",
+            "scope": "space",
+            "persona": "总结已确认需求",
+            "rules": "只讨论",
+        },
+    )
+    twin = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "kind": "group",
+            "name": "四端联调",
+            "members": [{"kind": "user", "id": member}],
+        },
     )
     room = alice.call(
         "POST",
@@ -1032,14 +1103,21 @@ def browser(suite: Suite) -> None:
             "kind": "group",
             "name": "四端联调",
             "external": "notice",
+            "allow_model": True,
             "project_id": project["id"],
-            "members": [{"kind": "user", "id": member}],
+            "members": [
+                {"kind": "user", "id": member},
+                {"kind": "agent", "id": agent["id"]},
+            ],
         },
     )
-    subprocess.run(
+    # Only the fixture sees the callback secrets and internal Runner token.
+    # A line on the private pipe marks each completed user interaction.
+    with subprocess.Popen(
         ["node", "apps/funfleet-client/channels/test/clients.cjs"],
-        check=True,
-        timeout=120,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
         env=dict(
             os.environ,
             TEAM_URL=suite.url,
@@ -1047,10 +1125,58 @@ def browser(suite: Suite) -> None:
             TEST_BOB=bob.cookie,
             TEST_TG_GRANT=suite.channels.grant(),
             ROOM_ID=room["id"],
+            TWIN_ID=twin["id"],
         ),
-    )
+    ) as process:
+
+        def expect(step: str) -> None:
+            assert (
+                process.stdout and wait_for_input([process.stdout], [], [], 100)[0]
+            ), step
+            assert process.stdout.readline().strip() == step, step
+
+        try:
+            expect("webhooks")
+            texts = browser_callbacks(suite)
+            assert len(history(alice, room["id"])) == 3
+            print(json.dumps(texts), file=process.stdin, flush=True)
+            expect("notice")
+            assert not history(alice, twin["id"])
+            assert [m["text"] for m in history(alice, room["id"])[3:]] == texts
+            fake = suite.channels
+            with fake.lock:
+                assert fake.lock.wait_for(lambda: bool(fake.wechat), 12)
+                assert fake.wechat == [
+                    {
+                        "template_id": "notice-safe",
+                        "touser": "open-test01",
+                        "page": "pages/index/index",
+                        "data": {"thing1": {"value": "群聊有新消息"}},
+                    }
+                ]
+                print(json.dumps(fake.wechat[0]), file=process.stdin, flush=True)
+            expect("task")
+            task = browser_task(suite, room["id"], agent["id"], texts)
+            print(json.dumps(task), file=process.stdin, flush=True)
+            assert process.stdin
+            process.stdin.close()
+            assert process.wait(timeout=150) == 0
+        finally:
+            if process.poll() is None:
+                process.kill()
+    assert not history(alice, twin["id"])
+    assert len(fake.wechat) == 1
     messages = history(alice, room["id"])
-    assert len(messages) == 3
+    assert len(messages) == 8
     assert messages[1]["reply_to"] == messages[0]["id"]
     assert messages[1]["author_id"] == messages[2]["author_id"]
     assert messages[0]["author_id"] != messages[1]["author_id"]
+    assert messages[3]["author_id"] == messages[0]["author_id"]
+    assert messages[4]["author_id"] == messages[1]["author_id"]
+    assert messages[-1]["kind"] == "summary" and messages[-1]["author_kind"] == "system"
+    assert "/srv/private" not in json.dumps(messages)
+    print(
+        "Verified four clients, duplicate callbacks, same-name room selection, WeChat "
+        "consent and re-authentication, AI reply and Flutter-reviewed publication",
+        flush=True,
+    )

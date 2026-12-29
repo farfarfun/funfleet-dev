@@ -46,6 +46,8 @@ jobs:
     needs: linux
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    outputs:
+      receipt: ${{ steps.export.outputs.receipt }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -59,6 +61,42 @@ jobs:
           chmod +x target/debug/funfleet
           python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
           PYTHONPATH="$RUNNER_TEMP/team" python3 test/team.py
+      - name: Back up a fresh synthetic Hub for an independent Linux VM
+        id: export
+        run: PYTHONPATH="$RUNNER_TEMP/team" python3 test/team_host_recovery.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: team-recovery-${{ steps.export.outputs.receipt }}
+          path: ${{ runner.temp }}/dr/snapshot
+          if-no-files-found: error
+          retention-days: 1
+  recovery:
+    if: inputs.candidate_run_id == ''
+    needs: [team, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: funfleet-linux-x64
+          path: target/debug
+      - uses: actions/download-artifact@v7
+        with:
+          name: funfleet-web
+          path: web
+      - uses: actions/download-artifact@v7
+        with:
+          name: team-recovery-${{ needs.team.outputs.receipt }}
+          path: ${{ runner.temp }}/dr/snapshot
+      - name: Restore on a new VM and verify Web, fresh sign-in and delivery reconciliation
+        env:
+          DR_RECEIPT: ${{ needs.team.outputs.receipt }}
+        # The Ubuntu system Python ships cryptography. No package or service
+        # downloads are needed while the synthetic archive is present.
+        run: /usr/bin/python3 test/team_host_recovery.py
   smoke:
     needs: linux
     runs-on: ubuntu-latest

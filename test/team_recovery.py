@@ -57,7 +57,8 @@ def private_json(path: Path, value: dict) -> Path:
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def capacity(client: Client, path: str) -> None:
@@ -174,26 +175,33 @@ def check_quarantine(root: Path) -> None:
             assert db.execute(
                 f"SELECT count(*) FROM {table} WHERE {where}"
             ).fetchone() == (0,), table
-        tasks = dict(
-            db.execute(
-                "SELECT id,state FROM team_tasks WHERE id LIKE 'dr-%' AND lease IS NULL"
-            )
+        check_unreplayed(db)
+
+
+def check_unreplayed(db: sqlite3.Connection) -> None:
+    tasks = dict(
+        db.execute(
+            "SELECT id,state FROM team_tasks WHERE id LIKE 'dr-%' AND lease IS NULL"
         )
-        assert tasks == {
-            "dr-running": "unknown",
-            "dr-waiting": "unknown",
-            "dr-stopping": "unknown",
-            "dr-queued": "cancelled",
-        }
-        deliveries = dict(
-            db.execute("SELECT id,state FROM channel_deliveries WHERE id LIKE 'dr-%'")
-        )
-        assert deliveries == {
-            "dr-sending": "unknown",
-            "dr-recalling": "unknown",
-            "dr-pending": "cancelled",
-            "dr-retry": "cancelled",
-        }
+    )
+    assert tasks == {
+        "dr-running": "unknown",
+        "dr-waiting": "unknown",
+        "dr-stopping": "unknown",
+        "dr-queued": "cancelled",
+    }
+    deliveries = dict(
+        db.execute("SELECT id,state FROM channel_deliveries WHERE id LIKE 'dr-%'")
+    )
+    assert deliveries == {
+        "dr-sending": "unknown",
+        "dr-recalling": "unknown",
+        "dr-pending": "cancelled",
+        "dr-retry": "cancelled",
+    }
+    assert not db.execute(
+        "SELECT 1 FROM task_approvals WHERE task LIKE 'dr-%' AND status != 'expired'"
+    ).fetchone()
 
 
 def rotated(suite: Suite) -> None:
@@ -515,12 +523,7 @@ def exercise(suite: Suite, root: Path) -> None:
         is False
     )
     with closing(suite.db()) as db:
-        assert db.execute(
-            "SELECT state FROM team_tasks WHERE id='dr-running'"
-        ).fetchone() == ("unknown",)
-        assert db.execute(
-            "SELECT state FROM channel_deliveries WHERE id='dr-sending'"
-        ).fetchone() == ("unknown",)
+        check_unreplayed(db)
     elapsed = time.monotonic() - recovery_start
     print(
         f"6A08 private snapshot {manifest['bytes']} bytes in {snapshot['seconds']:.3f}s, "

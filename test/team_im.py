@@ -691,6 +691,84 @@ def check_git_import(suite: Suite, bob_id: str) -> None:
     )
 
 
+def check_agent_scope(suite: Suite, project: str, agent: dict, direct: dict) -> None:
+    alice, bob = suite.alice, suite.bob
+    path = AGENTS + "/" + agent["id"]
+    share = {"scope": "space", "version": 1}
+    alice.call("PATCH", path, share, 409)
+    alice.call("DELETE", f"{ROOMS}/{direct['id']}?version={direct['version']}")
+    marker = key()
+    template = alice.call("POST", ROLES, {"name": "private", "persona": marker})
+    alice.call(
+        "PATCH", path, {"version": 1, "role_id": template["id"], "persona": marker}
+    )
+    note = alice.call(
+        "POST",
+        MEMORIES,
+        {
+            "scope": "project",
+            "target_id": project,
+            "agent_id": agent["id"],
+            "text": marker,
+        },
+    )
+    alice.call("PATCH", path, share, 409)
+    alice.call("PATCH", path, {**share, "version": 2}, 403)
+    bob.call("GET", path, status=404)
+    assert alice.call("GET", MEMORIES + "/" + note["id"])["text"] == marker
+    public = alice.call(
+        "PATCH",
+        path,
+        {
+            **share,
+            "version": 2,
+            "role_id": None,
+            "role_version": None,
+            "persona": "Public role",
+        },
+    )
+    assert public["id"] == agent["id"] and public["version"] == 3
+    assert bob.call("GET", path)["persona"] == "Public role"
+    for user in (alice, bob):
+        history = user.call("GET", path + "/versions")
+        assert [v["version"] for v in history["versions"]] == [3]
+        assert marker not in json.dumps(history)
+        assert not user.call("GET", MEMORIES + "?agent_id=" + agent["id"])["memories"]
+        user.call("GET", MEMORIES + "/" + note["id"], status=404)
+    alice.call(
+        "POST",
+        path + "/action",
+        {
+            "version": 3,
+            "action": "rollback",
+            "target_version": 2,
+        },
+        404,
+    )
+    internal = {"version": 3, "scope": "project", "project_id": project}
+    bob.call("PATCH", path, internal, 403)
+    updated = alice.call("PATCH", path, internal)
+    assert updated["project_id"] == project and updated["version"] == 4
+    individual = {"version": 4, "scope": "personal", "project_id": None}
+    assert alice.call("PATCH", path, individual)["project_id"] is None
+    bob.call("GET", path, status=404)
+    assert not alice.call("GET", MEMORIES + "?agent_id=" + agent["id"])["memories"]
+    developer = bob.call(
+        "POST",
+        AGENTS,
+        {
+            "name": "project-only",
+            "scope": "project",
+            "project_id": project,
+        },
+    )
+    bob.call("PATCH", AGENTS + "/" + developer["id"], share, 403)
+    print(
+        "4A03 scope changes preserve identity and isolate previous versions and memories",
+        flush=True,
+    )
+
+
 def check_catalog(suite: Suite, bob_id: str) -> list[str]:
     alice, bob = suite.alice, suite.bob
     first_marker, second_marker = key(), key()
@@ -747,6 +825,7 @@ def check_catalog(suite: Suite, bob_id: str) -> list[str]:
     project_room_path = project_room(suite, bob_id, [])
     project_room_info = alice.call("GET", project_room_path)
     project = project_room_info["project_id"]
+    check_agent_scope(suite, project, private_agent, private_room)
     project_skill = asset_action(
         alice,
         SKILLS,

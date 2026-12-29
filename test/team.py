@@ -140,7 +140,7 @@ class IdentityProvider:
 
 
 @contextmanager
-def provider():
+def provider(*, port=0):
     issuer = IdentityProvider()
 
     class Handler(BaseHTTPRequestHandler):
@@ -209,7 +209,7 @@ def provider():
             else:
                 self.send({}, 404)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         issuer.issuer = f"http://127.0.0.1:{server.server_port}"
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -397,6 +397,8 @@ def check_migration(suite):
         ).fetchall()
     (suite.root / "clean.sqlite").replace(path)
     with suite.db() as db:
+        db.execute("PRAGMA user_version=1")
+        db.execute("ALTER TABLE team_assets DROP COLUMN scope_since")
         db.execute("ALTER TABLE team_proposals DROP COLUMN source_digest")
         db.execute("ALTER TABLE team_proposals DROP COLUMN agent_snapshot")
         db.execute(
@@ -405,6 +407,10 @@ def check_migration(suite):
         )
     suite.restart()
     with suite.db() as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert db.execute(
+            "SELECT scope_since FROM team_assets WHERE id='codex'"
+        ).fetchone() == (1,)
         assert db.execute(
             "SELECT source_digest,expires FROM team_proposals WHERE id='legacy'"
         ).fetchone() == (None, 0)
