@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
+from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
@@ -330,9 +331,25 @@ def check_history(suite: Suite, bob_id: str) -> None:
     assert bob.call("GET", room + "/events?after=9999999")["reset"]
     receipt = {"generation": me["generation"], "seq": cursor}
     bob.call("PUT", room + "/receipt", {**receipt, "seq": cursor + 1}, 400)
-    bob.call("PUT", room + "/receipt", receipt)
+    second = suite.login("bob")
+    assert second.cookie != bob.cookie and second.call("GET", room)["unread"] == 7
+    with closing(HTTPConnection("127.0.0.1", suite.port, timeout=6)) as stream:
+        stream.request("GET", "/api/v2/events", headers={"Cookie": second.cookie})
+        with stream.getresponse() as events:
+            assert events.status == 200
+            first = events.readline()
+            assert (
+                first.startswith(b"id:")
+                and events.readline().strip() == b"data: refresh"
+            )
+            assert events.readline() == b"\n"
+            bob.call("PUT", room + "/receipt", receipt)
+            changed = events.readline()
+            assert changed.startswith(b"id:") and changed != first
+            assert events.readline().strip() == b"data: refresh"
+            assert second.call("GET", room)["unread"] == 0
     assert (
-        bob.call("PUT", room + "/receipt", {**receipt, "seq": sent[0]["seq"]})[
+        second.call("PUT", room + "/receipt", {**receipt, "seq": sent[0]["seq"]})[
             "last_read_seq"
         ]
         == cursor
