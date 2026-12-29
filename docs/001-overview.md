@@ -189,6 +189,8 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 118 新增会话列表和详情的 lastNotify、blockedAck、notifyUpdatedAt，PUT /api/sessions/{id}/blocked-ack 仅可确认当前 Agent 结尾通知，要求 observedKey 为 notify:时间戳 和 1–500 字符原因。确认不更改工具审批、问答、未读和工作图状态。Flutter 会话列表增加提醒和确认原因。52384345835 的 smoke 和 Flutter 已验证通知显示、填写原因、跨空间拒绝、确认后隐藏与新通知替换。旧数据不回填，未支持无编号确认、待审批项单独隐藏或跨设备系统通知。
 
+118 新增 POST /api/machines/{id}/restart-runner。只允许单槽前台显式声明外部监管的空闲 Runner，按实例编号签发 15 秒停止请求。Flutter 二次确认，进程退出后由外部服务重新拉起。退出、替换实例与客户端待验证，未验真实外部守护进程。
+
 119 新增 runner start 与 start-sync 的 --workspace-root，可重复指定并按原顺序去重。显式目录替代环境变量登记，首项为 default，后续为 root-2 等。Hub 仍只接收别名，无法按任意绝对路径启动。新增子命令帮助及 resume 未知参数拒绝。52408121526 的冒烟已通过前台启动、后台重启、目录列表和错误参数。
 
 119 usage 增加 ISO 日期、相对时长、毫秒时间戳、31 天窗口、文本工时报表与 hapi.activity.v1 JSON，默认文本，脚本请显式传 --json。未识别本机时 localMachineId 为 null。版本参数返回 FunFleet CLI 组件版本。Actions 52251892696 已通过重叠时间、参数和拒绝访问检查。旧 Hub 兼容和全部命令参数未验。52382920085 的 smoke 已验证 spawn-peer 选项顺序、等号参数、重复选项与任务限制退出码 2、创建冲突退出码 3。机器模式 spawn-peer 支持 --model、--effort、--session-type 和 --dir，目录仅接受 Runner 登记别名。任务内调用仍受同组与同工作区限制。机器模式新增 --wait 和 HAPI_WAIT_ACTIVE_SECS，默认 60 秒回读首条消息，超时退出码 4，保留原会话并输出编号。52391845448 的冒烟已通过参数验证、回读超时和创建请求不重复。Actions 52252502833 已验证参数拒绝和工作区选择，Actions 52252883696 已验证 CLI 创建工作树并保留原目录修改。

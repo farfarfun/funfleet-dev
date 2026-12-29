@@ -670,6 +670,15 @@ else:
         def machine_details(who=admin):
             return next(m for m in api(machines_url,who)["machines"] if m["id"]=="alpha")
         details=machine_details()
+        assert not details["metadata"]["supervisedRestart"]
+        for machine_id,who,code in [("alpha",admin,500),("missing",admin,404),("alpha",node,401)]:
+            try:
+                api("/api/machines/"+machine_id+"/restart-runner",who,{})
+                raise AssertionError("unsafe restart accepted")
+            except urllib.error.HTTPError as exc:
+                assert exc.code==code
+                if code==500:
+                    assert json.load(exc)["code"]=="restart_unsupported"
         assert details["metadata"]["platform"]=="linux" and details["metadata"]["happyCliVersion"]!="unknown"
         assert machine_details(team)["metadata"]["platform"]=="unknown"
         availability=api(machine_url+"/agent-availability")["agents"]
@@ -2711,6 +2720,8 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         transfer_runner=uuid.uuid4().hex
         tenants=json.loads(hub_env["FUNFLEET_NAMESPACES"])
         tenants["peers"]["runners"]["target"]=transfer_runner
+        supervisor_key=uuid.uuid4().hex
+        tenants["peers"]["runners"]["supervised"]=supervisor_key
         tenants["team"]["token"]=uuid.uuid4().hex
         hub_env.pop("FUNFLEET_TELEGRAM_APPROVALS")
         hub_env["FUNFLEET_NAMESPACES"]=json.dumps(tenants)
@@ -3369,6 +3380,24 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             return subprocess.check_output([binary,"runner",*args],cwd=directory,text=True,timeout=25,env=service_env).strip()
         def registered_roots():
             return next((m["metadata"]["workspaceRoots"] for m in api("/api/machines",peers)["machines"] if m["id"]=="alpha"),[])
+        supervised_env=dict(service_env,FUNFLEET_RUNNER_TOKEN=supervisor_key,FUNFLEET_RUNNER_SUPERVISED="1")
+        def foreground():
+            return subprocess.Popen([binary,"runner","start-sync",directory],cwd=directory,env=supervised_env)
+        supervised=foreground()
+        try:
+            until(lambda:any(m["id"]=="supervised" and m["metadata"]["supervisedRestart"]
+                              for m in api("/api/machines",peers)["machines"]))
+            assert api("/api/machines/supervised/restart-runner",peers,{})["message"]
+            assert supervised.wait(timeout=10)==0
+            supervised_env["FUNFLEET_WORKSPACES"]=json.dumps({"replacement":directory})
+            supervised=foreground()
+            until(lambda:any(m["id"]=="supervised" and m["metadata"]["workspaceRoots"]==["default","replacement"] for m in api("/api/machines",peers)["machines"]))
+            time.sleep(2.5)
+            assert supervised.poll() is None
+        finally:
+            if supervised.poll() is None:
+                supervised.terminate()
+                supervised.wait(timeout=5)
         for flags in [("--workspace-root",),("--workspace-root=",),("--workspace-root","--unknown"),
                       ("--workspace-root","missing-folder"),("--workspace-root","funfleet.sqlite"),(directory,"--workspace-root",directory)]:
             rejected=subprocess.run([binary,"runner","start",*flags],cwd=directory,env=service_env,capture_output=True,timeout=5)
