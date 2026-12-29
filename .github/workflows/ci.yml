@@ -257,3 +257,7 @@ jobs:
             export FUNFLEET_TEST_IMAGE="$(cat "$RUNNER_TEMP/image-id")"
           fi
           PATH="$RUNNER_TEMP/codex/node_modules/.bin:$PATH" python3 test/writes.py
+          if [[ -f "$RUNNER_TEMP/image-id" ]]; then
+            python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
+            PYTHONPATH="$RUNNER_TEMP/team" python3 test/team.py --runner
+          fi

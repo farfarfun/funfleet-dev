@@ -846,6 +846,26 @@ def check_revocation(
     ding.call("GET", ROOMS, status=401)
     assert wx.call("GET", "/api/v2/me")["id"] == bob.call("GET", "/api/v2/me")["id"]
     assert other.call("GET", "/api/v2/me")["id"] == tg.login["user_id"]
+    # Pausing a platform also stops direct conversations from an already paired
+    # client. A paused credential can still sign out itself, never another login.
+    alice.call("POST", CHANNELS + "/admin", {"app": "other", "paused": True})
+    other.call("GET", ROOMS, status=503)
+    other.call("POST", "/api/v2/auth/logout", {"all": True}, 403)
+    web_session = alice.call("GET", "/api/v2/me")["session"]
+    other.call("POST", "/api/v2/auth/logout", {"session": web_session}, 403)
+    other.call("POST", "/api/v2/auth/logout", {})
+    other.call("GET", ROOMS, status=401)
+    assert alice.call("GET", "/api/v2/me")["session"] == web_session
+    alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": True})
+    tg.call("GET", f"{ROOMS}/{room}/events?after=0", status=503)
+    tg.call(
+        "POST",
+        f"{ROOMS}/{room}/messages",
+        {"client_msg_id": key(), "text": "暂停时拒绝直连"},
+        503,
+    )
+    alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": False})
+    assert not any(m["text"] == "暂停时拒绝直连" for m in history(tg, room))
     alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": True})
     webhook(suite, telegram(35, "暂停后拒绝"), 503)
     queued = send(wx, room, "不得在解绑后发送")

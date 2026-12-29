@@ -361,6 +361,39 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         403,
     )
     assert len(model.calls) == count
+    hidden = key()
+    post(alice, room1, hidden)
+    details = alice.call("GET", room1)
+    assert details["internal"]
+    updated = alice.call(
+        "PATCH", room1, {"version": details["version"], "allow_model": True}
+    )
+    accepted = post(alice, room1, key(), mentions=["codex"])
+    inspect_discussion(alice, room1, accepted["id"], "completed")
+    payload = model.calls[-1]["input"]
+    assert (
+        accepted["text"] in payload and marker not in payload and hidden not in payload
+    )
+    reply = next(
+        entry
+        for entry in bob.call("GET", room1 + "/messages")["messages"]
+        if entry["reply_to"] == accepted["id"]
+    )
+    alice.call(
+        "POST",
+        f"/api/v2/projects/{details['project_id']}/members",
+        {"user": bob_id, "role": "viewer"},
+    )
+    assert not bob.call("GET", room1)["internal"]
+    bob.call("GET", room1 + "/messages/" + reply["id"], status=404)
+    assert reply["id"] not in json.dumps(bob.call("GET", room1 + "/events"))
+    assert reply["id"] not in json.dumps(bob.call("GET", room1 + "/messages"))
+    alice.call("PATCH", room1, {"version": updated["version"], "external": "full"})
+    current = post(alice, room1, key(), mentions=["codex"])
+    inspect_discussion(alice, room1, current["id"], "completed")
+    payload = model.calls[-1]["input"]
+    assert current["text"] in payload and accepted["text"] not in payload
+    assert hidden not in payload and "Reply once" not in payload
 
 
 def run(suite: Suite) -> None:
@@ -494,6 +527,12 @@ def check_catalog(suite: Suite, bob_id: str) -> list[str]:
     agents = [alice.call("POST", AGENTS, profile) for _ in range(3)]
     ids = [agent["id"] for agent in agents]
     assert len(set(ids)) == 3 and all(agent["skills"] == pins for agent in agents)
+    other = alice.call("POST", AGENTS, {**profile, "model": "not-enabled"})
+    blocked_room = project_room(suite, bob_id, [other["id"]])
+    calls = len(suite.model.calls)
+    trigger = post(alice, blocked_room, key(), mentions=[other["id"]])
+    denied = inspect_discussion(alice, blocked_room, trigger["id"], "failed")
+    assert denied["reason"] == "MODEL_NOT_ALLOWED" and len(suite.model.calls) == calls
     agent = agents[0]
     renamed = alice.call(
         "PATCH", AGENTS + "/" + ids[0], {"version": 1, "name": "reviewer"}
@@ -561,10 +600,16 @@ def check_memory(suite: Suite, bob_id: str, ids: list[str]) -> None:
         "agent_id": ids[0],
         "target_id": details["id"],
         "source_id": source["id"],
+        "source_version": source["version"],
         "text": "积分兑换后不退积分",
         "kind": "relationship",
     }
+    alice.call(
+        "POST", MEMORIES, {**record, "source_version": source["version"] + 1}, 409
+    )
+    alice.call("POST", MEMORIES, {**record, "source_id": None}, 400)
     fact = alice.call("POST", MEMORIES, record)
+    assert fact["source_version"] == source["version"]
     path = MEMORIES + "/" + fact["id"]
     assert bob.call("GET", path)["source_id"] == source["id"]
     results = bob.call("GET", MEMORIES + "?q=" + quote("兑换"))["memories"]

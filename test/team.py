@@ -671,6 +671,11 @@ def main():
                 team_channels.browser(suite)
                 return
             suite.restart()
+            if "--runner" in sys.argv:
+                import team_runner
+
+                team_runner.run(suite, BIN, BOOTSTRAP)
+                return
             check_migration(suite)
             check_login(suite)
             check_projects(suite)
