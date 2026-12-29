@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from copy import copy
 
+import team_agent_memory
 from team_im import (
     AGENTS,
     DISCUSSIONS,
@@ -310,6 +311,7 @@ def run(original):
     bob.call("GET", pb, status=403)
     assert not alice.call("GET", second + preview)["skills"]
     alice.call("POST", second + preview, {"skills": [sb["id"]]}, 422)
+    team_agent_memory.run(suite, original.alice, bid, agent)
     print(
         "4A03–06 one Agent, two projects, audience filtering and in-flight revocation verified",
         flush=True,

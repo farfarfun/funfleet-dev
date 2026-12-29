@@ -52,14 +52,15 @@
 ### Telegram
 
 - 申请独立测试 Bot，在 BotFather 配置 HTTPS Mini App 和菜单入口 `https://fleet.example.com/channels/telegram/?app=tg`。`app_id` 填 Bot 的数字 ID，密钥填完整 Bot Token。Webhook 使用另外生成的 32 到 256 位字母、数字、下划线或连字符。通过官方 [setWebhook](https://core.telegram.org/bots/api#setwebhook) 为该 Bot 配置 `https://fleet.example.com/callbacks/telegram/tg`，将同一回调密钥设为 `secret_token`，只接收 `message`。不要给同一 Bot 同时配置旧版回调。
-- 在和 Bot 的私聊中发送 `/start`，从按钮打开小程序。Hub 按 [Mini App 身份规范](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) 核对 `initData` 的签名、时间和用户 ID。打开超过五分钟、签名不符或已使用的登录参数不能再次发起配对，关闭后重新进入。
+- 在和 Bot 的私聊中发送 `/start`，从按钮打开小程序。Hub 按 [Mini App 身份规范](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) 核对 `initData` 的签名、时间和用户 ID。每次打开小程序只申请一次配对码。配对过期、退出或需要新码时，关闭小程序后从 Bot 重新打开。超过五分钟、签名不符或已使用的登录参数不能再次发起配对。
 - 启用 `push` 仍需用户逐群授权。只有确已开启平台私聊话题功能的 Bot 才配置 `topics: true`。用户可为完整文本路由填写已核实的数字话题 ID，同一连接内话题不能指向两个群。引用已投递消息时，以连接、私聊和消息编号查回执。无引用时只接受已登记的完整文本话题。引用不可用、目标冲突或普通自由文本都会等待用户在 Mini App 选群、预览和确认。
 - `/stop` 停止该私聊的新投递并清除对应路由和待确认订阅。按平台消息时间和同一私聊内的编号判断启停先后，迟到的旧指令不能覆盖新的决定。停用话题后，旧话题和相关引用需要重新选群。要解除账号关联，在登录后的网页解绑。正文区分真人、AI 和已审阅摘要，关闭网页链接预览。文件、图片降级为通用提醒，任务卡片不投递。撤回时按平台能力尝试删除旧副本。
 
 ### 微信小程序
 
 - 工程在 `apps/funfleet-client/channels/wechat/`。将 `project.config.json` 的演示 AppID 换成获准的小程序 AppID，同时更新 Hub 的 `app_id`，在 `app.js` 配置 `origin` 和 `app` 别名。登记 HTTPS 合法请求域名，核对主体、地区、备案、类目、隐私指引和分享权限。校验合法域名的开关保持启用。
-- 通过 [wx.login](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html) 取得临时代码，Hub 使用小程序密钥换取 OpenID。前端收不到 `session_key`。首次登录需先有有效的团队邀请和 Casdoor 登录。群邀请和团队准入分别校验。群主可创建十分钟邀请卡片，卡片只携带随机邀请标识。接受前显示群名、可读起点、AI 和外发范围。
+- 通过 [wx.login](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html) 取得临时代码，Hub 使用小程序密钥换取 OpenID。前端收不到 `session_key`。群主可创建十分钟邀请卡片，卡片只携带随机邀请标识。接受前显示群名、可读起点、AI 和外发范围。
+- 尚无 FunFleet 账号的用户从邀请卡片进入后，可主动点击「复制群邀请码」，在自己的浏览器打开对应 Hub，将代码粘贴到登录页「邀请码」栏，完成 Casdoor 登录。只有空间所有者或管理员签发的群邀请可以为新用户开通空间访客身份。其他群主的邀请仅供已有空间成员使用。用户另行输入配对码关联微信，最后决定是否入群。两个码都应保密，勿转发或粘贴到外部聊天。已有账号可先登录再配对。钉钉和 Telegram 的 H5 页面收到有效格式的邀请链接时也提供同一复制入口。
 - 未审批模板时保留 `push: false`。获准后仅支持能用一个短文本字段展示“群聊有新消息”的模板，设置 `"push": true, "template": "已获批模板ID", "field": "thing1"`，按实际模板替换字段编号。缺少必填字段或类目不符时不要开启。用户在所选群点击申请提醒，核对目标后调用 [requestSubscribeMessage](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/subscribe-message.html)。一次同意仅用于该群后续的一次提醒尝试。微信独立核实授权次数。拒绝、用尽或没有模板时仍可前台聊天。
 - 微信设备通过 `/preview` 展示提醒范围，平台弹窗返回后直接调用 `/consent`。Hub 在同一事务核对原订阅、设备、群权限与模板，消费一次性预览并记录选择。重复提交、替换订阅或更换模板后须重新申请。升级前没有记录模板 ID 的授权自动失效。微信返回 `43101` 时取消本次提醒，新同意可用于之后的消息，无需补发被拒的旧提醒。点击提醒只进入 `pages/index/index`，重新验证会话和可见群。无需读取微信的个人窗口，不保证后台逐条送达。
 
@@ -67,7 +68,7 @@
 
 - 使用企业内部应用。登记工作台地址 `https://fleet.example.com/channels/dingtalk/?app=ding&corp_id=dingCorpExample`，配置安全域名及可见范围。`app_id` 填 AppKey，`tenant` 填授权企业的 CorpID，密钥为相应 AppSecret。H5 在钉钉环境申请免登码，由 Hub 用企业应用的访问凭据换取员工 ID。不同企业即使员工编号相同也分别绑定。
 - 仅在获准使用应用机器人时设置 `robot_code`。选择 [HTTP 接收消息](https://open.dingtalk.com/document/orgapp/robot-receive-message)，地址为 `https://fleet.example.com/callbacks/dingtalk/ding`。同一应用不再开启 Stream 收件。核对请求的 `timestamp`、`sign`、企业、机器人和单聊发送者。机器人收到的文本进入待选群列表。有效短期会话地址只用来回复通用选群提示，Hub 限定官方 HTTPS 地址并预留请求时限。过期后仍可从工作台选群。
-- 仅在应用获得主动单聊权限后设 `push: true`。应用机器人使用企业员工 ID 投递，接口接受请求不表示收件人已读。无相应权限时保留 H5 前台收发。企业撤销授权时，管理员立即暂停并撤销该应用，清理设备和路由。当前需由管理员执行，未联调企业授权变更事件自动同步。
+- 仅在应用获得主动单聊权限后设 `push: true`。应用机器人使用企业员工 ID 投递，接口接受请求不表示收件人已读。无相应权限时保留 H5 前台收发。企业撤销授权时，管理员立即暂停并撤销该应用，清理设备和路由，保留企业员工 ID 与原账号的绑定。当前需由管理员执行，未联调企业授权变更事件自动同步。
 
 ## 用户操作和接口
 
@@ -90,7 +91,7 @@ Telegram、钉钉和微信用户在群聊列表查看定向邀请。核对群名
 | GET `/pending` | 无参数 | 待选群草稿，仅原身份可见，十分钟到期 |
 | `/pending/preview`、`/pending/confirm` | `id, room_id`、`id` | 选择目标，核对原文后只提交一次。重新入群的成员代次不能沿用旧授权 |
 | `/unlink` | `connection_id` | 仅本人近期 Web 登录可解绑 |
-| `/admin` | `app, paused, revoke?` | 本空间管理员暂停或恢复。只有同时设置 `paused: true` 和 `revoke: true` 才会撤销应用关联设备 |
+| `/admin` | `app, paused, revoke?` | 本空间管理员暂停或恢复。同时设置 `paused: true` 和 `revoke: true` 会撤销设备、订阅、待配对请求及 Bot 启动授权，保留身份归属。恢复后原用户需重新配对并逐群订阅。只有本人通过 `/unlink` 解绑后，其他账号才可重新验证并绑定 |
 | `/resolve` | `id, decision` | 管理员核对异常后选择 `sent`、`cancel` 或 `retry` |
 
 ## 四端核对同一个群
@@ -123,5 +124,6 @@ Telegram、钉钉和微信用户在群聊列表查看定向邀请。核对群名
 - 同一作业验证微信邀请恢复、先拒绝后同意订阅、通用提醒内容和页面路径。模拟设备登录被撤销后回前台，核对重新配对前无历史。另验证丢回执重试、暂停清屏、项目降权、成员移除和退出。微信从后台恢复后还会读取 66 条正文合计超过 1 MiB 的消息，逐页翻到最早一条再返回最新一条。每次 `setData` 传入的 JSON 按 UTF-8 计均小于 1 MiB。微信原生通知点击、真机渲染和真实机器人收发仍待验证。
 - [Actions 52564658575 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52564658575/job/162641339626) 验证同账号不同平台不能互相代办草稿和订阅。暂停期间直连设备不能读取或写入群消息，也不能代其他设备退出。恢复后要重新核对用户、成员资格和连接。
 - [Actions 52567552704 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52567552704/job/162651348710) 覆盖回调密钥轮换、模板变更拒绝旧同意、微信拒绝后重新订阅、企业身份范围变化、钉钉单人限流和 Telegram 启停乱序。停用话题后，旧话题和引用均转为人工选群。
+- [Actions 52607850662 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52607850662/job/162790838198) 验证同账号替换设备后，旧引用转为选群，迟到限流不会重发，回执不明的旧消息不能补投且不阻塞新通知。微信订阅被替换、模板变更或一次性预览用过后，原弹窗结果均不能再用于授权。[同轮四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52607850662/job/162791099944) 覆盖按 ID 区分同名群的定向邀请、微信邀请分页和后台项目降权后清除未确认的重试正文。
 - 核对微信重复扫码和账号冲突、跨企业同员工编号、Bot 引用消息 81 与 82、话题映射冲突、无上下文人工选群、群内 AI 身份、撤回与退群、限流与回执丢失、发送时重启、解绑及应用撤权。
 - 真机验收逐项登记日期、应用和账号类型、客户端版本、实际授权范围、平台回执、禁用与撤销传播时间。四端核对相同消息 ID、作者和顺序。邀请老王总结，人工确认可发布内容，核对内部资料和外部摘要边界。真实应用资质和实测结果登记在[状态表](001-overview.md)，回环通过不能替代该记录。

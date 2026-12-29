@@ -161,8 +161,12 @@ def fixture() -> Iterator[Platforms]:
             ):
                 self.answer({"errcode": 40029})
                 return
+            guest = args.get("js_code", [""])[0].startswith("first-guest-")
             self.answer(
-                {"openid": "open-test01", "session_key": "not-a-hub-credential"}
+                {
+                    "openid": "open-guest02" if guest else "open-test01",
+                    "session_key": "not-a-hub-credential",
+                }
             )
 
         def do_POST(self) -> None:
@@ -446,6 +450,39 @@ def check_pairs(suite: Suite) -> tuple[Device, Device, Device, Device]:
         not c["subscriptions"] for c in alice.call("GET", CHANNELS)["connections"]
     )
     return tg, wx, ding, other
+
+
+def check_invited_guest(suite: Suite) -> None:
+    """A new WeChat guest uses a room code on Web, then pairs before joining."""
+    alice = suite.alice
+    room = alice.call("POST", ROOMS, {"kind": "group", "name": "First invitation"})
+    target = ROOMS + "/" + room["id"]
+    send(alice, room["id"], "Private history")
+    ticket = alice.call("POST", target + "/invites", {"version": room["version"]})
+    guest = suite.login("wx-guest", ticket["token"])
+    assert guest.call("GET", "/api/v2/me")["role"] == "guest"
+    wx = pair(suite, guest, "wx", "first-guest-onboarding")
+    listing = wx.call("GET", ROOMS)
+    assert not listing["conversations"] and len(listing["invitations"]) == 1
+    invitation = listing["invitations"][0]
+    assert invitation["invitation_id"] == ticket["invitation_id"]
+    wx.call("GET", target, status=404)
+    accepted = wx.call(
+        "POST",
+        ROOMS + "/invites/respond",
+        {"invitation_id": ticket["invitation_id"], "accept": True},
+    )
+    assert not accepted["internal"] and not history(wx, room["id"])
+    assert send(wx, room["id"], "My first message")["author_id"] == wx.login["user_id"]
+    attempt = suite.anon.call(
+        "POST", CHANNELS + "/pair/start", {"app": "wx", "code": "first-guest-conflict"}
+    )
+    suite.bob.call("POST", CHANNELS + "/pair/preview", {"code": attempt["code"]}, 409)
+    assert guest.call("GET", "/api/v2/projects")["projects"] == []
+    print(
+        "6A04 guest Web enrollment, WeChat pairing and separate group consent verified",
+        flush=True,
+    )
 
 
 def create_rooms(suite: Suite, wx: Device) -> tuple[str, str]:
@@ -948,6 +985,69 @@ def check_configuration(
     suite.bob = suite.login("bob")
 
 
+def check_enterprise_revoke(suite: Suite, ding: Device, room: str) -> None:
+    """An enterprise admin controls delivery, not ownership of a staff identity."""
+    alice, bob = suite.alice, suite.bob
+    event = {
+        "createAt": int(time.time() * 1000),
+        "msgId": key(),
+        "senderCorpId": "corp-a",
+        "robotCode": "ding-test",
+        "senderStaffId": "same-staff",
+        "msgtype": "text",
+        "conversationType": "1",
+        "text": {"content": "Pending before enterprise revocation"},
+    }
+    suite.anon.call("POST", DINGTALK, event, headers=suite.channels.ding_headers())
+    assert ding.call("GET", CHANNELS + "/pending")["pending"]
+    challenge = suite.anon.call(
+        "POST", CHANNELS + "/pair/start", {"app": "ding", "code": "pending-renewal"}
+    )
+    pending = bob.call("POST", CHANNELS + "/pair/preview", {"code": challenge["code"]})
+    bob.call("POST", CHANNELS + "/pair/approve", {"id": pending["id"]})
+    stop = {"app": "ding", "paused": True}
+    alice.call("POST", CHANNELS + "/admin", stop)
+    queued = send(alice, room, "Pending enterprise delivery")
+    delivery(suite, ding, queued, "pending")
+    alice.call("POST", CHANNELS + "/admin", dict(stop, revoke=True))
+    delivery(suite, ding, queued, "cancelled")
+    ding.call("GET", ROOMS, status=401)
+    alice.call("POST", CHANNELS + "/admin", dict(stop, paused=False))
+    ding.call("GET", ROOMS, status=401)
+    suite.anon.call(
+        "POST",
+        CHANNELS + "/pair/finish",
+        {"proof": challenge["proof"], "confirm": True},
+        410,
+    )
+    previous = next(
+        c
+        for c in bob.call("GET", CHANNELS)["connections"]
+        if c["id"] == ding.connection
+    )
+    assert not previous["active"] and not previous["subscriptions"]
+    occupied = suite.anon.call(
+        "POST", CHANNELS + "/pair/start", {"app": "ding", "code": "wrong-owner"}
+    )
+    alice.call("POST", CHANNELS + "/pair/preview", {"code": occupied["code"]}, 409)
+    renewed = pair(suite, bob, "ding", "original-owner")
+    assert renewed.connection == ding.connection
+    assert not renewed.call("GET", CHANNELS + "/pending")["pending"]
+    assert not renewed.call("GET", CHANNELS)["connections"][0]["subscriptions"]
+    bob.call("POST", CHANNELS + "/unlink", {"connection_id": renewed.connection})
+    reassigned = pair(suite, alice, "ding", "approved-transfer")
+    assert reassigned.connection != renewed.connection
+    assert not reassigned.call("GET", CHANNELS + "/pending")["pending"]
+    assert not reassigned.call("GET", CHANNELS)["connections"][0]["subscriptions"]
+    renewed.call("GET", ROOMS, status=401)
+    alice.call("POST", CHANNELS + "/unlink", {"connection_id": reassigned.connection})
+    alice.call("POST", CHANNELS + "/admin", stop)
+    print(
+        "6A06 enterprise revocation kept identity ownership until personal unlink",
+        flush=True,
+    )
+
+
 def check_revocation(
     suite: Suite,
     tg: Device,
@@ -992,10 +1092,7 @@ def check_revocation(
         and webhook(suite, telegram(40, "旧设备引用", reply=int(receipt)))["state"]
         == "choose"
     )
-    alice.call(
-        "POST", CHANNELS + "/admin", {"app": "ding", "paused": True, "revoke": True}
-    )
-    ding.call("GET", ROOMS, status=401)
+    check_enterprise_revoke(suite, ding, room)
     assert wx.call("GET", "/api/v2/me")["id"] == bob.call("GET", "/api/v2/me")["id"]
     assert other.call("GET", "/api/v2/me")["id"] == tg.login["user_id"]
     # Pausing a platform also stops direct conversations from an already paired
@@ -1062,10 +1159,24 @@ def check_bot_commands(suite: Suite, tg: Device, room: str) -> None:
     assert tg.call("GET", CHANNELS)["connections"][0]["subscriptions"]
     assert webhook(suite, telegram(105, "/stop"))["state"] == "stopped"
     assert not tg.call("GET", CHANNELS)["connections"][0]["subscriptions"]
+    assert webhook(suite, telegram(106, "/start"))["state"] == "open"
+    subscribe(alice, tg, room, "full")
+    alice.call(
+        "POST", CHANNELS + "/admin", {"app": "tg", "paused": True, "revoke": True}
+    )
+    alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": False})
+    tg.call("GET", ROOMS, status=401)
+    fresh = pair(suite, alice, "tg", suite.channels.grant())
+    assert fresh.connection == tg.connection
+    alice.call("POST", CHANNELS + "/preview", target, 409)
+    assert webhook(suite, telegram(107, "/start"))["state"] == "open"
+    subscribe(alice, fresh, room, "notice")
+    assert webhook(suite, telegram(108, "/stop"))["state"] == "stopped"
 
 
 def run(suite: Suite) -> None:
     tg, wx, ding, other = check_pairs(suite)
+    check_invited_guest(suite)
     first, second = create_rooms(suite, wx)
     check_routing(suite, tg, wx, ding, first, second)
     check_ding(suite, ding, other, wx, first)
