@@ -129,7 +129,7 @@ Actions 52229185027 已验证会话内 CLI 回退、非活跃目标退出码 5 �
 
 112 桌面浏览器本机听写仅在支持本地识别且语言包可用时启动，只插入草稿。Chromium 替身已通过 Actions 52233359430，新增默认空间所有者标准音频转写，默认不启用。Hub 设置 FUNFLEET_TRANSCRIPTION_URL（完整 HTTPS 转写端点，回环仅允许 http://127.0.0.1）、FUNFLEET_TRANSCRIPTION_KEY 和 FUNFLEET_TRANSCRIPTION_MODEL 后启用 OpenAI 兼容转写。音频最多 25 MiB，支持 WAV、MP3、M4A、OGG、FLAC 和 WebM。上传后将音频转发给所选服务，可能收费，仅插入草稿。52379239780 的 smoke 已验证接口、权限、语言及类型拒绝和文件名隔离，52379630359 的 Flutter 测试已验证取消与插入。新增将变量前缀改为 FUNFLEET_OPENAI_TRANSCRIPTION、FUNFLEET_GROQ_TRANSCRIPTION、FUNFLEET_ELEVENLABS_TRANSCRIPTION 或 FUNFLEET_DEEPGRAM_TRANSCRIPTION 分别配置各服务，52380086887 的 smoke 已验证五种回环协议，52380458799 的 Web 作业已验证服务选择。52382105723 的 smoke 已验证 Agent 和后台作业无法继承转写和翻译密钥。新增支持 WebM Opus 的安全浏览器中可录音最多 60 秒，隐藏页面或取消即丢弃，停止后还需选择转写服务才会上传。52400884230 的 Web 作业已通过 Chromium 模拟麦克风 WebM 文件头、取消、隐藏页面与释放设备检查。真实麦克风、原生听写、在线服务和语音助手未验证。
 
-111、118 新增默认关闭的 Web Push，配置 FUNFLEET_WEB_PUSH_SUBJECT 后启用 /api/push/vapid-public-key 和 /api/push/subscribe。每空间最多 32 个订阅，发送空载荷，限受支持推送服务，404 和 410 清理，失败不重试。VAPID 私钥在默认空间数据库中。回环投递、浏览器交互和真实服务待验证。
+111、118 新增默认关闭的 Web Push，配置 FUNFLEET_WEB_PUSH_SUBJECT 后启用 /api/push/vapid-public-key 和 /api/push/subscribe。每空间最多 32 个订阅，发送空载荷，限受支持推送服务，404 和 410 清理，失败不重试。VAPID 私钥在默认空间数据库中。52421316970 的 Node 回环已验证签名、空正文、跨空间隔离、退订、410 清理和 429 保留。新增浏览器订阅确认和服务工作线程通用提醒，浏览器交互和真实服务待验证。
 
 111 网页后台通知需每次登录主动开启。页面隐藏时仅通知新增审批或问答数量、当前列表可见的会话结束数量及新出现的阻塞提醒数量。52384632270 的 Web 作业已验证提醒去重、列表外会话排除及通知正文。Chromium 替身已通过 Actions 52233862053 的 Web 作业，新增按浏览器标签页分别更新通知，退出或关闭通知时撤下本页提醒。点击尝试聚焦原页面，页面已关闭则打开首页。服务工作线程更新时可能要关闭旧页面再打开。52399745819 的 Web 作业使用 Chromium 通知权限与真实服务工作线程，模拟页面隐藏后已验证两个标签页分别替换、单独清除和关闭时取消待发通知。页面关闭后接收、过滤掉的会话、跨设备推送、原生通知和真机点击未验证。
 
