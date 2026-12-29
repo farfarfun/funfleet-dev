@@ -34,6 +34,8 @@ const tls = https.createServer({key:readFileSync('server.key'),cert:readFileSync
     if(req.method==='POST' && req.url.startsWith('/api/v1/sessions')) submitted=true;
     const proxy = http.request({hostname:'127.0.0.1',port:7310,path:req.url,method:req.method,headers:req.headers},reply=>{
         if (req.url.startsWith('/api/v1/fleet') && reply.statusCode===200) connected=true;
+        if(req.method==='POST' && req.url.startsWith('/api/v1/sessions'))
+            console.log('Mobile submission HTTP status',reply.statusCode);
         res.writeHead(reply.statusCode,reply.headers);
         reply.pipe(res);
     });
@@ -205,7 +207,14 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
 ${android?'':`- tapOn: "(?s).*输入消息.*"
 - inputText: "mobile123"
 - assertVisible: "(?s).*mobile123.*"
-`}- tapOn: "发送"
+- tapOn:
+    text: "(?s).*收起键盘.*"
+    optional: true
+- waitForAnimationToEnd
+- assertVisible: "(?s).*mobile123.*"
+`}- tapOn:
+    text: "发送"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "(?s).*mobile-response-ok.*"
     timeout: 30000
@@ -216,6 +225,7 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
         while(!completed) {
             const task=await poll();
             if(task) {
+                console.log('Loopback Runner claimed mobile task');
                 assert.ok(submitted);
                 assert.equal(task.prompt,android?'manual-share-123':'mobile123');
                 if(android) {
@@ -225,6 +235,11 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
                     assert.equal(Buffer.from(task.files[4].data,'base64').toString(),'仅本地文本附件');
                 }
                 assert.equal(await poll({id:task.id,success:true,resume:randomUUID(),output:'mobile-response-ok'}),null);
+                const response=await fetch(base+'/api/v1/fleet?thread='+encodeURIComponent(task.id),{headers:{Authorization:'Bearer '+token}});
+                assert.equal(response.status,200);
+                const snapshot=await response.json();
+                assert.ok(snapshot.messages.some(m=>m.id===task.id && m.output==='mobile-response-ok'));
+                console.log('Hub returned completed mobile task in the conversation');
                 break;
             }
             await new Promise(resolve=>setTimeout(resolve,500));
@@ -232,7 +247,7 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
     } finally {
         await flow;
     }
-    if(flowError) throw flowError;
+    if(flowError){console.log('Mobile submit observed:',submitted);throw flowError;}
     assert.ok(submitted);
     if(android){
         submitted=false;
