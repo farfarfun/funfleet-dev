@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1B02 在 dev ed11373、Core b42518c、API f471db8 通过 [Linux 离线容器探测](https://github.com/farfarfun/funfleet-dev/actions/runs/52491371988/job/162390111273)。限定镜像、非特权身份、子进程、容器只读根、临时 HOME 和无镜像拒绝已核对。未验证其他容器运行时、非 Linux 主机、生产镜像以及实际写入。
+
 1B01 在 dev 24c2f28、API b4c78fb 通过 [单次写入授权专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52488078756)。所有者显式确认、范围绑定、过期与幂等已验证。默认关闭写入，尚未验证隔离进程、实际修改、结果处理和写入中断。
 
 **1A 只读试用** 在 dev bfe16cd 完成 [七项同版复核](project/project-governance/007-evidence.md#1a10-同版只读试用)。[Linux 与 Web](https://github.com/farfarfun/funfleet-dev/actions/runs/52469013621) 和 [浏览器专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52469011732) 均通过。真实 Codex 对接回环模型，临时 Hub 和受限 PATH 的 Runner 可创建、恢复、查看差异、取消并继续接单。只读接口拒绝写入，原有修改保留。未验证生产部署、强制进程隔离、取消后全部子进程退出或真实厂商连续对话。Chromium 推送两次出现偶发空结果，复验通过，稳定性待查。

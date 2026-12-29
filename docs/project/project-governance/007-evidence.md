@@ -154,3 +154,7 @@ dev d4401bf、API 4bf40e3 的 [Linux、Web 集成](https://github.com/farfarfun/
 ## 1B01 单次写入授权
 
 dev 24c2f28、API b4c78fb 的 [集成运行](https://github.com/farfarfun/funfleet-dev/actions/runs/52488078756) 在 Ubuntu 上通过 [test/writes.py](../../../test/writes.py) 的 verify_approval。全新 SQLite、真实 Hub、模拟 Runner，旧轮询不能领取写入。默认开关关闭、错误机器、目录、隐藏路径、成员与执行机审批、变更范围、重放、四路并发、过期、重启与数据库拒绝跳过状态均已核对。后续任务另验真实隔离和写入。
+
+## 1B02 离线容器
+
+dev ed11373、Core b42518c、API f471db8 的 [isolation 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52491371988/job/162390111273) 在 Ubuntu Docker 构建 Codex 0.154.0 镜像后通过。Runner 的 isolation_probe.cjs 核对用户与子进程 uid 65534、零有效能力、禁止提权、只读根、无主机凭据、仅回环接口及链接越界失败。test/writes.py 的 verify_isolation 另验浮动标签和缺失本地镜像均不声明写入能力，Hub 拒绝新写入。此项只验证隔离前提，未执行模型写入。

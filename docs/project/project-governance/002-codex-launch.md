@@ -75,3 +75,9 @@ Hub 默认关闭写入。启用时由个人版所有者在现有 Codex 会话中
 - `POST /api/v2/writes/{id}/approve` 必须回传相同的 generation 和完整 scope。幂等键绑定首次请求，同键变更返回 409。新范围必须新建并显式确认。审批和领取前重新核对范围，Runner 在复制时再次检查基线。确认窗口为 15 分钟，过期不得重新激活。
 - `GET /api/v2/writes/{id}` 读取单项。请求、读取与批准均只接受默认空间所有者的控制台身份。执行机凭据只用于独立的领取和回报协议。代次由 Hub 持久化生成，旧任务不自动转换，切回旧版前需先停止写入并核对未完成任务。
 - 状态从 requested 经 approved、claimed、running 到 review，按所有者选择进入 kept 或 discarded。未领取时可 cancelled 或 expired。执行期间停止进入 stopping，进程状态不明进入 unknown。确认已退出才能核对副本或定为 failed。失败与未知不自动重跑。
+
+## 1B02 隔离环境
+
+首条受控写入路径限定 Linux x64 的单槽 Codex Runner。Hub 和 Runner 均需显式设置 `FUNFLEET_WRITES=1`。Runner 还需启用 `FUNFLEET_PROJECT=1`，使用已登记的 Git 仓库，并通过 `FUNFLEET_WRITE_IMAGE` 指定已审核的本机容器镜像 ID（sha256 加 64 位小写十六进制）。禁止使用浮动标签。镜像构建入口为 [write.Dockerfile](../../../scripts/write.Dockerfile)。编译和测试仅在 Actions。Docker 管理权限仅供可信维护者使用，禁止将 daemon 套接字暴露给模型。
+
+Core 提供固定的无网络容器参数。Runner 启动时以普通用户执行探测，检查只读根文件系统、临时 HOME、能力集、子进程身份、仅回环网卡、外链写入拒绝和 Codex 版本。限制 CPU、内存、进程数量和临时目录大小。探测失败、无本地镜像、未启用或运行平台不支持时，Runner 仍可接受只读任务，写入能力不对外声明。Hub 对旧 Runner 未声明的能力按关闭处理。运行探测成功不等于所有者已经授权。
