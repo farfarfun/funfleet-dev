@@ -33,7 +33,7 @@ Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 
 
 Antigravity 启用 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_AGY_MODELS=1` 后，执行机通过 `agy --output-format=json models` 查询可用模型编号。只支持结构化输出，结果按机器缓存 60 秒。
 
-Kimi Coding 配额需要在支持 Kimi 的 Runner 上设置 `FUNFLEET_AGENT_QUOTAS=1` 和独立的 `FUNFLEET_KIMI_QUOTA_KEY`。默认空间所有者可在“用量与存储”查看五小时和七天的剩余比例。Runner 向 `https://api.kimi.com/coding/v1/usages` 请求数据，不跟随重定向。生产环境请勿设置回环测试变量 `FUNFLEET_KIMI_QUOTA_LOCAL_PORT`。
+Kimi Coding 配额需要在支持 Kimi 的 Runner 上设置 `FUNFLEET_AGENT_QUOTAS=1` 和独立的 `FUNFLEET_KIMI_QUOTA_KEY`。默认空间所有者可在“用量与存储”查看五小时和七天的剩余比例，通过对应机器的“Kimi 配额设置”停用或重新开启查询。Runner 向 `https://api.kimi.com/coding/v1/usages` 请求数据，不跟随重定向。生产环境请勿设置回环测试变量 `FUNFLEET_KIMI_QUOTA_LOCAL_PORT`。
 
 执行机同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_DSH_MODELS=1` 后，可在已登记 Git 工作区的执行机上查询 DSH 模型。查询在默认目录打开单独的 ACP 会话，读到配置后立即请求关闭，不发送提示。结果缓存 60 秒。旧版不支持关闭时拒绝探测。超时或中断可能留下空白历史。
 
