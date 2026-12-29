@@ -58,8 +58,20 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
 `}- extendedWaitUntil:
     visible: "(?s).*127[.]0[.]0[.]1:${tls.address().port}.*"
     timeout: 30000
-- tapOn: "填入配对码"
-- tapOn: "连接 Hub"
+- waitForAnimationToEnd
+- tapOn:
+    text: "填入配对码"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: "填入配对码"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "连接 Hub"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    text: "连接 Hub"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     notVisible: "连接 Hub"
     timeout: 30000
@@ -70,6 +82,7 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
         flow.on('exit',status=>status===0?resolve():reject(Error('Pairing UI failed')));
     });
     await runFlow('bind.yaml');
+    for(let i=0;i<60 && !connected;i++) await new Promise(resolve=>setTimeout(resolve,250));
     assert.ok(connected,'No authenticated fleet read through simulator TLS');
     const replay=await fetch(base+'/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairingCode:code})});
     assert.equal(replay.status,401);
