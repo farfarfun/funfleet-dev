@@ -6,6 +6,7 @@ import json
 from copy import copy
 
 import team_agent_memory
+import team_agent_skills
 from team_im import (
     AGENTS,
     DISCUSSIONS,
@@ -312,6 +313,7 @@ def run(original):
     assert not alice.call("GET", second + preview)["skills"]
     alice.call("POST", second + preview, {"skills": [sb["id"]]}, 422)
     team_agent_memory.run(suite, original.alice, bid, agent)
+    team_agent_skills.run(original, bid)
     print(
         "4A03–06 one Agent, two projects, audience filtering and in-flight revocation verified",
         flush=True,

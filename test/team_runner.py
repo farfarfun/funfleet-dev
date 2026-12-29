@@ -37,11 +37,13 @@ class Handler(BaseHTTPRequestHandler):
         assert b"approved-dirty-source" in raw and b"review-context-only" in raw
         if b"verify invoices" in raw:
             assert b"assigned-reviewer" in raw
+            assert b"reviewed-policy-text" in raw
             for policy in ("always", "demand", "manual"):
                 assert f"selected-{policy}-text".encode() in raw
         else:
             assert b"Discuss the current topic" in raw
             assert b"selected-" not in raw
+            assert b"reviewed-policy-text" not in raw
         self.server.calls += 1
         if b"hold for revocation" in raw:
             self.server.started.set()
@@ -135,15 +137,22 @@ def run(suite, binary, bootstrap):
         ("manual", "audit"),
         ("manual", "unselected"),
     ]:
+        body = "unused-secret" if name == "unselected" else f"selected-{policy}-text"
+        files = []
+        if policy == "demand":
+            body += " [Reviewed policy](refs/checks.md)"
+            files = [
+                {"path": "refs/checks.md", "content": "reviewed-policy-text"},
+                {"path": "unselected.txt", "content": "unselected-resource-text"},
+            ]
         draft = alice.call(
             "POST",
             SKILLS,
             {
                 "name": name,
                 "scope": "space",
-                "content": "unused-secret"
-                if name == "unselected"
-                else f"selected-{policy}-text",
+                "content": body,
+                "files": files,
             },
         )
         asset_action(alice, SKILLS, draft, "publish")
@@ -215,6 +224,8 @@ def run(suite, binary, bootstrap):
         v["source"] == "manual" and v["digest"] for v in selected["agent"]["skills"]
     )
     assert "selected-" not in json.dumps(selected)
+    assert "reviewed-policy-text" not in json.dumps(selected)
+    assert selected["agent"]["skills"][1]["reference_count"] == 1
     args = [binary, "runner", "team", root]
     with model(
         [
@@ -225,6 +236,7 @@ def run(suite, binary, bootstrap):
             bootstrap,
             "local-relay-fixture",
             "unused-secret",
+            "unselected-resource-text",
         ]
     ) as server:
         provider = f"http://127.0.0.1:{server.server_port}"

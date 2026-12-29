@@ -133,11 +133,19 @@ def fixture() -> Iterator[Model]:
             self.wfile.write(body)
 
         def do_POST(self) -> None:
-            if self.path != "/v1/responses" or "Authorization" in self.headers:
+            if (
+                self.path not in ("/v1/responses", "/v1/chat/completions")
+                or "Authorization" in self.headers
+            ):
                 self.send_error(403)
                 return
             data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             model.calls.append(data)
+            if self.path == "/v1/chat/completions":
+                import team_engines
+
+                team_engines.chat(self, model, data)
+                return
             if any(
                 (
                     data.get("tools") != [],
@@ -225,6 +233,9 @@ def fixture() -> Iterator[Model]:
         model.env["FUNFLEET_TEAM_MODELS"] = "gpt-5.4,codex-test"
         model.env["FUNFLEET_TEAM_MODEL_URL"] = (
             f"http://127.0.0.1:{server.server_port}/v1/responses"
+        )
+        model.env["FUNFLEET_TEAM_CHAT_URL"] = (
+            f"http://127.0.0.1:{server.server_port}/v1/chat/completions"
         )
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()

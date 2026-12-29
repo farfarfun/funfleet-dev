@@ -108,6 +108,7 @@ def verify(home, tls):
             "origin": tls.url,
             "channels": False,
             "discussion": False,
+            "engines": ["codex"],
         }
         site.request("/api/v2/capabilities", source="127.0.0.2", status=403)
         for path in [

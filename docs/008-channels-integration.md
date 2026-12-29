@@ -54,6 +54,7 @@
 - 申请独立测试 Bot，在 BotFather 配置 HTTPS Mini App 和菜单入口 `https://fleet.example.com/channels/telegram/?app=tg`。`app_id` 填 Bot 的数字 ID，密钥填完整 Bot Token。Webhook 使用另外生成的 32 到 256 位字母、数字、下划线或连字符。通过官方 [setWebhook](https://core.telegram.org/bots/api#setwebhook) 为该 Bot 配置 `https://fleet.example.com/callbacks/telegram/tg`，将同一回调密钥设为 `secret_token`，只接收 `message`。不要给同一 Bot 同时配置旧版回调。
 - 在和 Bot 的私聊中发送 `/start`，从按钮打开小程序。Hub 按 [Mini App 身份规范](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) 核对 `initData` 的签名、时间和用户 ID。每次打开小程序只申请一次配对码。配对过期、退出或需要新码时，关闭小程序后从 Bot 重新打开。超过五分钟、签名不符或已使用的登录参数不能再次发起配对。
 - 启用 `push` 仍需用户逐群授权。只有确已开启平台私聊话题功能的 Bot 才配置 `topics: true`。用户可为完整文本路由填写已核实的数字话题 ID，同一连接内话题不能指向两个群。引用已投递消息时，以连接、私聊和消息编号查回执。无引用时只接受已登记的完整文本话题。引用不可用、目标冲突或普通自由文本都会等待用户在 Mini App 选群、预览和确认。
+- Telegram 标记消息时间的精度为秒。仅凭话题定位群时，消息发送时间必须晚于当前授权所在的秒。话题改绑、设备重新配对或旧版首次升级后，之前及同秒发送的无引用消息需手动选群。普通重启保留该时间。若引用有当前路由的回执，可以直接确认目标群，消息同时带有话题时还须一致。旧引用不会自动改发至同一话题后来绑定的群。
 - `/stop` 停止该私聊的新投递并清除对应路由和待确认订阅。按平台消息时间和同一私聊内的编号判断启停先后，迟到的旧指令不能覆盖新的决定。停用话题后，旧话题和相关引用需要重新选群。要解除账号关联，在登录后的网页解绑。正文区分真人、AI 和已审阅摘要，关闭网页链接预览。文件、图片降级为通用提醒，任务卡片不投递。撤回时按平台能力尝试删除旧副本。
 
 ### 微信小程序
@@ -140,5 +141,6 @@ Hub 按请求方法和匹配到的路由核对渠道设备权限。即使配对�
 - [Actions 52567552704 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52567552704/job/162651348710) 覆盖回调密钥轮换、模板变更拒绝旧同意、微信拒绝后重新订阅、企业身份范围变化、钉钉单人限流和 Telegram 启停乱序。停用话题后，旧话题和引用均转为人工选群。
 - [Actions 52607850662 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52607850662/job/162790838198) 验证同账号替换设备后，旧引用转为选群，迟到限流不会重发，回执不明的旧消息不能补投且不阻塞新通知。微信订阅被替换、模板变更或一次性预览用过后，原弹窗结果均不能再用于授权。[同轮四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52607850662/job/162791099944) 覆盖按 ID 区分同名群的定向邀请、微信邀请分页和后台项目降权后清除未确认的重试正文。
 - [Actions 52609609014 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162796797429) 验证首次微信访客登录、配对和入群分开确认，撤销企业应用后仍保留员工身份归属，原用户解绑后方可换绑。[同轮四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162797302951)验证配对及聊天入口。该轮 Flutter 作业失败，整轮未通过。
+- [Actions 52611854212 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804568347)验证项目降权后旧讨论不会随复权恢复，设备仅能撤回本人消息、退出本人所在群和生成短时邀请卡，不能代群主修改外发权限、移除他人或读写附件。消息列表、单条与事件只含附件占位。[同轮四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804939156)验证收发、引用、提及和邀请仍然可用。
 - 核对微信重复扫码和账号冲突、跨企业同员工编号、Bot 引用消息 81 与 82、话题映射冲突、无上下文人工选群、群内 AI 身份、撤回与退群、限流与回执丢失、发送时重启、解绑及应用撤权。
 - 真机验收逐项登记日期、应用和账号类型、客户端版本、实际授权范围、平台回执、禁用与撤销传播时间。四端核对相同消息 ID、作者和顺序。邀请老王总结，人工确认可发布内容，核对内部资料和外部摘要边界。真实应用资质和实测结果登记在[状态表](001-overview.md)，回环通过不能替代该记录。

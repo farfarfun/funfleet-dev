@@ -12,7 +12,7 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from select import select as wait_for_input
@@ -603,7 +603,6 @@ def delivery(
 ) -> tuple[str, str | None, int]:
     """Check the committed receipt, not just arrival at the test HTTP listener."""
     import sqlite3
-    from contextlib import closing
 
     deadline = time.monotonic() + 15
     uri = (suite.root / "funfleet.team.sqlite").as_uri() + "?mode=ro"
@@ -1022,6 +1021,14 @@ def check_outbox(suite: Suite, tg: Device, wx: Device, first: str, second: str) 
     assert len(tg.call("GET", CHANNELS + "/pending")["pending"]) == 1
 
 
+def topic_grant(suite: Suite, tg: Device, room: str) -> int:
+    with closing(suite.db()) as db:
+        return db.execute(
+            "SELECT granted_at FROM channel_routes WHERE connection=? AND room=?",
+            (tg.connection, room),
+        ).fetchone()[0]
+
+
 def check_configuration(
     suite: Suite, tg: Device, wx: Device, ding: Device, other: Device, room: str
 ) -> None:
@@ -1043,10 +1050,17 @@ def check_configuration(
     wx.call("POST", CHANNELS + "/consent", grant)
     prompt = wechat_decision(wx, room)
     before = len(fake.wechat)
+    # Simulate the previous schema on this isolated, stopped Hub.
+    suite.stop()
+    with closing(suite.db()) as db, db:
+        db.execute("ALTER TABLE channel_routes DROP COLUMN granted_at")
+    migration_start = int(time.time())
     suite.env["FUNFLEET_CHANNELS"] = json.dumps(choices)
     suite.env["FUNFLEET_CHANNEL_HOOK"] = key()
     try:
         suite.restart()
+        migrated = topic_grant(suite, tg, room)
+        assert migration_start <= migrated <= int(time.time())
         ding.call("GET", ROOMS, status=503)
         other.call("GET", ROOMS, status=401)
         wx.call("POST", CHANNELS + "/confirm", {"id": prompt["preview_id"]}, 409)
@@ -1079,8 +1093,60 @@ def check_configuration(
         suite.env["FUNFLEET_CHANNELS"] = original
         suite.env["FUNFLEET_CHANNEL_HOOK"] = old_hook
         suite.restart()
+    assert topic_grant(suite, tg, room) == migrated
     suite.alice = suite.login("alice")
     suite.bob = suite.login("bob")
+
+
+def check_topic_reassignment(
+    suite: Suite, tg: Device, wx: Device, first: str, second: str
+) -> None:
+    """A late thread message must never switch destinations with a subscription."""
+
+    def choose(event):
+        text = event["message"]["text"]
+        assert webhook(suite, event)["state"] == "choose"
+        duplicate = dict(event, update_id=event["update_id"] + 1000)
+        assert webhook(suite, duplicate)["state"] == "choose"
+        drafts = tg.call("GET", CHANNELS + "/pending")["pending"]
+        assert sum(d["text"] == text for d in drafts) == 1
+        assert all(m["text"] != text for m in history(tg, first) + history(tg, second))
+        assert select(tg, text, first)["text"] == text
+        assert webhook(suite, event)["state"] == "accepted"
+        assert sum(m["text"] == text for m in history(tg, first)) == 1
+        assert all(m["text"] != text for m in history(tg, second))
+
+    old = telegram(120, "Before migration", thread=22)
+    old["message"]["date"] = topic_grant(suite, tg, second) - 1
+    choose(old)
+    # Move topic 11 from the first room to the second, keeping the same
+    # account and device. The old receipt and the old topic grant both expire.
+    subscribe(tg, tg, first, "off")
+    subscribe(tg, tg, second, "full", "11")
+    stamp = topic_grant(suite, tg, second)
+    for number, date in ((121, stamp - 1), (122, stamp)):
+        event = telegram(number, "Delayed " + str(number), thread=11)
+        event["message"]["date"] = date
+        choose(event)
+    choose(telegram(123, "Reassigned reply", thread=11, reply=81))
+    current = telegram(124, "After binding", thread=11)
+    current["message"]["date"] = stamp + 1
+    for _ in range(2):
+        assert webhook(suite, current)["state"] == "accepted"
+    assert sum(m["text"] == "After binding" for m in history(tg, second)) == 1
+    sent = send(wx, second, "New mapping")
+    receipt = int(delivery(suite, tg, sent, "sent")[1])
+    verified = telegram(125, "Current receipt", thread=11, reply=receipt)
+    verified["message"]["date"] = stamp
+    assert webhook(suite, verified)["state"] == "accepted"
+    assert history(tg, second)[-1]["reply_to"] == sent["id"]
+    choose(telegram(126, "Conflicting topic", thread=22, reply=receipt))
+    subscribe(tg, tg, second, "full", "22")
+    subscribe(tg, tg, first, "full", "11")
+    print(
+        "6A02–03 migrated, reassigned and same-second topic grants, deduplication and explicit replies verified",
+        flush=True,
+    )
 
 
 def check_enterprise_revoke(suite: Suite, ding: Device, room: str) -> None:
@@ -1181,6 +1247,9 @@ def check_revocation(
     alice.call("POST", CHANNELS + "/resolve", {"id": lost[0], "decision": "cancel"})
     assert old.connection == tg.connection
     old.call("GET", ROOMS, status=401)
+    refreshed = telegram(127, "New device requires a route choice", thread=11)
+    refreshed["message"]["date"] = topic_grant(suite, tg, room)
+    assert webhook(suite, refreshed)["state"] == "choose"
     tg.call("POST", CHANNELS + "/pending/confirm", {"id": preview["id"]}, 410)
     tg.call("POST", CHANNELS + "/unlink", {"connection_id": tg.connection}, 403)
     tg.call("POST", CHANNELS + "/admin", {"app": "ding", "paused": True}, 403)
@@ -1283,6 +1352,7 @@ def run(suite: Suite) -> None:
     check_review(suite, tg, wx, ding)
     check_outbox(suite, tg, wx, first, second)
     check_configuration(suite, tg, wx, ding, other, second)
+    check_topic_reassignment(suite, tg, wx, first, second)
     check_revocation(suite, tg, wx, ding, other, first, second)
 
 

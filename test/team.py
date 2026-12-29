@@ -26,6 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import team_agent_projects
 import team_channels
 import team_documents
+import team_engines
 import team_im
 import team_invitations
 import team_model_policy
@@ -861,6 +862,7 @@ def main():
                 else:
                     team_agent_projects.run(suite)
                     team_model_policy.run(suite)
+                    team_engines.run(suite)
                 return
             if "--runner" in sys.argv:
                 import team_runner

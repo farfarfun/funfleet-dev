@@ -215,6 +215,7 @@ def rotated(suite: Suite) -> None:
         if variable in {
             "FUNFLEET_TEAM_BOOTSTRAP",
             "FUNFLEET_TEAM_LEGACY_GRANTS",
+            "FUNFLEET_TEAM_CHAT_URL",
             "FUNFLEET_NAMESPACES",
             "FUNFLEET_CHANNELS",
         } or variable.startswith(("FUNFLEET_TEAM_MODEL", "FUNFLEET_CHANNEL_")):
