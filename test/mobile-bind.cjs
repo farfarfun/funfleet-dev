@@ -8,7 +8,25 @@ const assert = require('node:assert/strict');
 const [device,bundle,maestro,binary] = process.argv.slice(2);
 const token = randomUUID();
 const runner = randomUUID();
-const hub = spawn(binary,['hub'],{env:{FUNFLEET_TOKEN:token,FUNFLEET_RUNNERS:JSON.stringify({fixture:runner})},stdio:'inherit'});
+const android=device==='android';
+let hub, transcriptions=0;
+const voice=http.createServer(async(req,res)=>{
+    assert.equal(req.method,'POST');
+    assert.equal(req.url,'/transcribe');
+    assert.equal(req.headers.authorization,'Bearer voice-fixture');
+    const chunks=[];
+    for await(const chunk of req) chunks.push(chunk);
+    const body=Buffer.concat(chunks);
+    const start=body.indexOf('RIFF');
+    assert.ok(start>0);
+    const wav=body.subarray(start);
+    assert.equal(wav.toString('ascii',8,12),'WAVE');
+    assert.equal(wav.readUInt32LE(24),16000);
+    assert.ok(wav.readUInt32LE(40)>0 && wav.readUInt32LE(40)<=wav.length-44);
+    transcriptions++;
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({text:'mobile-voice-draft'}));
+});
 const base = 'http://127.0.0.1:7310';
 let connected = false;
 let submitted = false;
@@ -24,6 +42,14 @@ const tls = https.createServer({key:readFileSync('server.key'),cert:readFileSync
     req.pipe(proxy);
 });
 async function bind() {
+    const env={FUNFLEET_TOKEN:token,FUNFLEET_RUNNERS:JSON.stringify({fixture:runner})};
+    if(android){
+        await new Promise(resolve=>voice.listen(0,'127.0.0.1',resolve));
+        env.FUNFLEET_TRANSCRIPTION_URL='http://127.0.0.1:'+voice.address().port+'/transcribe';
+        env.FUNFLEET_TRANSCRIPTION_KEY='voice-fixture';
+        env.FUNFLEET_TRANSCRIPTION_MODEL='fixture';
+    }
+    hub=spawn(binary,['hub'],{env,stdio:'inherit'});
     await new Promise(resolve=>tls.listen(0,'127.0.0.1',resolve));
     for(let i=0;i<50;i++){
         if(hub.exitCode!==null) throw Error('Hub exited');
@@ -35,7 +61,7 @@ async function bind() {
     const {code}=await invitation.json();
     const origin='https://127.0.0.1:'+tls.address().port;
     const link='funfleet://bind?'+new URLSearchParams({hub:origin,code});
-    const android=device==='android';
+
     if(android) {
         const port='tcp:'+tls.address().port;
         execFileSync('adb',['reverse',port,port]);
@@ -208,6 +234,38 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
     }
     if(flowError) throw flowError;
     assert.ok(submitted);
+    if(android){
+        submitted=false;
+        writeFileSync('voice.yaml',`appId: ${bundle}
+---
+- tapOn: "(?s).*录音转写.*"
+- tapOn: "取消录音"
+- extendedWaitUntil:
+    notVisible: "取消录音"
+    timeout: 15000
+- tapOn: "(?s).*录音转写.*"
+- extendedWaitUntil:
+    visible: "停止并选择转写服务"
+    timeout: 15000
+- tapOn: "停止并选择转写服务"
+- extendedWaitUntil:
+    visible: "(?s).*上传并转写.*OpenAI Compatible.*"
+    timeout: 15000
+`);
+        await runFlow('voice.yaml');
+        assert.equal(transcriptions,0);
+        writeFileSync('confirm.yaml',`appId: ${bundle}
+---
+- tapOn: "(?s).*上传并转写.*OpenAI Compatible.*"
+- extendedWaitUntil:
+    visible: "(?s).*mobile-voice-draft.*"
+    timeout: 15000
+`);
+        await runFlow('confirm.yaml');
+        assert.equal(transcriptions,1);
+        assert.equal(submitted,false);
+        console.log('Emulated Android microphone produced WAV and a draft after confirmation');
+    }
     console.log('Mobile client exchanged a single-use pairing code and loaded the Rust Hub');
 }
-bind().finally(()=>{tls.close();tls.closeAllConnections();hub.kill();});
+bind().finally(()=>{tls.close();tls.closeAllConnections();voice.close();voice.closeAllConnections();hub?.kill();});

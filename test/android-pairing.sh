@@ -87,6 +87,7 @@ EOF_DART
 (cd mobile && flutter build apk --debug --no-pub -t lib/pairing_test.dart)
 adb uninstall "$package"
 adb install -r "$apk"
+adb shell pm grant "$package" android.permission.RECORD_AUDIO
 cd "$RUNNER_TEMP/binding"
 # Produce a decodable JPEG with the JDK already used by the Android job.
 cat > ShareImage.java <<'EOF_JAVA'
