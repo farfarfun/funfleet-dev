@@ -1654,6 +1654,7 @@ def browser(suite: Suite) -> None:
     print(
         "Verified four clients, duplicate callbacks, same-name room selection, WeChat "
         "consent and re-authentication, AI reply, Flutter-reviewed publication, "
-        "draft audience changes and stale acknowledgements",
+        "draft audience changes, stale acknowledgements, cross-device withdrawal, "
+        "group exit and re-entry via a short invitation",
         flush=True,
     )
