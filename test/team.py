@@ -316,6 +316,18 @@ class Suite:
             ),
         }
         self.env.update(model.env)
+        self.env["FUNFLEET_TEAM_LEGACY_GRANTS"] = json.dumps(
+            [
+                {
+                    "issuer": issuer.issuer,
+                    "subject": "alice",
+                    "namespace": "default",
+                    "space": "default",
+                    "thread": "old-root",
+                    "last": "old-last",
+                }
+            ]
+        )
         if channels:
             self.env.update(channels.env)
         self.proc = None
@@ -357,6 +369,10 @@ def check_migration(suite):
     with sqlite3.connect(suite.root / "funfleet.sqlite") as legacy:
         legacy.execute("CREATE TABLE rollout_sample(marker TEXT)")
         legacy.execute("INSERT INTO rollout_sample VALUES('still private')")
+        legacy.executemany(
+            "INSERT INTO sessions(id,thread,title,prompt,output,state) VALUES(?1,'old-root','legacy title','private question',?1,'completed')",
+            [("old-root",), ("old-last",), ("unapproved",)],
+        )
     # A conflicting schema must abort the entire migration.
     path.rename(suite.root / "clean.sqlite")
     with suite.db() as db:
@@ -541,6 +557,23 @@ def check_projects(s):
     aid, bid = [c.call("GET", API + "/me")["id"] for c in (alice, bob)]
     guest = s.login("guest", s.invite("guest"))
     base = API + "/projects"
+    legacy = API + "/legacy"
+    claim = {"namespace": "default", "thread": "old-root"}
+    private = legacy + "/default/old-root"
+    assert alice.call("GET", legacy)["threads"] == [
+        dict(claim, title="legacy title", claimed=False)
+    ]
+    assert not bob.call("GET", legacy)["threads"]
+    alice.call("GET", private, status=404)
+    bob.call("POST", legacy + "/claim", claim, 404)
+    for _ in range(2):
+        assert alice.call("POST", legacy + "/claim", claim)["claimed"]
+    assert [m["id"] for m in alice.call("GET", private)["turns"]] == [
+        "old-root",
+        "old-last",
+    ]
+    bob.call("GET", private, status=404)
+    alice.call("GET", legacy + "/team/old-root", status=404)
 
     def create(name):
         return base + "/" + alice.call("POST", base, {"name": name})["id"]

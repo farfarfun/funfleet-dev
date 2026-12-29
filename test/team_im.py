@@ -94,6 +94,7 @@ def fixture() -> Iterator[Model]:
                 return
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        model.env["FUNFLEET_TEAM_MODELS"] = "gpt-5.4,codex-test"
         model.env["FUNFLEET_TEAM_MODEL_URL"] = (
             f"http://127.0.0.1:{server.server_port}/v1/responses"
         )

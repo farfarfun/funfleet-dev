@@ -690,10 +690,12 @@ def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
     )
     delivery(suite, tg, messages[-1], "sent")
     assert "AI · 老王" in suite.channels.telegram[-1]["text"]
+    subscribe(ding, ding, room, "full")
     approved = "经核对，退款按原支付组成处理。"
     published = send(alice, room, approved)
     assert published["text"] == approved
-    delivery(suite, tg, published, "sent")
+    delivery(suite, ding, published, "sent")
+    assert approved in json.loads(suite.channels.ding[-1]["msgParam"])["content"]
     observed = []
     for client in (alice, tg, wx, ding):
         reported = history(client, room)

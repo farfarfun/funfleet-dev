@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30 所有者确认本轮以二至六期全量开发及 GitHub Actions 隔离验证为交付目标。真实 Casdoor、模型、微信、钉钉及 Telegram 等待后续测试环境，单列上线验收。以下保留原上线统计。
+
 2026-12-29 开发基线 `4d00143`，API `6250aa9`、CLI `a7aa874`、Core `cbbcb15`、Flutter `e69a63a`。接续二到六期全部 35 项。按用户要求在 `development/team-collaboration` 并行开发，2A01 已通过，主线从 2A02 继续验收。隔离环境中的验证与真实账号、真机和生产开放分栏记录。已验收 25/59 项。
 
 2026-12-29 所有者批准一期个人版正式发布，随后接入 FunDeploy，默认端口 8820。此项为一期交付的补充工作，沿用 59 项计划。FunDeploy 仅合入主分支，不发布它的新版本。保持单一可信所有者和回环监听，未授权生产部署。
@@ -54,6 +56,7 @@
 - [交互版](https://github.com/farfarfun/fundeploy/actions/runs/52542394102)新增的跨 Hub 测试未填写另一台机器名，Linux 与 macOS 均拒绝该配置。补齐样本后，[d64bd5d 的 Linux 实装](https://github.com/farfarfun/fundeploy/actions/runs/52542902631/job/162565022487)通过。验证使用正式下载和临时 Git 仓库，未调用真实模型。
 - 主分支更新至 `0714c37` 后，接入 [02cf2c5](https://github.com/farfarfun/fundeploy/commit/02cf2c5a5f751eaa5663e05b8a8f1a35b39e3ac3) 改用统一的服务配置入口。与 HAPI 共用文件路径展示和敏感字段掩码。[Linux x64](https://github.com/farfarfun/fundeploy/actions/runs/52544638494/job/162571037347) 通过 8 项 FunFleet 单元测试、4 项离线服务测试、全服务只读预览、交互终端向导及正式包安装到卸载的完整流程。
 - 2026-12-29 23:27（上海时间）在最新主分支 `cbc5184` 上合入 [5035cff](https://github.com/farfarfun/fundeploy/commit/5035cff66564cf3b11117adaae4bd5cbf02f5b91)，保留同期配置、Paperclip 与镜像同步改动。[主分支 Linux x64 实装](https://github.com/farfarfun/fundeploy/actions/runs/52552446496/job/162598029732)通过，未创建 FunDeploy 发行标签。
+- 2026-12-30 [同一 master CI](https://github.com/farfarfun/fundeploy/actions/runs/52552446496) 第三次尝试补齐托管 macOS 作业，合计 12/12 通过。仍未发布 FunDeploy。
 
 ## 每次开发怎样接续
 
