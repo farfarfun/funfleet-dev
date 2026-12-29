@@ -117,3 +117,23 @@ jobs:
         with:
           name: funfleet-web
           path: apps/funfleet-client/build/web
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --bin funfleet
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Test offline container and write authorization
+        run: |
+          npm install --prefix "$RUNNER_TEMP/codex" --ignore-scripts --no-audit --no-fund @openai/codex@0.154.0
+          docker build --iidfile "$RUNNER_TEMP/image-id" - < scripts/write.Dockerfile
+          export FUNFLEET_TEST_IMAGE="$(cat "$RUNNER_TEMP/image-id")"
+          PATH="$RUNNER_TEMP/codex/node_modules/.bin:$PATH" python3 test/writes.py

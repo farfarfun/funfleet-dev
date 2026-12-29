@@ -15,7 +15,7 @@ from pathlib import Path
 binary = Path("target/debug/funfleet").resolve()
 owner, runner, member, worker = (uuid.uuid4().hex for _ in range(4))
 writes = "/api/v2/writes"
-poll = dict(agents=["codex"], busy=False, project=True, workspaces=["default", "other"])
+poll = dict(agents=["codex"], busy=False, project=True, write_isolation=True, workspaces=["default", "other"])
 
 
 def unique():
@@ -116,3 +116,43 @@ def verify_approval(root):
 
 with tempfile.TemporaryDirectory() as root:
     verify_approval(root)
+
+
+@contextmanager
+def isolated_runner(root, image, **env):
+    workspace = Path(root)/"workspace"
+    if not workspace.exists():
+        subprocess.run(["git","init","-q",workspace],check=True)
+    config = dict(HOME=root, PATH=os.environ["PATH"], FUNFLEET_PROJECT="1",
+                  FUNFLEET_WRITES="1", FUNFLEET_WRITE_IMAGE=image, FUNFLEET_RUNNER_TOKEN=runner,
+                  FUNFLEET_CODEX_ONLY="1", **env)
+    with subprocess.Popen([binary,"runner","start-sync",workspace],cwd=root,env=config) as process:
+        try:
+            for _ in range(240):
+                assert process.poll() is None
+                machines = api("/api/v1/fleet")["machines"]
+                if machines:
+                    break
+                time.sleep(0.2)
+            else:
+                raise AssertionError("Runner did not connect")
+            yield machines[0]
+        finally:
+            process.terminate()
+
+
+def verify_isolation(image):
+    with tempfile.TemporaryDirectory() as root, hub(root), isolated_runner(root, image) as machine:
+        assert machine["writeIsolation"]==1 and machine["agents"]==["codex"],machine
+    for invalid in ("latest", "sha256:"+"0"*64):
+        with tempfile.TemporaryDirectory() as root, hub(root), isolated_runner(root, invalid) as machine:
+            assert machine["writeIsolation"]==0
+            sid = api("/api/machines/alpha/spawn", dict(agent="codex",directory="default"))["sessionId"]
+            scope = dict(thread=sid,machine="alpha",workspace="default",path="main.rs",
+                         head="a"*40,digest="b"*64,prompt="fix this file")
+            api(writes,dict(id=unique(),scope=scope),status=409)
+    print("Offline Codex isolation and unavailable-image read-only fallback passed", flush=True)
+
+
+if "FUNFLEET_TEST_IMAGE" in os.environ:
+    verify_isolation(os.environ["FUNFLEET_TEST_IMAGE"])
