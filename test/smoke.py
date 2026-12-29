@@ -2526,6 +2526,16 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
             assert proc.returncode==code and credential not in proc.stdout+proc.stderr
             if code==0:
                 return json.loads(proc.stdout)
+        for href in ("https://user:password@example.com","javascript:alert(1)","file:///etc/passwd"):
+            denied(grant,"display_links",400,href=href)
+        denied(grant,"display_links",400,href="https://example.org",sessionId=outsider)
+        peer_cli("display-links",outsider,"https://example.org",code=1)
+        for title in ["Original","Docs"]:
+            subprocess.run([binary,"display-links","self","https://example.org/docs",title],
+                           env={"FUNFLEET_PEER_TOKEN":grant},check=True,timeout=5)
+        rows=api("fleet?thread="+sibling,peers)["messages"]
+        assert [(m["id"],m["displayLinks"]) for m in rows if m["displayLinks"]]==[
+            (delegate_id,[dict(href="https://example.org/docs",title="Docs")])]
         refs=f"/api/sessions/{sibling}/external-refs"
         assert not api(settings,peers)["githubPrAwareness"]
         peer_cli("link-pr","org/repo#8",code=1)

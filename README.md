@@ -242,6 +242,10 @@ funfleet terminal 会话ID --new-tmux --allow-input
 
 在支持 WebM Opus 的安全页面或 Android、iOS 客户端点击“录音转写”，授权麦克风后最多录制 60 秒。移动端在内存中生成单声道 WAV。取消或切到后台会丢弃录音。停止后确认上传并选择转写服务，音频才会经 Hub 交给所选服务，可能产生费用。结果写入草稿。
 
+### 在对话中展示链接
+
+启用任务凭据的运行中 Agent 可以执行 `funfleet display-links self https://example.org/docs 文档`，也可省略 self。每轮最多 8 个链接，同一地址更新标题。完整 URL 会进入 Hub 数据库和会话页面，请勿放入访问令牌。Hub 不请求目标地址，客户端打开前需核对域名与完整地址。
+
 ### 会话关联 GitHub PR
 
 在 Hub 设置中开启“允许关联 GitHub PR”。在会话操作中填写 GitHub 链接或 `owner/repo#编号`，留空保存可解除主关联。保存和解除不访问 GitHub。默认空间所有者可点击主关联，再选择使用 Hub 保存的凭据向 GitHub 请求 PR 状态及前 100 项检查统计。需要仓库的 PR 和检查读取权限。统计不包含旧式 commit status。
