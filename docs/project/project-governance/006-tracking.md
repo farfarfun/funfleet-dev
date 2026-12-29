@@ -14,6 +14,7 @@
 | 1A04 | 已验收 | dev 集成维护者 | 5df40ee | [双端浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52451947487) | 同版 19 项复验，含历史空页和旧游标重置，详见 007 |
 | 1A05 | 已验收 | dev 集成维护者 | 5df40ee → 0f6a533 | [首次专项失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52452634529) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52453224416) · [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52453225582) | Firefox 离线模式未触发预期提示，改为中断快照请求，恢复两轮无重漏，同版三组通过 |
 | 1A06 | 已验收 | dev 集成维护者 | 3ecfa98 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52455566927) · [浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52455565438) | 14 项通过，含第二块失败清理及重试，详见 007 |
+| 1A07 | 进行中 | API 与 dev 集成维护者 | 2cf657e，API 0c93774 | 待验 | 核对限定策略与混装环境 |
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
 

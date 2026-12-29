@@ -42,6 +42,57 @@ def until(condition):
     raise AssertionError("condition timed out")
 
 
+def check_codex_policy():
+    mixed=dict(agents=["codex","claude","pi"],busy=False,project=True,claude_models=True,quotas=True)
+    task=dict(machine="alpha",agent="claude",prompt="old queue",id=str(uuid.uuid4()))
+    env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNERS=json.dumps({"alpha":node}))
+    with tempfile.TemporaryDirectory() as root:
+        for mode in ("0","1","0"):
+            with subprocess.Popen([binary,"hub"],cwd=root,env=dict(env,FUNFLEET_CODEX_ONLY=mode)) as process:
+                try:
+                    until(lambda:api("fleet"))
+                    job=api("poll",node,mixed)
+                    if mode=="0":
+                        if job is None:
+                            assert not api("fleet")["sessions"]
+                            api("sessions",admin,task)
+                        else:
+                            assert job["id"]==task["id"] and job["agent"]=="claude"
+                            return
+                        continue
+                    assert job is None
+                    machine=api("fleet")["machines"][0]
+                    assert machine["agents"]==["codex"] and not machine["toolApprovalAgents"]
+                    base="/api/machines/alpha"
+                    available=api(base+"/agent-availability")["agents"]
+                    assert all(a["reason"]=="disabled_by_policy" for a in available if a["agent"]!="codex")
+                    assert api(base+"/spawn",admin,dict(directory="default",agent="claude"))["code"]=="agent_unavailable"
+                    for thread in (None,task["id"]):
+                        try:
+                            api("sessions",admin,dict(task,id=str(uuid.uuid4()),thread=thread))
+                            raise AssertionError("non-Codex turn accepted")
+                        except urllib.error.HTTPError as exc:
+                            assert exc.code==409
+                    current=dict(task,id=str(uuid.uuid4()),agent="codex")
+                    api("sessions",admin,current)
+                    assert api("poll",node,mixed)["id"]==current["id"]
+                    report=dict(id=current["id"],success=True,resume=str(uuid.uuid4()),output="ok")
+                    assert api("poll",node,dict(mixed,report=report)) is None
+                    try:
+                        api(f'/api/sessions/{current["id"]}/branch',admin,
+                            dict(requestId=str(uuid.uuid4()),agent="claude",workspace="current",instruction="blocked"))
+                        raise AssertionError("non-Codex branch accepted")
+                    except urllib.error.HTTPError as exc:
+                        assert exc.code==409
+                finally:
+                    process.terminate()
+    raise AssertionError("old queue not restored")
+
+
+
+check_codex_policy()
+
+
 with tempfile.TemporaryDirectory() as directory:
     (Path(directory) / "docs").mkdir()
     mock = Path(directory) / "codex"
