@@ -43,6 +43,75 @@ def until(condition):
     raise AssertionError("condition timed out")
 
 
+def check_codex_sessions(root):
+    env=dict(FUNFLEET_TOKEN=admin,FUNFLEET_RUNNERS=json.dumps({"alpha":node,"beta":other}))
+    auth={"x-funfleet-runner":node,"idempotency-key":str(uuid.uuid4())}
+    body=dict(agent="codex",directory="default")
+    poll=dict(agents=["codex"],busy=False,workspaces=["default","docs"])
+
+    def reject(code,path,data=None,headers=auth):
+        try:
+            api(path,admin,data,headers=headers)
+            raise AssertionError(path)
+        except urllib.error.HTTPError as exc:
+            assert exc.code==code,(path,exc.code)
+
+    def resolve(query):
+        return api("codex/resume?"+query,headers=auth)["sessionId"]
+
+    with subprocess.Popen([binary,"hub"],cwd=root,env=env) as process:
+        try:
+            until(lambda:api("fleet"))
+            assert api("poll",node,poll) is None
+            reject(403,"codex",body,{})
+            reject(400,"codex",body,{"x-funfleet-runner":node})
+            reject(400,"codex",dict(body,agent="claude"))
+            assert api("codex",admin,dict(body,directory="../"),headers=auth)["code"]=="outside_workspace_roots"
+            started=api("codex",admin,body,headers=auth)
+            sid=started["sessionId"]
+            assert api("codex",admin,body,headers=auth)==started
+            reject(409,"codex",dict(body,directory="docs"))
+            assert api("poll",node,poll) is None
+            assert api(f"sessions/{sid}/terminal",admin,{},headers=auth)["control"]
+            reject(409,f"sessions/{sid}/terminal",{})
+            assert api(f"/api/sessions/{sid}/switch",admin,{})["ok"]
+            for q in ("","native=bad","last=true&native="+sid,"all=true","all=true&native="+sid):
+                reject(400,"codex/resume?"+q)
+            reject(404,"codex/resume?last=true")
+            with sqlite3.connect(Path(root)/"funfleet.sqlite") as db:
+                def seed(workspace="default",archived=0):
+                    thread,native=str(uuid.uuid4()),str(uuid.uuid4())
+                    db.execute("INSERT INTO sessions(id,thread,machine,workspace,agent,prompt,state,native,archived) VALUES(?,?,'alpha',?,'codex','fixture','done',?,?)",
+                               (thread,thread,workspace,native,archived))
+                    return thread,native
+                first,native=seed()
+                second,extra=seed("docs")
+                _,archived=seed(archived=1)
+                desktop,readonly=seed()
+                db.execute("INSERT INTO desktop_views VALUES(?,'alpha',?)",(desktop,readonly))
+                db.commit()
+                assert resolve("native="+native)==resolve("last=true")==first
+                assert resolve("native="+extra)==resolve("last=true&all=true")==second
+                reject(404,"codex/resume?native="+native,headers={"x-funfleet-runner":other})
+                reject(404,"codex/resume?native="+archived)
+                reject(404,"codex/resume?native="+readonly)
+                reject(409,f"sessions/{desktop}/terminal",{})
+                assert api(f"sessions/{first}/terminal",admin,{},headers=auth)["control"]
+                reject(409,"codex/resume?native="+native)
+                assert api(f"/api/sessions/{first}/switch",admin,{})["ok"]
+                db.execute("INSERT INTO codex_continuations VALUES(?,'alpha',?)",(second,native))
+                db.commit()
+                reject(409,"codex/resume?native="+native)
+                assert api("poll",node,dict(poll,workspaces=["default"])) is None
+                reject(409,"codex/resume?last=true&all=true")
+        finally:
+            process.terminate()
+
+
+with tempfile.TemporaryDirectory() as codex_root:
+    check_codex_sessions(codex_root)
+
+
 def check_codex_policy(root):
     mixed=dict(agents=["codex","claude","pi"],busy=False,project=True,claude_models=True,quotas=True)
     task=dict(machine="alpha",agent="claude",prompt="old queue",id=str(uuid.uuid4()))
