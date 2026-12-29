@@ -642,6 +642,29 @@ context_window = 200000
                 assert usage["sevenDay"]==dict(usedPercent=75,resetsAt=None)
                 quotas=api("/api/machines/test/agent-quotas")
                 assert "quota-fixture" not in str((quotas,usage)) and quotas["fetchedAt"]==usage["queriedAt"]
+                prefix="/api/machines/test/usage-query/"
+                settings=api(prefix+"settings?agent=kimi")
+                assert settings["enabled"] and settings["credentials"]["apiKey"]["configured"]
+                assert "quota-fixture" not in str(settings)
+                template=settings["template"]
+                request=dict(agent="kimi",template=template)
+                unsafe=dict(template,request=dict(template["request"],url="https://example.invalid"))
+                try:
+                    api(prefix+"test",dict(request,template=unsafe))
+                    raise AssertionError("accepted modified endpoint")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==400
+                update=dict(request,templateId=template["id"],enabled=False)
+                assert not api(prefix+"settings",update,"PUT")["enabled"]
+                assert not api(prefix+"settings?agent=kimi")["enabled"]
+                assert all(a["agent"]!="kimi" for a in api("/api/machines/test/agent-quotas?refresh=true")["accounts"])
+                try:
+                    api(prefix+"query",dict(agent="kimi",force=True))
+                    raise AssertionError("forced disabled template")
+                except urllib.error.HTTPError as exc:
+                    assert exc.code==409
+                assert api(prefix+"settings",dict(update,enabled=True),"PUT")["enabled"]
+                assert api(prefix+"test",request)["fiveHour"]==usage["fiveHour"]
                 print("Kimi Coding windows verified",flush=True)
             if acp_agent in ("kimi","grok"):
                 catalog=api(f"/api/machines/test/{acp_agent}-models?cwd=default")

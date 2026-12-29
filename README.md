@@ -29,7 +29,11 @@ Codex 使用只读沙箱，Claude Code 默认不启用内置工具，Pi 禁用�
 
 旧版 Python Kimi ACP 需要真实账号登录，已停用的 kimi-cli 1.52.0 不可用。允许的名称为 cursor、grok、copilot、kimi、opencode、dsh、antigravity。请先在可信机器上安装、登录并核对各自的权限配置。ACP Agent 自行决定哪些工具需要审批，可能自行执行其他操作。只有发出单次授权请求的工具才会在 Web 显示审批，拒绝或超时不会批准该请求。真实厂商适配状态见验收表。
 
-Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 1.0.116 使用 `~/.grok/config.toml`。Copilot 1.0.129 可在 `~/.copilot/providers.json` 配置自定义模型，再在客户端填写 `供应商/模型`。这三个版本均已使用回环模型验证续聊。可同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_COPILOT_MODELS=1`，允许通过 Copilot headless 接口查询已登记工作区的模型编号，可能访问供应商服务。Copilot 会话空闲时可在会话操作菜单切换计划和交互模式，下一轮生效。计划模式会拒绝协作写入，文件权限仍取决于 Copilot 自身配置。
+Kimi Code 2.11.1 从 `~/.kimi-code/config.toml` 读取模型配置。Grok Build 1.0.116 使用 `~/.grok/config.toml`。Copilot 1.0.129 可在 `~/.copilot/providers.json` 配置自定义模型，再在客户端填写 `供应商/模型`。这三个版本均已使用回环模型验证续聊。可同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_COPILOT_MODELS=1`，允许查询已登记工作区的模型编号。在 Unix 上设置 `COPILOT_PROVIDERS_CONFIG` 为普通文件的绝对路径时，查询只读取该文件中的供应商和模型编号。未指定文件时尝试 Copilot headless 接口，可能访问供应商服务。未登录时此接口可能失败。Copilot 会话空闲时可在会话操作菜单切换计划和交互模式，下一轮生效。计划模式会拒绝协作写入，文件权限仍取决于 Copilot 自身配置。
+
+Antigravity 启用 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_AGY_MODELS=1` 后，执行机通过 `agy --output-format=json models` 查询可用模型编号。只支持结构化输出，结果按机器缓存 60 秒。
+
+Kimi Coding 配额需要在支持 Kimi 的 Runner 上设置 `FUNFLEET_AGENT_QUOTAS=1` 和独立的 `FUNFLEET_KIMI_QUOTA_KEY`。默认空间所有者可在“用量与存储”查看五小时和七天的剩余比例。Runner 向 `https://api.kimi.com/coding/v1/usages` 请求数据，不跟随重定向。生产环境请勿设置回环测试变量 `FUNFLEET_KIMI_QUOTA_LOCAL_PORT`。
 
 执行机同时设置 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_DSH_MODELS=1` 后，可在已登记 Git 工作区的执行机上查询 DSH 模型。查询在默认目录打开单独的 ACP 会话，读到配置后立即请求关闭，不发送提示。结果缓存 60 秒。旧版不支持关闭时拒绝探测。超时或中断可能留下空白历史。
 
@@ -55,7 +59,7 @@ DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLE
 
 在可信的 Git 工作区配置 `FUNFLEET_PROJECT=1` 并安装对应 CLI。Claude 查询从用户主目录初始化，只加载用户配置，禁用钩子和 MCP。在新建或续聊的模型设置里点“查询 Pi 可用模型”，按 `provider/modelId` 选择。Grok 在登记的工作区运行 `grok models`。Kimi 查询在主目录运行 `kimi provider list --json`，只返回别名，命令不可用时可手动填写。Hub 缓存结果 60 秒。查询不会启动对话。手动填写时，高级思考等级需要对应模型已声明支持。
 
-OpenCode 需要 Runner 同时启用 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_OPENCODE_MODELS=1`。点击“查询 OpenCode 可用模型”会在登记的工作区运行 `opencode models`，可能加载项目配置和插件，只在可信目录启用。Hub 按执行机和工作区别名缓存 60 秒。独立工作树会话仍需手动填写。
+OpenCode 需要 Runner 同时启用 `FUNFLEET_PROJECT=1` 和 `FUNFLEET_OPENCODE_MODELS=1`。点击“查询 OpenCode 可用模型”会在登记的工作区运行 `opencode models` 和 `opencode models --verbose`，读取模型和可用推理强度，可能加载项目配置和插件，只在可信目录启用。Hub 按执行机和工作区别名缓存 60 秒。独立工作树会话仍需手动填写。
 
 ## 终端会话操作
 
@@ -232,9 +236,9 @@ funfleet terminal 会话ID --new-tmux --allow-input
 
 在客户端填写临时码，发送单行文字（最多 1024 字节），核对屏幕后单独发送 Enter。“已排队”不保证送达。按键菜单也可调整窗口大小或停止共享。正常停止会关闭专用终端，已有面板则保留。强制结束 CLI 后专用服务可能仍在运行。
 
-### 浏览器录音转写
+### 浏览器和移动端录音转写
 
-在支持 WebM Opus 的安全页面点击“录音转写”，授权麦克风后最多录制 60 秒。取消或隐藏页面会丢弃录音。停止后确认上传并选择转写服务，音频才会经 Hub 交给所选服务，可能产生费用。结果写入草稿。
+在支持 WebM Opus 的安全页面或 Android、iOS 客户端点击“录音转写”，授权麦克风后最多录制 60 秒。移动端在内存中生成单声道 WAV。取消或切到后台会丢弃录音。停止后确认上传并选择转写服务，音频才会经 Hub 交给所选服务，可能产生费用。结果写入草稿。
 
 ### Telegram 私聊
 
