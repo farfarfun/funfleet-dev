@@ -185,6 +185,13 @@ def fixture() -> Iterator[Model]:
                 self.wfile.flush()
 
             try:
+                if prompt.startswith("mixed-tool-"):
+                    emit(
+                        {
+                            "type": "response.output_item.added",
+                            "item": {"type": "function_call", "name": "forbidden"},
+                        }
+                    )
                 if prompt.startswith("split-"):
                     # Split a multibyte character across writes and stop the
                     # stream after a second preview, without a terminal frame.
@@ -502,6 +509,36 @@ def project_room(
     return ROOMS + "/" + result["id"]
 
 
+def check_reply_context(suite: Suite, room: str) -> None:
+    alice, bob = suite.alice, suite.bob
+    topic = key()
+    parent = post(alice, room, key(), topic=topic)
+    for _ in range(24):
+        tail = post(bob, room, key(), topic=topic)
+    trigger = post(
+        bob, room, key(), mentions=["codex"], reply_to=parent["id"], topic=topic
+    )
+    inspect_discussion(alice, room, trigger["id"], "completed")
+    payload = json.loads(suite.model.calls[-1]["input"])
+    assert payload["speaker"]["id"] == "codex"
+    assert payload["reply_to"]["text"] == parent["text"]
+    assert parent["id"] not in {m["id"] for m in payload["history"]}
+    for source, original in [
+        (payload["reply_to"], parent),
+        (payload["request_source"], trigger),
+        (payload["history"][-1], tail),
+    ]:
+        for key_name in ["id", "version", "author_id", "author_name", "author_kind"]:
+            assert source[key_name] == original[key_name]
+    rows = alice.call("GET", room + "/messages?topic=" + topic)["messages"]
+    reply = next(m for m in rows if m["reply_to"] == trigger["id"])
+    alice.call("DELETE", room + "/messages/" + parent["id"] + "?version=1")
+    assert bob.call("GET", room + "/messages/" + reply["id"])["withdrawn"]
+    assert (
+        bob.call("GET", room + "/messages/" + trigger["id"])["text"] == trigger["text"]
+    )
+
+
 def check_discussion(suite: Suite, bob_id: str) -> None:
     alice, bob = suite.alice, suite.bob
     model = suite.model
@@ -542,6 +579,7 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         ("missing-usage-", "METERING_UNAVAILABLE"),
         ("excess-usage-", "BUDGET_EXHAUSTED"),
         ("incomplete-item-", "INCOMPLETE"),
+        ("mixed-tool-", "UNSAFE_OUTPUT"),
     ]:
         message = post(bob, room1, prefix + key(), mentions=["codex"], topic=key())
         failed = inspect_discussion(bob, room1, message["id"], "failed")
@@ -550,6 +588,10 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
             and not failed["preview"]
             and failed["calls"] == 1
         )
+        if prefix == "excess-usage-":
+            assert failed["tokens"] == failed["turns"][0]["used"] == 20_000
+        else:
+            assert failed["tokens"] == failed["turns"][0]["reserved"]
         assert (
             len(
                 alice.call("GET", room1 + "/messages?topic=" + message["topic"])[
@@ -584,6 +626,7 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         )
         == 1
     )
+    check_reply_context(suite, room1)
     details = alice.call("GET", room1)
     alice.call("PATCH", room1, {"version": details["version"], "allow_model": False})
     count = len(model.calls)
@@ -595,15 +638,16 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
     )
     assert len(model.calls) == count
     hidden = key()
-    post(alice, room1, hidden)
+    private = post(alice, room1, hidden)
     details = alice.call("GET", room1)
     assert details["internal"]
     updated = alice.call(
         "PATCH", room1, {"version": details["version"], "allow_model": True}
     )
-    accepted = post(alice, room1, key(), mentions=["codex"])
+    accepted = post(alice, room1, key(), mentions=["codex"], reply_to=private["id"])
     restricted = inspect_discussion(alice, room1, accepted["id"], "completed")
     payload = model.calls[-1]["input"]
+    assert private["id"] not in payload and "reply_to" not in json.loads(payload)
     assert (
         accepted["text"] in payload and marker not in payload and hidden not in payload
     )
@@ -1531,6 +1575,21 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
     try:
         normal = begin("hold-", topic)
         assert model.entered.wait(5)
+        replay = {
+            "conversation_id": room.split("/")[-1],
+            "trigger_id": normal,
+            **options,
+        }
+        changes = [
+            {"budget": 11000},
+            {"timeout": 90},
+            {"max_calls": 5},
+            {"skills": [key()]},
+        ]
+        if mode == "host":
+            changes.append({"host_id": agents[1]})
+        for change in changes:
+            alice.call("POST", DISCUSSIONS, {**replay, **change}, 409)
         post(bob, room, later, topic=topic)
         active = inspect_discussion(bob, room, normal, "running")
         assert active["can_interject"]
@@ -1566,9 +1625,16 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
     bob.call("POST", room + "/messages", {**extra, "client_msg_id": key()}, 409)
     assert "supplements" not in json.loads(model.calls[first_call]["input"])
     for call in model.calls[first_call + 1 :]:
-        assert json.loads(call["input"])["supplements"] == [extra["text"]]
+        payload = json.loads(call["input"])
+        assert payload["supplements"] == [extra["text"]]
+        assert payload["supplement_sources"][0]["id"] == supplement["id"]
+        assert payload["supplement_sources"][0]["author_id"] == bob_id
     assert all(later not in call["input"] for call in model.calls[first_call:])
     assert "Reply once @codex" in model.calls[-1]["input"]
+    payload = json.loads(model.calls[-1]["input"])
+    speakers = [m for m in payload["history"] if m["author_kind"] == "agent"]
+    assert len({m["author_id"] for m in speakers}) == 2
+    assert {m["author_name"] for m in speakers} == {"老王"}
     assert {turn["agent_id"] for turn in done["turns"]} == set(agents)
     assert (
         len(
@@ -1592,10 +1658,9 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
     if mode == "host":
         model.participants = ["not-a-member"]
         invalid = begin("not-member-", key())
-        assert (
-            inspect_discussion(alice, room, invalid, "failed")["reason"]
-            == "INVALID_PROPOSAL"
-        )
+        rejected = inspect_discussion(alice, room, invalid, "failed")
+        assert rejected["reason"] == "INVALID_PROPOSAL"
+        assert rejected["tokens"] == rejected["turns"][0]["used"] == 95
         model.participants = agents[1:]
     if mode == "active":
         empty = post(alice, room, key(), topic=key())

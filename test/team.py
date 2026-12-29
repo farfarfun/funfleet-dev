@@ -390,6 +390,27 @@ class Suite:
 
 
 def check_migration(suite):
+    # A second listener on another port must not reset live leases or deliveries.
+    with socket.socket() as candidate:
+        candidate.bind(("127.0.0.1", 0))
+        port = str(candidate.getsockname()[1])
+    duplicate = subprocess.run(
+        [BIN, "hub"],
+        cwd=suite.root,
+        env={
+            **suite.env,
+            "FUNFLEET_PORT": port,
+            "FUNFLEET_TEAM_ORIGIN": "http://127.0.0.1:" + port,
+        },
+        capture_output=True,
+        check=False,
+        timeout=6,
+    )
+    assert (
+        duplicate.returncode != 0
+        and b"team database already in use" in duplicate.stderr
+    )
+    assert suite.anon.call("GET", API + "/capabilities")["team"]
     suite.stop()
     path = suite.root / "funfleet.team.sqlite"
     assert path.stat().st_mode & 0o077 == 0
@@ -531,7 +552,13 @@ def check_login(s):
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(use, range(2))) == [False, True]
     s.bob = s.login("bob")
-    assert s.bob.call("GET", API + "/me")["role"] == "member"
+    bob_identity = s.bob.call("GET", API + "/me")
+    assert bob_identity["role"] == "member"
+    directory = alice.call("GET", API + "/members")["members"]
+    assert {m["id"]: m["can_change_status"] for m in directory} == {
+        owner["id"]: False,
+        bob_identity["id"]: True,
+    }
     c1, c2 = [s.login("same-" + str(n), s.invite()) for n in range(2)]
     a, b = [c.call("GET", API + "/me") for c in (c1, c2)]
     assert a["id"] != b["id"] and a["name"] == b["name"]

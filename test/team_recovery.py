@@ -312,6 +312,13 @@ def exercise(suite: Suite, root: Path) -> None:
         suite.anon.call("POST", API + "/runner/team/claim", machine, headers=credential)
         is None
     )
+    health = API + "/audit/health"
+    bob.call("GET", health, status=403)
+    suite.login("alice", problem="old").call("GET", health, status=403)
+    report = alice.call("GET", health)
+    assert report["active_runners"] >= 1 and report["available_bytes"] > 0
+    assert report["database_bytes"] > 0 and report["writes"] > 0
+    assert all(type(value) is int and value >= 0 for value in report.values())
     group = alice.call(
         "POST",
         ROOMS,
@@ -326,6 +333,16 @@ def exercise(suite: Suite, root: Path) -> None:
     room = ROOMS + "/" + group["id"]
     capacity(load, room + "/messages")
     write_failure(suite, room)
+    latest = alice.call("GET", health)
+    assert (
+        latest["write_errors"] > report["write_errors"]
+        and latest["writes"] > report["writes"]
+    )
+    assert latest["max_write_ms"] >= latest["last_write_ms"]
+    print(
+        "6A08 owner-only operational statistics, live runner and write failure verified",
+        flush=True,
+    )
     invite = suite.invite()
     im_invite = alice.call("POST", room + "/invites", {"version": group["version"]})[
         "token"
@@ -341,10 +358,12 @@ def exercise(suite: Suite, root: Path) -> None:
         room + "/messages",
         {"client_msg_id": uid(), "text": "snapshot", "attachments": [blob["id"]]},
     )
+    key = root / "backup.key"
+    tool("init-key", "--key-file", key)
+    tool("backup", source, root / "online", "--key-file", key, failed=True)
     suite.stop()
     with closing(suite.db()) as db:
         unknown_states(db)
-    key = root / "backup.key"
     saved = root / "backup"
     quarantine = root / "quarantined"
     active = root / "active"
@@ -352,7 +371,6 @@ def exercise(suite: Suite, root: Path) -> None:
         root / "owner.json",
         {"issuer": suite.issuer.issuer, "subject": "alice", "user_id": owner_id},
     )
-    tool("init-key", "--key-file", key)
     before = digest(source / DB)
     snapshot = tool("backup", source, saved, "--key-file", key)
     assert digest(source / DB) == before

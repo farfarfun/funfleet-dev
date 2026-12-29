@@ -229,6 +229,8 @@ def offline(path: Path) -> Iterator[sqlite3.Connection]:
     no_sidecars(source)
     before = source.stat()
     with source.open("rb") as lock:
+        # Even an idle v3 Hub keeps an exclusive flock on the database.
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         # SQLite rollback writers must take an exclusive reserved-byte lock.
         fcntl.lockf(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         no_sidecars(source)

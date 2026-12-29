@@ -117,6 +117,21 @@ async function selectSkill(alice, bob) {
   const published = await action(alice, '审核并发布', '/skills/' + skill.id + '/action');
   assert.equal(published.published_version, skill.version);
   assert.ok((await fixture(bob, '/skills')).skills.some(row => row.id === skill.id));
+  stage = 'export the published text as a standalone skill document';
+  await button(alice, '导出文件').click();
+  const [download, exported] = await Promise.all([
+    alice.waitForEvent('download'),
+    action(alice, '确认下载', '/skills/' + skill.id + '/export'),
+  ]);
+  try {
+    assert.equal(exported.id, skill.id);
+    assert.equal(exported.version, skill.version);
+    assert.equal(download.suggestedFilename(), 'SKILL.md');
+    assert.ok(await readFile(await download.path(), 'utf8') === '# Review exactly the requested scope');
+  } finally {
+    await download.delete();
+  }
+  console.log('Verified the owner downloaded only the reviewed SKILL.md');
   stage = 'prepare pinned manual and on-demand task skills';
   async function additional(name) {
     const draft = await fixture(alice, '/skills', {name, scope: 'space', content: '# ' + name});
