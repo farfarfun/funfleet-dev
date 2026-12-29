@@ -60,6 +60,7 @@ jobs:
       - run: |
           flutter pub get
           flutter build web --release --no-web-resources-cdn
+          if [[ "$ROLE" == candidate ]]; then bash ../../scripts/channel-web.sh; fi
         working-directory: ${{ matrix.source }}/apps/funfleet-client
       - name: Export the exact isolated Codex image
         if: matrix.role == 'candidate'

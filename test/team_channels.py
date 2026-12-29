@@ -1,0 +1,814 @@
+"""Exercise the v2 channel contract with isolated platform substitutes on Actions."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import threading
+import time
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import TYPE_CHECKING
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+if TYPE_CHECKING:
+    from team import Client, Suite
+
+
+CHANNELS = "/api/v2/channels"
+ROOMS = "/api/v2/conversations"
+TELEGRAM = "/callbacks/telegram/tg"
+DINGTALK = "/callbacks/dingtalk/ding"
+PRIVATE_CHAT = 12005863
+BOT_ID = 429861
+
+
+def key() -> str:
+    return uuid.uuid4().hex
+
+
+@dataclass
+class Platforms:
+    env: dict[str, str] = field(default_factory=dict)
+    telegram: list[dict] = field(default_factory=list)
+    recalled: list[int] = field(default_factory=list)
+    ding: list[dict] = field(default_factory=list)
+    wechat: list[dict] = field(default_factory=list)
+    replies: list[dict] = field(default_factory=list)
+    lock: threading.Condition = field(default_factory=threading.Condition)
+    release: threading.Event = field(default_factory=threading.Event)
+    next_id: int = 80
+
+    def wait(self, text: str, count: int = 1) -> list[dict]:
+        def found() -> list[dict]:
+            return [m for m in self.telegram if text in m["text"]]
+
+        with self.lock:
+            assert self.lock.wait_for(lambda: len(found()) >= count, 12), (
+                "No Telegram receipt",
+                text,
+                count,
+            )
+            return found()
+
+    def grant(self, subject: int = PRIVATE_CHAT, age: int = 0) -> str:
+        fields = {
+            "auth_date": str(int(time.time()) - age),
+            "query_id": key(),
+            "user": json.dumps({"id": subject, "first_name": "Shared name"}),
+        }
+        payload = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+        salt = hmac.digest(
+            b"WebAppData", self.env["FUNFLEET_CHANNEL_TG"].encode(), "sha256"
+        )
+        fields["hash"] = hmac.new(salt, payload.encode(), hashlib.sha256).hexdigest()
+        return urlencode(fields)
+
+    def telegram_headers(self) -> dict[str, str]:
+        return {"X-Telegram-Bot-Api-Secret-Token": self.env["FUNFLEET_CHANNEL_HOOK"]}
+
+    def ding_headers(self, age: int = 0) -> dict[str, str]:
+        stamp = str(int((time.time() - age) * 1000))
+        secret = self.env["FUNFLEET_CHANNEL_DING"]
+        signature = hmac.digest(
+            secret.encode(), f"{stamp}\n{secret}".encode(), "sha256"
+        )
+        return {"timestamp": stamp, "sign": base64.b64encode(signature).decode()}
+
+
+@contextmanager
+def fixture() -> Iterator[Platforms]:
+    """The Hub accepts our endpoint only in its explicit debug loopback mode."""
+    fake = Platforms()
+    apps = [
+        {
+            "app": "tg",
+            "provider": "telegram",
+            "app_id": str(BOT_ID),
+            "secret_var": "FUNFLEET_CHANNEL_TG",
+            "webhook_var": "FUNFLEET_CHANNEL_HOOK",
+            "push": True,
+            "topics": True,
+        },
+        {
+            "app": "wx",
+            "provider": "wechat",
+            "app_id": "wx-test",
+            "secret_var": "FUNFLEET_CHANNEL_WX",
+            "push": True,
+            "template": "notice-safe",
+            "field": "thing1",
+        },
+        {
+            "app": "ding",
+            "provider": "dingtalk",
+            "app_id": "ding-test",
+            "secret_var": "FUNFLEET_CHANNEL_DING",
+            "tenant": "corp-a",
+            "robot_code": "ding-test",
+            "push": True,
+        },
+        {
+            "app": "other",
+            "provider": "dingtalk",
+            "app_id": "other-test",
+            "secret_var": "FUNFLEET_CHANNEL_OTHER",
+            "tenant": "corp-b",
+            "push": False,
+        },
+    ]
+    fake.env = {
+        "FUNFLEET_CHANNELS": json.dumps(
+            [dict(a, space="default", enabled=True) for a in apps]
+        ),
+        "FUNFLEET_CHANNEL_TG": f"{BOT_ID}:" + key(),
+        "FUNFLEET_CHANNEL_HOOK": key(),
+        "FUNFLEET_CHANNEL_WX": key(),
+        "FUNFLEET_CHANNEL_DING": key(),
+        "FUNFLEET_CHANNEL_OTHER": key(),
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args: object) -> None:
+            pass
+
+        def answer(self, body: dict, status: int = 200) -> None:
+            raw = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:
+            parsed = urlsplit(self.path)
+            args = parse_qs(parsed.query)
+            if (
+                parsed.path != "/sns/jscode2session"
+                or args.get("appid") != ["wx-test"]
+                or args.get("secret") != [fake.env["FUNFLEET_CHANNEL_WX"]]
+                or args.get("js_code") == ["denied"]
+            ):
+                self.answer({"errcode": 40029})
+                return
+            self.answer(
+                {"openid": "open-test01", "session_key": "not-a-hub-credential"}
+            )
+
+        def do_POST(self) -> None:
+            parsed = urlsplit(self.path)
+            args = parse_qs(parsed.query)
+            data = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            bot = "/bot" + fake.env["FUNFLEET_CHANNEL_TG"]
+            if parsed.path == bot + "/sendMessage":
+                text = data["text"]
+                with fake.lock:
+                    seen = sum(v["text"] == text for v in fake.telegram)
+                    fake.telegram.append(data)
+                    fake.lock.notify_all()
+                if "slow-recipient" in text:
+                    fake.release.wait(5)
+                if "retry-limited" in text and not seen:
+                    self.answer(
+                        {
+                            "ok": False,
+                            "error_code": 429,
+                            "parameters": {"retry_after": 1},
+                        },
+                        429,
+                    )
+                    return
+                if "reject-permanent" in text:
+                    self.answer({"ok": False, "error_code": 403}, 403)
+                    return
+                if "unknown-receipt" in text:
+                    self.answer({"ok": True, "result": {}})
+                    return
+                with fake.lock:
+                    fake.next_id += 1
+                    n = fake.next_id
+                self.answer(
+                    {
+                        "ok": True,
+                        "result": {
+                            "message_id": n,
+                            "chat": {"id": int(data["chat_id"])},
+                        },
+                    }
+                )
+            elif parsed.path == bot + "/deleteMessage":
+                with fake.lock:
+                    fake.recalled.append(data["message_id"])
+                    fake.lock.notify_all()
+                self.answer({"ok": True, "result": True})
+            elif parsed.path == "/v1.0/oauth2/accessToken":
+                corp = {"ding-test": "DING", "other-test": "OTHER"}[data["appKey"]]
+                if data["appSecret"] == fake.env["FUNFLEET_CHANNEL_" + corp]:
+                    self.answer({"accessToken": corp, "expireIn": 7200})
+                else:
+                    self.answer({}, 403)
+            elif parsed.path == "/topapi/v2/user/getuserinfo":
+                corp = "corp-a" if args["access_token"] == ["DING"] else "corp-b"
+                self.answer(
+                    {"errcode": 0, "result": {"userid": "same-staff", "corpId": corp}}
+                )
+            elif parsed.path == "/v1.0/robot/oToMessages/batchSend":
+                if self.headers["x-acs-dingtalk-access-token"] != "DING":
+                    self.answer({}, 403)
+                    return
+                with fake.lock:
+                    fake.ding.append(data)
+                    fake.lock.notify_all()
+                self.answer({"processQueryKey": key()})
+            elif parsed.path == "/robot/sendBySession":
+                with fake.lock:
+                    fake.replies.append(data)
+                    fake.lock.notify_all()
+                self.answer({"errcode": 0})
+            elif (
+                parsed.path == "/cgi-bin/stable_token"
+                and data["secret"] == fake.env["FUNFLEET_CHANNEL_WX"]
+            ):
+                self.answer({"access_token": "wx-token"})
+            elif parsed.path == "/cgi-bin/message/subscribe/send" and args[
+                "access_token"
+            ] == ["wx-token"]:
+                with fake.lock:
+                    fake.wechat.append(data)
+                    fake.lock.notify_all()
+                self.answer({"errcode": 0})
+            else:
+                self.answer({}, 404)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        fake.env["FUNFLEET_CHANNEL_TEST_URL"] = f"http://127.0.0.1:{server.server_port}"
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield fake
+        finally:
+            fake.release.set()
+            server.shutdown()
+            worker.join()
+
+
+@dataclass
+class Device:
+    caller: Client
+    login: dict
+
+    def call(
+        self, method: str, path: str, data: dict | None = None, status: int = 200
+    ) -> dict:
+        return self.caller.call(
+            method,
+            path,
+            data,
+            status,
+            headers={
+                "Authorization": "Bearer " + self.login["token"],
+                "X-FunFleet-Space": self.login["space"],
+            },
+        )
+
+    @property
+    def connection(self) -> str:
+        return self.login["connection_id"]
+
+
+def pair(suite: Suite, owner: Client, alias: str, code: str) -> Device:
+    begin = suite.anon.call(
+        "POST", CHANNELS + "/pair/start", {"app": alias, "code": code}
+    )
+    assert "session_key" not in begin and "user_id" not in begin
+    proof = {"proof": begin["proof"]}
+    assert suite.anon.call("POST", CHANNELS + "/pair/check", proof) == {
+        "state": "pending"
+    }
+    suite.anon.call("POST", CHANNELS + "/pair/finish", dict(proof, confirm=True), 409)
+    auth = owner.call("POST", CHANNELS + "/pair/preview", {"code": begin["code"]})
+    assert auth["app"] == alias and auth["account"].startswith("••••")
+    if alias == "tg":
+        suite.bob.call("POST", CHANNELS + "/pair/approve", {"id": auth["id"]}, 410)
+        # Re-ordering the signed fields cannot redeem the signed grant again.
+        again = "&".join(reversed(code.split("&")))
+        suite.anon.call(
+            "POST", CHANNELS + "/pair/start", {"app": alias, "code": again}, 409
+        )
+    owner.call("POST", CHANNELS + "/pair/approve", {"id": auth["id"]})
+    suite.anon.call("POST", CHANNELS + "/pair/check", {"proof": key()}, 410)
+    identity = suite.anon.call("POST", CHANNELS + "/pair/check", proof)
+    expect = owner.call("GET", "/api/v2/me")["id"]
+    assert identity["state"] == "ready" and identity["user_id"] == expect
+    session = suite.anon.call(
+        "POST", CHANNELS + "/pair/finish", dict(proof, confirm=True)
+    )
+    suite.anon.call("POST", CHANNELS + "/pair/finish", dict(proof, confirm=True), 410)
+    client = Device(suite.anon, session)
+    assert client.call("GET", "/api/v2/me")["id"] == expect
+    return client
+
+
+def telegram(
+    number: int, text: str, *, reply: int | None = None, thread: int | None = None
+) -> dict:
+    item = {
+        "message_id": number + 500,
+        "chat": {"type": "private", "id": PRIVATE_CHAT},
+        "from": {"id": PRIVATE_CHAT, "is_bot": False},
+        "text": text,
+        "date": int(time.time()),
+    }
+    if reply:
+        item["reply_to_message"] = {
+            "message_id": reply,
+            "chat": item["chat"],
+            "from": {"id": BOT_ID, "is_bot": True},
+        }
+    if thread:
+        item["message_thread_id"] = thread
+    return {"update_id": number, "message": item}
+
+
+def webhook(suite: Suite, body: dict, status: int = 200) -> dict:
+    return suite.anon.call(
+        "POST", TELEGRAM, body, status, headers=suite.channels.telegram_headers()
+    )
+
+
+def subscribe(
+    client: Client | Device,
+    device: Device,
+    room: str,
+    mode: str,
+    thread: str | None = None,
+) -> None:
+    data = {
+        "connection_id": device.connection,
+        "room_id": room,
+        "mode": mode,
+        "thread": thread,
+    }
+    snapshot = client.call("POST", CHANNELS + "/preview", data)
+    assert snapshot["mode"] == mode and snapshot["sample"]
+    consent = {"id": snapshot["id"]}
+    client.call("POST", CHANNELS + "/confirm", consent)
+    client.call("POST", CHANNELS + "/confirm", consent, 410)
+
+
+def send(client: Client | Device, room: str, text: str, **options: object) -> dict:
+    payload = dict(text=text, client_msg_id=key(), **options)
+    return client.call("POST", f"{ROOMS}/{room}/messages", payload)
+
+
+def history(client: Client | Device, room: str) -> list[dict]:
+    return client.call("GET", f"{ROOMS}/{room}/messages")["messages"]
+
+
+def select(client: Client | Device, text: str, room: str) -> dict:
+    drafts = client.call("GET", CHANNELS + "/pending")["pending"]
+    draft = next(d for d in drafts if d["text"] == text)
+    assert room in {r["id"] for r in draft["rooms"]}
+    intent = client.call(
+        "POST", CHANNELS + "/pending/preview", {"id": draft["id"], "room_id": room}
+    )
+    assert intent["text"] == text and intent["room_id"] == room
+    approval = {"id": intent["id"]}
+    result = client.call("POST", CHANNELS + "/pending/confirm", approval)
+    client.call("POST", CHANNELS + "/pending/confirm", approval, 410)
+    return result
+
+
+def check_pairs(suite: Suite) -> tuple[Device, Device, Device, Device]:
+    fake = suite.channels
+    alice, bob = suite.alice, suite.bob
+    suite.anon.call("GET", CHANNELS, status=401)
+    apps = alice.call("GET", CHANNELS)
+    assert apps["manage"] and not bob.call("GET", CHANNELS)["manage"]
+    assert {a["app"] for a in apps["apps"]} == {"tg", "wx", "ding", "other"}
+    assert not apps["connections"]
+    assert fake.env["FUNFLEET_CHANNEL_TG"] not in json.dumps(apps)
+    start = CHANNELS + "/pair/start"
+    for invalid in (
+        fake.grant(age=900),
+        fake.grant() + "&hash=00",
+        fake.grant() + "&extra=x",
+    ):
+        suite.anon.call("POST", start, {"app": "tg", "code": invalid}, 401)
+    suite.anon.call("POST", start, {"app": "wx", "code": "denied"}, 401)
+    suite.anon.call("POST", TELEGRAM, telegram(1, "/start"), 401)
+    assert webhook(suite, telegram(1, "/start"))["state"] == "open"
+    tg = pair(suite, alice, "tg", fake.grant())
+    wx = pair(suite, bob, "wx", "first-login")
+    # The same enterprise staff identifier, under different corporations, belongs
+    # to two different users. Neither display name nor old bot state can merge them.
+    ding = pair(suite, bob, "ding", "dingtalk-login")
+    other = pair(suite, alice, "other", "corp-b-login")
+    assert wx.login["user_id"] == ding.login["user_id"]
+    assert tg.login["user_id"] == other.login["user_id"] != wx.login["user_id"]
+    occupied = suite.anon.call("POST", start, {"app": "wx", "code": "wrong-account"})
+    alice.call("POST", CHANNELS + "/pair/preview", {"code": occupied["code"]}, 409)
+    bob.call("POST", CHANNELS + "/unlink", {"connection_id": tg.connection}, 404)
+    bob.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": True}, 403)
+    assert all(
+        not c["subscriptions"] for c in alice.call("GET", CHANNELS)["connections"]
+    )
+    return tg, wx, ding, other
+
+
+def create_rooms(suite: Suite, wx: Device) -> tuple[str, str]:
+    alice = suite.alice
+    conversation = alice.call(
+        "POST", ROOMS, {"name": "需求群", "kind": "group", "external": "full"}
+    )
+    first = conversation["id"]
+    old = send(alice, first, "before-invitation")
+    invitation = alice.call(
+        "POST",
+        f"{ROOMS}/{first}/invites",
+        {"version": conversation["version"], "ttl": 600},
+    )
+    token = {"token": invitation["token"]}
+    preview = wx.call("POST", ROOMS + "/invites/preview", token)
+    assert preview["visible_from"] > old["seq"] and preview["external"] == "full"
+    accepted = wx.call("POST", ROOMS + "/invites/accept", token)
+    assert (
+        wx.call("POST", ROOMS + "/invites/accept", token)["generation"]
+        == accepted["generation"]
+    )
+    assert not history(wx, first)
+    other = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "name": "研发群",
+            "kind": "group",
+            "external": "full",
+            "members": [{"kind": "user", "id": wx.login["user_id"]}],
+        },
+    )
+    return first, other["id"]
+
+
+def delivery(
+    suite: Suite, device: Device, message: dict, state: str
+) -> tuple[str, str | None, int]:
+    """Check the committed receipt, not just arrival at the test HTTP listener."""
+    import sqlite3
+    from contextlib import closing
+
+    deadline = time.monotonic() + 15
+    uri = (suite.root / "funfleet.team.sqlite").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
+        while True:
+            row = db.execute(
+                "SELECT id,receipt,attempts,state,reason FROM channel_deliveries "
+                "WHERE connection=? AND message=? AND version=?",
+                (device.connection, message["id"], message["version"]),
+            ).fetchone()
+            if row and row[3] == state:
+                return row[:3]
+            assert time.monotonic() < deadline, (state, row)
+            time.sleep(0.08)
+
+
+def check_routing(
+    suite: Suite, tg: Device, wx: Device, ding: Device, first: str, second: str
+) -> None:
+    fake = suite.channels
+    subscribe(suite.alice, tg, first, "full", "11")
+    subscribe(suite.alice, tg, second, "full", "22")
+    first_message = send(wx, first, "支持积分加现金", topic="积分")
+    assert delivery(suite, tg, first_message, "sent")[1] == "81"
+    second_message = send(ding, second, "内部成本估算")
+    assert delivery(suite, tg, second_message, "sent")[1] == "82"
+    assert "真人" in fake.telegram[0]["text"] and "需求群" in fake.telegram[0]["text"]
+    assert [m["message_thread_id"] for m in fake.telegram[:2]] == [11, 22]
+    assert all(m["protect_content"] for m in fake.telegram)
+    before = len(history(wx, first))
+    response = telegram(9, "对 81 的回复", reply=81)
+    assert webhook(suite, response)["state"] == "accepted"
+    assert webhook(suite, response)["state"] == "accepted"
+    assert webhook(suite, dict(response, update_id=10))["state"] == "accepted"
+    duplicate = telegram(9, "不一致", reply=82)
+    webhook(suite, duplicate, 409)
+    # Non-monotonic update_id must not overwrite the chosen room.
+    webhook(suite, telegram(8, "对 82 的回复", reply=82))
+    first_history = history(wx, first)
+    second_history = history(ding, second)
+    assert len(first_history) == before + 1
+    assert first_history[-1]["reply_to"] == first_message["id"]
+    assert first_history[-1]["topic"] == "积分"
+    assert second_history[-1]["reply_to"] == second_message["id"]
+    assert second_history[-1]["author_id"] == tg.login["user_id"]
+    assert webhook(suite, telegram(11, "话题消息", thread=22))["state"] == "accepted"
+    assert history(tg, second)[-1]["text"] == "话题消息"
+    for n, params in [
+        (12, {"reply": 81, "thread": 22}),
+        (13, {"reply": 888}),
+        (14, {}),
+    ]:
+        draft = "重新选群-" + str(n)
+        result = webhook(suite, telegram(n, draft, **params))
+        assert result["state"] == "choose" and draft not in json.dumps(
+            result, ensure_ascii=False
+        )
+        assert not any(
+            m["text"] == draft for m in history(tg, first) + history(tg, second)
+        )
+        assert not wx.call("GET", CHANNELS + "/pending")["pending"]
+        assert select(tg, draft, first)["text"] == draft
+    echo = telegram(16, "机器人回显")
+    echo["message"]["from"]["is_bot"] = True
+    assert webhook(suite, echo)["state"] == "ignored"
+    stale = telegram(17, "迟到事件")
+    stale["message"]["date"] -= 600
+    webhook(suite, stale, 410)
+    foreign = telegram(18, "非私聊")
+    foreign["message"]["chat"]["type"] = "group"
+    webhook(suite, foreign, 403)
+    assert len(fake.telegram) == 2, (
+        "the sending user's bot must not echo their own messages"
+    )
+
+
+def check_ding(suite: Suite, ding: Device, other: Device, room: str) -> None:
+    fake = suite.channels
+    now = int(time.time() * 1000)
+    data = {
+        "createAt": now,
+        "msgId": key(),
+        "senderCorpId": "corp-a",
+        "robotCode": "ding-test",
+        "senderStaffId": "same-staff",
+        "msgtype": "text",
+        "conversationType": "1",
+        "text": {"content": "请补充退款规则"},
+        "sessionWebhook": "https://oapi.dingtalk.com/robot/sendBySession?session=expired",
+        "sessionWebhookExpiredTime": now - 1,
+    }
+    suite.anon.call("POST", DINGTALK, data, 401, headers=fake.ding_headers(600))
+    suite.anon.call(
+        "POST", DINGTALK, data, 401, headers={"sign": "invalid", "timestamp": str(now)}
+    )
+    suite.anon.call(
+        "POST",
+        DINGTALK,
+        dict(data, senderCorpId="corp-b"),
+        403,
+        headers=fake.ding_headers(),
+    )
+    for _ in range(2):
+        assert (
+            suite.anon.call("POST", DINGTALK, data, headers=fake.ding_headers())[
+                "state"
+            ]
+            == "choose"
+        )
+    assert (
+        select(ding, data["text"]["content"], room)["author_id"]
+        == ding.login["user_id"]
+    )
+    assert not other.call("GET", CHANNELS + "/pending")["pending"]
+    assert not fake.replies
+    valid = dict(
+        data,
+        msgId=key(),
+        text={"content": "再确认一次"},
+        sessionWebhook="https://oapi.dingtalk.com/robot/sendBySession?session=ephemeral",
+        sessionWebhookExpiredTime=now + 120000,
+    )
+    suite.anon.call("POST", DINGTALK, valid, headers=fake.ding_headers())
+    with fake.lock:
+        assert fake.lock.wait_for(lambda: len(fake.replies) == 1, 4)
+    assert valid["text"]["content"] not in fake.replies[0]["text"]["content"]
+    select(ding, valid["text"]["content"], room)
+    other.call(
+        "POST",
+        CHANNELS + "/preview",
+        {"connection_id": other.connection, "room_id": room, "mode": "full"},
+        403,
+    )
+    subscribe(ding, ding, room, "full")
+    message = send(suite.alice, room, "请核对企业应用")
+    delivery(suite, ding, message, "sent")
+    assert fake.ding[-1]["userIds"] == ["same-staff"]
+    assert message["text"] in json.loads(fake.ding[-1]["msgParam"])["content"]
+
+
+def check_wechat(suite: Suite, wx: Device, room: str) -> None:
+    fake = suite.channels
+    wc = {"connection_id": wx.connection, "template": "notice-safe"}
+    wx.call(
+        "POST",
+        CHANNELS + "/preview",
+        {"connection_id": wx.connection, "room_id": room, "mode": "full"},
+        403,
+    )
+    subscribe(wx, wx, room, "notice")
+    wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=False))
+    denied = send(suite.alice, room, "用户拒绝订阅")
+    delivery(suite, wx, denied, "cancelled")
+    assert not fake.wechat
+    wx.call("POST", CHANNELS + "/consent", dict(wc, accepted=True))
+    next_message = send(suite.alice, room, "不能放进微信提醒的敏感正文")
+    delivery(suite, wx, next_message, "sent")
+    assert fake.wechat == [
+        {
+            "template_id": "notice-safe",
+            "touser": "open-test01",
+            "page": "pages/index/index",
+            "data": {"thing1": {"value": "群聊有新消息"}},
+        }
+    ]
+    later = send(suite.alice, room, "次数已用尽")
+    delivery(suite, wx, later, "cancelled")
+    assert len(fake.wechat) == 1
+    delta = wx.call("GET", f"{ROOMS}/{room}/events?after={denied['seq']}")
+    assert later["id"] in {e.get("message", {}).get("id") for e in delta["events"]}
+    assert wx.call("GET", f"{ROOMS}/{room}")["unread"] > 0
+
+
+def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
+    """The same ordered, attributed room is read with four independent sessions."""
+    from team_im import inspect_discussion
+
+    alice = suite.alice
+    agent = alice.call(
+        "POST",
+        "/api/v2/agents",
+        {
+            "name": "老王",
+            "scope": "space",
+            "persona": "总结已确认需求",
+            "rules": "只讨论",
+        },
+    )
+    project = alice.call("POST", "/api/v2/projects", {"name": "积分交付 " + key()})
+    alice.call(
+        "POST",
+        f"/api/v2/projects/{project['id']}/members",
+        {"user": wx.login["user_id"], "role": "developer"},
+    )
+    room = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "name": "积分需求",
+            "kind": "group",
+            "external": "full",
+            "allow_model": True,
+            "project_id": project["id"],
+            "members": [
+                {"kind": "agent", "id": agent["id"]},
+                {"kind": "user", "id": wx.login["user_id"]},
+            ],
+        },
+    )["id"]
+    subscribe(alice, tg, room, "full")
+    need = send(wx, room, "支持积分加现金")
+    note = send(ding, room, "补充退款规则")
+    receipt = delivery(suite, tg, need, "sent")[1]
+    assert receipt
+    delivery(suite, tg, note, "sent")
+    event = telegram(91, "请核对积分返还", reply=int(receipt))
+    for _ in range(2):
+        assert webhook(suite, event)["state"] == "accepted"
+    trigger = send(alice, room, "老王，请总结", mentions=[agent["id"]])
+    discuss = inspect_discussion(alice, f"{ROOMS}/{room}", trigger["id"], "completed")
+    assert discuss["calls"] == 1
+    messages = history(wx, room)
+    assert len(messages) == 5
+    assert messages[2]["reply_to"] == need["id"]
+    assert (
+        messages[-1]["author_name"] == "老王" and messages[-1]["author_kind"] == "agent"
+    )
+    delivery(suite, tg, messages[-1], "sent")
+    assert "AI · 老王" in suite.channels.telegram[-1]["text"]
+    approved = "经核对，退款按原支付组成处理。"
+    published = send(alice, room, approved)
+    assert published["text"] == approved
+    delivery(suite, tg, published, "sent")
+    observed = []
+    for client in (alice, tg, wx, ding):
+        reported = history(client, room)
+        observed.append(
+            [(m["id"], m["author_id"], m["seq"], m["text"]) for m in reported]
+        )
+    assert observed.count(observed[0]) == 4
+    assert [m[2] for m in observed[0]] == sorted({m[2] for m in observed[0]})
+    # Membership loss invalidates both the direct client and future notifications.
+    version = alice.call("GET", f"{ROOMS}/{room}")["version"]
+    alice.call(
+        "DELETE", f"{ROOMS}/{room}/members/user/{wx.login['user_id']}?version={version}"
+    )
+    for client in (wx, ding):
+        client.call("GET", f"{ROOMS}/{room}/events?after=0", status=404)
+        client.call(
+            "POST",
+            f"{ROOMS}/{room}/messages",
+            {"client_msg_id": key(), "text": "stale"},
+            404,
+        )
+
+
+def check_outbox(suite: Suite, tg: Device, wx: Device, first: str, second: str) -> None:
+    fake = suite.channels
+    limited = send(wx, first, "retry-limited")
+    assert delivery(suite, tg, limited, "sent")[2] == 2
+    assert len(fake.wait("retry-limited", 2)) == 2
+    failure = send(wx, first, "reject-permanent")
+    rejected = delivery(suite, tg, failure, "failed")
+    assert rejected[2] == 1
+    # A stopped route cannot hold up independent rooms.
+    still_live = send(wx, second, "独立路由正常")
+    delivery(suite, tg, still_live, "sent")
+    suite.bob.call(
+        "POST", CHANNELS + "/resolve", {"id": rejected[0], "decision": "cancel"}, 403
+    )
+    suite.alice.call(
+        "POST", CHANNELS + "/resolve", {"id": rejected[0], "decision": "cancel"}
+    )
+    missing = send(wx, first, "unknown-receipt")
+    lost = delivery(suite, tg, missing, "unknown")
+    issues = suite.alice.call("GET", CHANNELS)["deliveries"]
+    assert any(row["id"] == lost[0] and row["state"] == "unknown" for row in issues)
+    assert missing["text"] not in json.dumps(issues)
+    suite.alice.call("POST", CHANNELS + "/resolve", {"id": lost[0], "decision": "sent"})
+    assert len(fake.wait("unknown-receipt")) == 1
+    published = send(wx, first, "withdraw-this")
+    receipt = delivery(suite, tg, published, "sent")[1]
+    wx.call("DELETE", f"{ROOMS}/{first}/messages/{published['id']}?version=1")
+    delivery(suite, tg, published, "recalled")
+    assert receipt and int(receipt) in fake.recalled
+    expired = telegram(33, "已撤回引用", reply=int(receipt))
+    assert webhook(suite, expired)["state"] == "choose"
+    assert history(wx, first)[-1]["withdrawn"]
+    # Force a genuine crash boundary after HTTP delivery but before the receipt.
+    fake.release.clear()
+    try:
+        pending = send(wx, second, "slow-recipient")
+        fake.wait("slow-recipient")
+        independent = send(wx, first, "blocked-destination-independent")
+        delivery(suite, tg, independent, "sent")
+        assert not fake.release.is_set()
+        suite.restart()
+    finally:
+        fake.release.set()
+    restored = delivery(suite, tg, pending, "unknown")
+    assert restored[2] == 1 and len(fake.wait("slow-recipient")) == 1
+    suite.alice = suite.login("alice")
+    suite.bob = suite.login("bob")
+    suite.alice.call(
+        "POST", CHANNELS + "/resolve", {"id": restored[0], "decision": "cancel"}
+    )
+    assert webhook(suite, expired)["state"] == "choose"
+    assert len(tg.call("GET", CHANNELS + "/pending")["pending"]) == 1
+
+
+def check_revocation(
+    suite: Suite, tg: Device, wx: Device, ding: Device, other: Device, room: str
+) -> None:
+    alice, bob = suite.alice, suite.bob
+    fake = suite.channels
+    alice.call(
+        "POST", CHANNELS + "/admin", {"app": "ding", "paused": True, "revoke": True}
+    )
+    ding.call("GET", ROOMS, status=401)
+    assert wx.call("GET", "/api/v2/me")["id"] == bob.call("GET", "/api/v2/me")["id"]
+    assert other.call("GET", "/api/v2/me")["id"] == tg.login["user_id"]
+    alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": True})
+    webhook(suite, telegram(35, "暂停后拒绝"), 503)
+    queued = send(wx, room, "不得在解绑后发送")
+    delivery(suite, tg, queued, "pending")
+    alice.call("POST", CHANNELS + "/unlink", {"connection_id": tg.connection})
+    tg.call("GET", ROOMS, status=401)
+    delivery(suite, tg, queued, "cancelled")
+    alice.call("POST", CHANNELS + "/admin", {"app": "tg", "paused": False})
+    webhook(suite, telegram(36, "已解绑", thread=11), 403)
+    again = pair(suite, alice, "tg", fake.grant())
+    assert again.connection != tg.connection
+    restored = alice.call("GET", CHANNELS)
+    assert not next(
+        c["subscriptions"]
+        for c in restored["connections"]
+        if c["id"] == again.connection
+    )
+    assert not again.call("GET", CHANNELS + "/pending")["pending"]
+    assert all(queued["text"] not in v["text"] for v in fake.telegram)
+
+
+def run(suite: Suite) -> None:
+    tg, wx, ding, other = check_pairs(suite)
+    first, second = create_rooms(suite, wx)
+    check_routing(suite, tg, wx, ding, first, second)
+    check_ding(suite, ding, other, first)
+    check_wechat(suite, wx, first)
+    check_review(suite, tg, wx, ding)
+    check_outbox(suite, tg, wx, first, second)
+    check_revocation(suite, tg, wx, ding, other, first)
