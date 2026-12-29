@@ -124,3 +124,15 @@ jobs:
           ln -s "$FUNFLEET_HOME/current/funfleet" target/debug/funfleet
           export NODE_PATH="$RUNNER_TEMP/agents/node_modules" CHROME_BIN="$(command -v google-chrome)"
           FUNFLEET_TEST_TLS=1 FUNFLEET_TEST_WEB="$FUNFLEET_HOME/current/web" python3 test/writes.py
+      - name: Package and verify the installed Linux release and complete candidate
+        if: success()
+        run: bash scripts/release_assets.sh
+      - name: Upload verified release files for manual publication
+        uses: actions/upload-artifact@v6
+        with:
+          name: funfleet-release-${{ github.sha }}
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 30

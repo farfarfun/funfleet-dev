@@ -356,6 +356,37 @@ def switch(home: Path, version: Path) -> None:
     link.replace(home / "current")
 
 
+def verify_hub_port(home: Path, owner: str, node: str) -> None:
+    env = {"FUNFLEET_TOKEN": owner, "FUNFLEET_RUNNERS": json.dumps({"local": node})}
+    for value in ("", "0", "65536", "-1", "+8820", "0.0.0.0:8820"):
+        result = subprocess.run(
+            [home / "current/funfleet", "hub"], cwd=home, timeout=5,
+            env={**env, "FUNFLEET_PORT": value}, capture_output=True,
+        )
+        assert result.returncode != 0 and b"FUNFLEET_PORT" in result.stderr
+        assert not (home / "funfleet.sqlite").exists()
+    with service(home, ["hub"], {**env, "FUNFLEET_PORT": "8820"}, home / "hub.log") as process:
+        for _ in range(100):
+            assert process.poll() is None, "Hub exited on port 8820"
+            try:
+                with closing(http.client.HTTPConnection("127.0.0.1", 8820, timeout=3)) as connection:
+                    connection.request("GET", "/health")
+                    assert json.load(connection.getresponse())["status"] == "ok"
+                    connection.request("GET", "/")
+                    assert connection.getresponse().read() == (home / "web/index.html").read_bytes()
+                    connection.request("GET", FLEET)
+                    assert connection.getresponse().status == 401
+                    break
+            except ConnectionRefusedError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("Hub not ready on port 8820")
+        sockets = [row.split()[1] for row in Path("/proc/net/tcp").read_text().splitlines()[1:]
+                   if row.split()[3] == "0A" and row.split()[1].endswith(f":{8820:04X}")]
+        assert sockets == [f"0100007F:{8820:04X}"], sockets
+    print("Hub 127.0.0.1:8820, Web, authentication and invalid ports passed", flush=True)
+
+
 def verify(temp: Path, port: int) -> None:
     downloads = Path(os.environ["RUNNER_TEMP"])
     candidate = downloads / "candidate"
@@ -374,6 +405,7 @@ def verify(temp: Path, port: int) -> None:
     assert (fresh / "current").readlink() == Path(meta["version"])
     assert "runner start" in subprocess.check_output([fresh / "current/funfleet", "--help"], text=True)
     owner, node, new_owner, new_node, query_marker = (secrets.token_hex(32) for _ in range(5))
+    verify_hub_port(fresh, owner, node)
     with temporary_https(temp / "entry", fresh / "web") as tls:
         site = Site(tls)
         with hub(fresh, site, owner, node):

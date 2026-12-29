@@ -1,6 +1,30 @@
-# 008 · 个人版候选安装与恢复
+# 008 · 个人版安装与恢复
 
-适用范围为 Linux x64、单一所有者、单 Hub、可信执行机和同源 Flutter Web。构件来自 `farfarfun/funfleet-dev` 的 `.github/workflows/candidate.yml`。该工作流只生成待验收构件和运行记录。正式发布另行授权。验收进度见工作区 `docs/project/project-governance/006-tracking.md`。
+适用范围为 Linux x64、单一所有者、单 Hub、可信执行机和同源 Flutter Web。正式附件由 `farfarfun/funfleet-dev` 的 `.github/workflows/candidate.yml` 构建和重解核对，按版本发布到 [FunFleet Releases](https://github.com/farfarfun/funfleet/releases)。验收进度见工作区 `docs/project/project-governance/006-tracking.md`。
+
+## 安装正式版本
+
+轻量包 `funfleet-linux-x64.tar.gz` 内含 `funfleet`、`web/` 和 `artifacts.json`，可直接在新建的私有目录解包使用。完整包额外包含隔离镜像、锁文件和版本切换安装器。二者采用同一份已验收程序和 Web。安装完整包需要 Python 3.11+ 和 unzip。由正式发布说明取得完整包 SHA-256、工作区完整提交 SHA 和包内清单 SHA-256，分别设置 `BUNDLE_SHA256`、`SHA`、`SUMS_SHA256`。不要把产品入口仓库的提交当作工作区 SHA。首次安装示例如下，升级前须先停服和备份。
+
+```bash
+set -euo pipefail
+umask 077
+export FUNFLEET_HOME="$HOME/.local/share/funfleet"
+bundle="$(mktemp -d)"
+archive=funfleet-linux-x64-bundle.zip
+curl -fL --retry 3 -o "$archive" "https://github.com/farfarfun/funfleet/releases/download/v0.1.0/$archive"
+printf '%s  %s\n' "$BUNDLE_SHA256" "$archive" | sha256sum --check --strict
+unzip -q "$archive" -d "$bundle"
+(
+  cd "$bundle"
+  printf '%s  SHA256SUMS\n' "$SUMS_SHA256" | sha256sum --check --strict
+  sha256sum --check --strict SHA256SUMS
+  python3 -B release_install.py . "$SHA"
+)
+"$FUNFLEET_HOME/current/funfleet" --help
+```
+
+FunDeploy 接入使用轻量包，Hub 入口为 `127.0.0.1:8820`。手动部署时可显式设置 `FUNFLEET_PORT=8820`，未设置沿用 7310。Hub 只允许回环监听。反向代理上游、本机 CLI 和本机 Runner 的 `FUNFLEET_URL` 应与选择的端口一致，远程客户端使用受限 HTTPS 入口。不同安装方式的数据目录独立，切换前按下文备份和恢复，避免两个 Hub 共用一份库。
 
 ## 取得同版构件
 
@@ -28,7 +52,7 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
 
 ## 启动只读版
 
-1. 只在可信设备使用。Hub 单独注入 `FUNFLEET_TOKEN` 和 `FUNFLEET_RUNNERS`。后者为机器名与独立随机令牌的 JSON 对象。每个令牌使用至少 32 个随机字节，分别存入受限凭据存储。Hub 与 Runner 均设置 `FUNFLEET_CODEX_ONLY=1`。在 Hub 的 `$FUNFLEET_HOME` 内以普通用户启动 `./current/funfleet hub`，仅监听 `127.0.0.1:7310`。
+1. 只在可信设备使用。Hub 单独注入 `FUNFLEET_TOKEN` 和 `FUNFLEET_RUNNERS`。后者为机器名与独立随机令牌的 JSON 对象。每个令牌使用至少 32 个随机字节，分别存入受限凭据存储。Hub 与 Runner 均设置 `FUNFLEET_CODEX_ONLY=1`。在 Hub 的 `$FUNFLEET_HOME` 内以普通用户启动 `./current/funfleet hub`，默认监听 `127.0.0.1:7310`。
 2. 用唯一的受限 HTTPS 入口服务 `web`，将 `/api/` 和 `/health` 转发到回环 Hub。限制源地址、域名和证书，覆盖外来转发头。关闭 SSE 上游缓冲，设置读取超时覆盖心跳。禁止目录索引，Web 根外保存数据库、配置和日志。仅记录允许的字段，省略查询参数、正文、Authorization 和 Cookie。
 3. 在可信执行机安装 Node.js 24、Git 和 `npm install --global --ignore-scripts @openai/codex@0.154.0`，按授权独立配置 Codex。Runner 进程仅使用该机器的 `FUNFLEET_RUNNER_TOKEN` 和 `FUNFLEET_URL` 连接 Hub，后者指向同一 HTTPS 入口。私有签发机构另设 `FUNFLEET_CA_CERT` 指向其 PEM 根证书。先运行 `funfleet doctor` 核对健康和机器认证，再运行 `funfleet runner start-sync /已授权仓库绝对路径`。命令使用已安装的 `current/funfleet`。浏览器用所有者令牌登录，核对机器、目录、Codex 及只读标记。
 4. 使用 CLI 时另开所有者终端，配置同一 `FUNFLEET_URL` 和证书信任。通过 `funfleet auth login` 输入所有者令牌。若要用 `funfleet codex` 在本机启动或恢复会话，还需本机的 `FUNFLEET_RUNNER_TOKEN`。请勿将所有者令牌放入 Runner 的启动环境。
