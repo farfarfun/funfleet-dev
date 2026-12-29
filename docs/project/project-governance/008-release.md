@@ -35,7 +35,7 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
 
 ## 显式开启受控写入
 
-只用于已验证 Docker 隔离的 Linux x64 单槽 Runner。保留专用凭据，确保模型接收方与所选文件已获授权。仅由可信管理员在核验上述摘要后导入本次镜像。
+只用于已验证 Docker 隔离的 Linux x64 单槽 Runner。保留专用凭据，确保模型接收方与所选文件已获授权。仅由可信管理员在核验上述摘要后导入本次镜像。导入时使用运行 Runner 的可信账号，确认该账号有权通过 `/usr/bin/docker` 访问本机默认 Docker 服务。确认该账号的 Docker 配置未将当前上下文持久设为远程服务。安装器和 Runner 均清除 Docker 子进程的环境变量，临时指定的 `DOCKER_HOST`、`DOCKER_CONTEXT` 或 `DOCKER_CONFIG` 不会生效。不要向模型或非可信系统账号授予 Docker 权限。
 
 ```bash
 image="$(python3 -B "$bundle/release_install.py" "$bundle" "$SHA" --load-write-image)"

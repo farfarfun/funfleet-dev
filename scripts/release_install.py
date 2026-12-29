@@ -45,14 +45,16 @@ def load_image(bundle: Path, manifest: dict) -> str:
     if manifest["role"] != "candidate" or not manifest.get("layers"):
         raise ValueError("缺少候选镜像信息")
     # Docker's classic and containerd stores may assign different IDs to one archive.
+    # Use the same Docker environment as the Runner, regardless of the caller's remote context.
     output = subprocess.check_output(
-        ["/usr/bin/docker", "image", "load", "--input", bundle / "write-image.tar.gz"], text=True
+        ["/usr/bin/docker", "image", "load", "--input", bundle / "write-image.tar.gz"], text=True, env={}
     )
-    ids = re.findall(r"^Loaded image ID: (sha256:[0-9a-f]{64})$", output, re.M)
-    if len(ids) != 1:
-        raise ValueError("无法确认唯一的本机镜像 ID")
-    image = ids[0]
-    info, = json.loads(subprocess.check_output(["/usr/bin/docker", "image", "inspect", image]))
+    # Some Docker versions print unpacking errors alongside an ID and exit zero.
+    loaded = re.fullmatch(r"Loaded image ID: (sha256:[0-9a-f]{64})", output.strip())
+    if not loaded:
+        raise ValueError("镜像导入失败或无法确认唯一的本机镜像 ID")
+    image = loaded[1]
+    info, = json.loads(subprocess.check_output(["/usr/bin/docker", "image", "inspect", image], env={}))
     if (info["Id"] != image or info["Os"] != "linux" or info["Architecture"] != "amd64"
             or info["RootFS"]["Layers"] != manifest["layers"]):
         raise ValueError("导入镜像的平台或文件系统层与候选不符")
