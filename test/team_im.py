@@ -1204,11 +1204,41 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
         normal = begin("hold-", topic)
         assert model.entered.wait(5)
         post(bob, room, later, topic=topic)
+        active = inspect_discussion(bob, room, normal, "running")
+        assert active["can_interject"]
+        extra = {
+            "client_msg_id": key(),
+            "text": "请补查这一项-" + key(),
+            "topic": topic,
+            "discussion_id": active["id"],
+            "discussion_generation": active["generation"],
+        }
+        serial = bob.call("GET", room)["seq"]
+        for override, status in [
+            ({"topic": key()}, 409),
+            ({"discussion_id": key()}, 409),
+            ({"discussion_generation": active["generation"] + 1}, 409),
+            ({"discussion_generation": None}, 400),
+            ({"mentions": [agents[0]]}, 400),
+            ({"reply_to": normal}, 400),
+            ({"text": "重" * 700}, 400),
+        ]:
+            bob.call("POST", room + "/messages", {**extra, **override}, status)
+        supplement = bob.call("POST", room + "/messages", extra)
+        assert supplement["seq"] == serial + 1
+        assert supplement["discussion_id"] == active["id"]
+        assert bob.call("POST", room + "/messages", extra) == supplement
     finally:
         model.release.set()
     done = inspect_discussion(alice, room, normal, "completed")
     expected = 4 if mode == "host" else 3
     assert done["calls"] == expected and done["tokens"] == expected * 95
+    assert not done["can_interject"]
+    assert bob.call("POST", room + "/messages", extra) == supplement
+    bob.call("POST", room + "/messages", {**extra, "client_msg_id": key()}, 409)
+    assert "supplements" not in json.loads(model.calls[first_call]["input"])
+    for call in model.calls[first_call + 1 :]:
+        assert json.loads(call["input"])["supplements"] == [extra["text"]]
     assert all(later not in call["input"] for call in model.calls[first_call:])
     assert "Reply once @codex" in model.calls[-1]["input"]
     assert {turn["agent_id"] for turn in done["turns"]} == set(agents)
@@ -1315,6 +1345,6 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
         final = alice.call("GET", room + "/messages?topic=" + topic)
         assert all(m["author_kind"] == "user" for m in final["messages"])
     print(
-        f"4A08 {mode} two people, three agents, frozen topic, failed stream, timeout, budget, cancellation and revocation verified",
+        f"4A07–08 {mode} two people, three agents, explicit follow-up, frozen topic, failed stream, timeout, budget, cancellation and revocation verified",
         flush=True,
     )

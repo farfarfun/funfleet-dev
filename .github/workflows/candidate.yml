@@ -10,6 +10,8 @@ on:
       - 'apps/*'
       - 'Cargo.*'
       - 'scripts/release*'
+      - 'scripts/team-proxy.conf'
+      - 'scripts/channel-web.sh'
       - 'scripts/artifacts.py'
       - 'scripts/write.Dockerfile'
       - 'test/**'
@@ -113,6 +115,8 @@ jobs:
           echo "FUNFLEET_TEST_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Verify installation, HTTPS, recovery and rollback
         run: python3 test/release.py
+      - name: Check the installed team Hub through the HTTPS allowlist without platform credentials
+        run: python3 test/release_team.py
       - name: Rehearse browser and REST checks without provider credentials
         if: always() && !cancelled() && steps.install.outcome == 'success'
         run: |

@@ -7,7 +7,7 @@
 ## 接入前准备
 
 1. 先在受限环境启用团队登录，确认两名受邀真人能在独立浏览器进入同一群。群主在设置中选择外发上限。默认 `off`，`notice` 只发通用提醒，`full` 允许已授权接收人收到文本。启用外发前应取得群成员同意，并告知接收平台、可能保留的副本和撤回限制。
-2. 为同一个 HTTPS 域名配置 `/api/v2/`、`/callbacks/` 和 `/channels/`。回调请求体上限 64 KiB。代理须保留平台认证请求头，关闭请求体、密钥、回调参数和带令牌 URL 的日志。以 `https://fleet.example.com` 为例，替换为与 `FUNFLEET_TEAM_ORIGIN` 完全一致的实际来源。
+2. 按[团队部署步骤](010-team-setup.md)使用 [Nginx 代理配置](../scripts/team-proxy.conf) 的路径白名单。只开放团队 API、所需平台回调和客户端静态文件。不要通配转发 `/api/v2/`，必须阻止 `/api/v2/writes`、旧接口和直接访问 Hub 的 8820 端口。回调请求体上限 64 KiB。代理须保留平台认证请求头，关闭请求体、密钥、回调参数和带令牌 URL 的日志。将示例 `https://fleet.example.com` 替换为与 `FUNFLEET_TEAM_ORIGIN` 完全一致的 HTTPS 来源。
 3. 在部署的静态根目录保留 `apps/funfleet-client/channels/` 下的 `telegram/index.html`、`dingtalk/index.html`、`chat.js`、`chat.css` 和 `wechat/lib/hub.js` 的相对路径。两个 H5 入口需要对应官方 SDK，静态部署应限制脚本来源，沿用浏览器同源请求。检查两个目录地址均返回对应 HTML，不能落入 Flutter 首页。微信小程序工程单独配置和提交平台审核。
 4. 给 Hub 服务账号注入 `FUNFLEET_CHANNELS`，值为下面的 JSON 数组。仅列出本次部署实际使用的应用。另由受限环境分别注入各 `secret_var` 与 `webhook_var` 指定的密钥。不要把真实密钥写入版本库、命令行、客户端、截图或故障工单。调整配置后重启 Hub，在渠道设置核对启用状态。
 
@@ -108,7 +108,8 @@
 
 - GitHub Actions 的 `team` 作业用临时数据库、回环 OIDC、模拟平台和无工具讨论替身运行 `test/team.py` 与 `test/team_channels.py`。仅显式调试测试模式使用 `FUNFLEET_CHANNEL_TEST_URL`，目标必须是带端口的 `http://127.0.0.1`，缺失时拒绝切到真实平台。
 - [Actions 52562805070 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52562805070/job/162634842649) 使用四个会话核对同群作者、序号和消息 ID。任务从客户需求发起，内部群接收任务卡片，模拟执行端提交结果。用户审核摘要后，钉钉和 Telegram 回环端均收到核准文本。重复发布没有再次投递。
-- [Actions 52562805070 的隔离浏览器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52562805070/job/162636250093) 先在 Flutter Web 由管理员邀请另一名用户，再由 `apps/funfleet-client/channels/test/clients.cjs` 驱动 Chromium 中的 Telegram 与钉钉入口，并在 Node 中运行微信页面逻辑。平台 SDK 和微信运行时由替身提供，验证邀请恢复、消息顺序、引用、拒绝授权、回执丢失、成员移除和退出。该项没有运行微信真机渲染，也没有连接真实机器人。
+- [Actions 52566650178 的隔离浏览器作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52566650178/job/162649376991) 在独立数据库上由 `apps/funfleet-client/channels/test/clients.cjs` 驱动 Chromium 中的 Flutter Web、Telegram 和钉钉入口，并在 Node 中运行微信页面逻辑。四端核对同群消息 ID、作者、顺序和引用。另验证邀请恢复、拒绝授权、丢回执重试、暂停清屏、项目降权、成员移除和退出。平台 SDK 和微信运行时由替身提供，该项没有运行微信真机渲染，也没有连接真实机器人。
 - [Actions 52564658575 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52564658575/job/162641339626) 验证同账号不同平台不能互相代办草稿和订阅。暂停期间直连设备不能读取或写入群消息，也不能代其他设备退出。恢复后要重新核对用户、成员资格和连接。
+- [Actions 52567552704 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52567552704/job/162651348710) 覆盖回调密钥轮换、模板变更拒绝旧同意、微信拒绝后重新订阅、企业身份范围变化、钉钉单人限流和 Telegram 启停乱序。停用话题后，旧话题和引用均转为人工选群。
 - 核对微信重复扫码和账号冲突、跨企业同员工编号、Bot 引用消息 81 与 82、话题映射冲突、无上下文人工选群、群内 AI 身份、撤回与退群、限流与回执丢失、发送时重启、解绑及应用撤权。
 - 真机验收逐项登记日期、应用和账号类型、客户端版本、实际授权范围、平台回执、禁用与撤销传播时间。四端核对相同消息 ID、作者和顺序。邀请老王总结，人工确认可发布内容，核对内部资料和外部摘要边界。真实应用资质和实测结果登记在[状态表](001-overview.md)，回环通过不能替代该记录。

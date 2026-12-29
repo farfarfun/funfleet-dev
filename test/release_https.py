@@ -19,7 +19,9 @@ class Endpoint(NamedTuple):
 
 
 @contextmanager
-def temporary_https(root: Path, web: Path, hub_port: int = 7310) -> Iterator[Endpoint]:
+def temporary_https(
+    root: Path, web: Path, hub_port: int = 7310, *, team: bool = False
+) -> Iterator[Endpoint]:
     root = root.absolute()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if any(root.iterdir()) or not (web / "index.html").is_file():
@@ -87,6 +89,24 @@ def temporary_https(root: Path, web: Path, hub_port: int = 7310) -> Iterator[End
     der = openssl("pkey", "-in", "server.key", "-pubout", "-outform", "DER")
     spki = base64.b64encode(hashlib.sha256(der).digest()).decode()
     config = root / "nginx.conf"
+    if team:
+        assert hub_port == 8820
+        proxy = (
+            Path(__file__).resolve().parents[1] / "scripts/team-proxy.conf"
+        ).read_text()
+    else:
+        proxy = f"""
+        location ~ ^/(api/|health$) {{
+            proxy_pass http://127.0.0.1:{hub_port};
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 90s;
+        }}
+"""
     config.write_text(f"""
 daemon off;
 pid nginx.pid;
@@ -111,16 +131,7 @@ http {{
         allow 127.0.0.1;
         deny all;
         client_max_body_size 16m;
-        location ~ ^/(api/|health$) {{
-            proxy_pass http://127.0.0.1:{hub_port};
-            proxy_set_header Host $http_host;
-            proxy_set_header X-Forwarded-Proto https;
-            proxy_set_header X-Forwarded-For $remote_addr;
-            proxy_http_version 1.1;
-            proxy_set_header Connection "";
-            proxy_buffering off;
-            proxy_read_timeout 90s;
-        }}
+        {proxy}
         location / {{
             root "{web.absolute()}";
             types {{
