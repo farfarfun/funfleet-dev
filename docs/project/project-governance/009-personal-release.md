@@ -16,6 +16,14 @@
 - [本次完整候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665/artifacts/18148494104)的内层 `SHA256SUMS` 自身摘要为 `5b5de86cdef11c4c4f3dd9a4bb7b65abb8f51608640d7bfcbc6d2acb9e587fcc`。包含镜像的构件仅在 Actions 临时保留，预计 2027-01-28 21:50（上海时间）到期。正式页只放轻量包和该包的单行校验值。
 - 真实模型写入、生产负载、手机真机和关页推送未验证。通用 Web Push 默认关闭，Flutter 仍有 10 条点击警告。详见[未验证范围](../../001-overview.md)。
 
+## FunDeploy 接入
+
+[安装与配置步骤](008-release.md#通过-fundeploy-安装) · [FunDeploy 使用说明](https://github.com/farfarfun/fundeploy#funfleet) · [Linux x64 正式包实装](https://github.com/farfarfun/fundeploy/actions/runs/52552446496/job/162598029732)
+
+在包含 [5035cff](https://github.com/farfarfun/fundeploy/commit/5035cff66564cf3b11117adaae4bd5cbf02f5b91) 的 FunDeploy 构建中执行 `fundeploy service funfleet install --version 0.1.0`，再执行 `fundeploy service funfleet config`。Hub 与 Runner 可分开配置和启停，`config --show` 可预览并隐藏凭据。安装目录为 `~/.farfarfun/funfleet`，Hub 默认监听 `127.0.0.1:8820`。本次仅合入接入代码，未另行发布 FunDeploy。
+
+实装验证包括下载和摘要校验、终端配置、Web 资源、令牌隔离、端口变更、进程归属、Runner 上线以及卸载后配置和数据库保留。Runner 使用仅处理版本探测的 Codex 替身，真实模型验收见上方 FunFleet 正式版记录。
+
 ## 历史候选 2d7e6bb
 
 以下为 2026-12-29 首轮通过记录。原始构件、运行号和摘要仅用于追溯，正式版请使用上方链接。

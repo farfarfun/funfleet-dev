@@ -9,7 +9,7 @@
 2026-12-29，工作区 `ce6ad8a` 在原候选 `2d7e6bb` 基础上支持配置 Hub 回环端口，重新通过一期 [95/95 项功能复验](project/project-governance/007-evidence.md)及 [12/12 项上线检查](project/project-governance/002-codex-launch.md)。[下载、校验与回退](project/project-governance/009-personal-release.md)提供原始构件、组件版本和限制。[正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)只提供轻量包和校验文件。未部署生产。
 
 - [端口专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665/job/162536311931)验证 `127.0.0.1:8820`、Web 与鉴权，端口无效时拒绝启动，不创建数据库。未设置时保留 7310。正式附件不含写入镜像，普通安装默认只读。
-
+- [FunDeploy 安装与配置](project/project-governance/008-release.md#通过-fundeploy-安装)使用正式轻量包。[Linux x64 实装](https://github.com/farfarfun/fundeploy/actions/runs/52552446496/job/162598029732)验证统一配置菜单、交互向导、脱敏预览、8820 回环入口、改端口、Hub 身份与机器登记、子进程停止、卸载保留数据。Runner 注册测试只模拟 Codex 版本探测。FunDeploy 托管的真实模型调用、跨机私有 CA、专用网关、跨版本升级和回退未验。托管 Runner 只读，未提供开机自启。同一机器名下的旧队列不会因切换仓库自动清除。
 - 仅验 Linux x64、单一可信所有者、同源 Web 与 CLI。GitHub Actions 临时单域名采用专用证书和受限 HTTPS，已验升级、小样本 SQLite 备份恢复、回退与切回。未验生产 DNS、公网负载、长期续证、异机灾备、执行机资料迁移或手机真机安装。
 - 真实模型仅验两轮短答、刷新续聊与断线恢复。隔离写入使用真实 Codex exec 和回环模型，每次只改一个已跟踪的 UTF-8 文件副本，最大 32 KiB。普通会话和 app-server 只读。未验真实模型改代码、多文件写入或自动合并。
 - Flutter 组件测试有 10 条点击未命中警告。网页保持打开时的后台提醒单独通过。通用 Web Push 早期注入测试偶发空结果，原因未定，默认关闭。未验关页、厂商推送或真实订阅余额。

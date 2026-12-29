@@ -39,6 +39,15 @@
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、已验收。出现回归时重新打开原任务，暂停依赖它的交付。
 
+## 一期交付补充 · FunDeploy
+
+2026-12-29，交付维护者从 FunDeploy `7e19b17` 拉取基线，以独立工作树接入已发布的 FunFleet v0.1.0。此项包含 8820 端口、Hub 和 Runner 独立配置与运行、凭据保护和正式包实装。沿用一期统计。
+
+- [初版](https://github.com/farfarfun/fundeploy/actions/runs/52538523818)在变更端口后观察到停服时仍有监听。加强进程归属和退出检查后，[Linux 复验](https://github.com/farfarfun/fundeploy/actions/runs/52539300858/job/162552637915)通过。该轮两个 macOS 作业未分配到执行机。
+- [交互版](https://github.com/farfarfun/fundeploy/actions/runs/52542394102)新增的跨 Hub 测试未填写另一台机器名，Linux 与 macOS 均拒绝该配置。补齐样本后，[d64bd5d 的 Linux 实装](https://github.com/farfarfun/fundeploy/actions/runs/52542902631/job/162565022487)通过。验证使用正式下载和临时 Git 仓库，未调用真实模型。
+- 主分支更新至 `0714c37` 后，接入 [02cf2c5](https://github.com/farfarfun/fundeploy/commit/02cf2c5a5f751eaa5663e05b8a8f1a35b39e3ac3) 改用统一的服务配置入口。与 HAPI 共用文件路径展示和敏感字段掩码。[Linux x64](https://github.com/farfarfun/fundeploy/actions/runs/52544638494/job/162571037347) 通过 8 项 FunFleet 单元测试、4 项离线服务测试、全服务只读预览、交互终端向导及正式包安装到卸载的完整流程。
+- 2026-12-29 23:27（上海时间）在最新主分支 `cbc5184` 上合入 [5035cff](https://github.com/farfarfun/fundeploy/commit/5035cff66564cf3b11117adaae4bd5cbf02f5b91)，保留同期配置、Paperclip 与镜像同步改动。[主分支 Linux x64 实装](https://github.com/farfarfun/fundeploy/actions/runs/52552446496/job/162598029732)通过，未创建 FunDeploy 发行标签。
+
 ## 每次开发怎样接续
 
 1. 读取本页和当前任务的范围，先检查 dev 与相关组件的状态、指针及上一次 Actions。若本页提示与任务明细冲突，以按顺序首个未验收项为准。先识别并保护现有未提交改动。

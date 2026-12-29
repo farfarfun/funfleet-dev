@@ -4,6 +4,34 @@
 
 ## 安装正式版本
 
+### 通过 FunDeploy 安装
+
+在 Linux x64 上使用普通用户执行 `fundeploy service`。如果列表里有 `funfleet`，可直接按下方步骤安装。需要包含[接入提交](https://github.com/farfarfun/fundeploy/commit/5035cff66564cf3b11117adaae4bd5cbf02f5b91)的 FunDeploy 构建。如果列表中缺少该服务，可按[手动下载步骤](#下载并校验-v010)安装。
+
+```bash
+fundeploy service funfleet install --version 0.1.0
+fundeploy service funfleet config
+fundeploy service funfleet config --show
+fundeploy service funfleet hub start
+fundeploy service funfleet hub token
+```
+
+安装器下载轻量包并校验 SHA-256。首次在向导中选 Hub，接受默认端口 **8820**，保留自动生成的所有者令牌和独立的 `local` 机器令牌。用可信交互终端显示所有者令牌，在本机打开 <http://127.0.0.1:8820> 登录。`config --show` 只读预览两端配置并隐藏凭据。远程访问须另配受限的同源 HTTPS 入口和 SSE 转发，填写访问地址不会改变回环监听。
+
+同机执行时，先安装 Git 和 Codex CLI，准备已有的 Git 仓库。在 Runner 向导中选本机 Hub 地址、`local`、仓库根目录和并发数。机器令牌可按回车沿用。使用已登录的本机 Codex，或指定独立的 Responses 网关、密钥和默认模型。
+
+```bash
+fundeploy service funfleet runner config
+fundeploy service funfleet runner start
+fundeploy service funfleet status
+```
+
+在另一台执行机安装同版程序时，只启动 Runner。先在现有 Hub 上执行 `fundeploy service funfleet hub config --runner build` 并重启 Hub，用 `fundeploy service funfleet hub token build` 取得该机专用令牌。在执行机填写受限 HTTPS 地址、机器名 `build`、机器令牌及授权仓库。需要私有 CA 时填写证书绝对路径。
+
+- 托管 Runner 只读，每台登记一个仓库。更换项目时先处理旧队列和在途任务，停止 Runner，给新仓库登记新机器名。改 Hub 端口前也要先停本机 Runner，重启 Hub 后更新 Runner 地址再启动。
+- `~/.farfarfun/funfleet/` 下的 `hub.json` 与 `runner.json` 含凭据。程序在 `app/`，SQLite 数据在 `data/`，日志在 `log/`。升级和回退前先停 Runner 和 Hub，完成[数据备份](#升级备份与恢复)。使用 FunDeploy 的 `upgrade` 或 `rollback 版本号` 切换程序，数据库不会随程序回退。`uninstall` 保留数据、日志和配置。
+- 其余参数见 [FunDeploy 配置说明](https://github.com/farfarfun/fundeploy#funfleet)。下面的目录切换命令只适用于手动部署。
+
 ### 下载并校验 v0.1.0
 
 | 正式附件 | SHA-256 |
@@ -78,13 +106,13 @@ version=525340286650011
 )
 ```
 
-保留 `$download` 内的原包、校验文件和旧版本目录。`current` 指向 `$FUNFLEET_HOME` 下的数字目录，`web → current/web` 跟随版本切换。始终在 `$FUNFLEET_HOME` 内启动 Hub，让数据库留在安装根目录。首次启动请继续阅读[启动只读版](#启动只读版)。升级后先在受限入口只读复核健康、Hub ID、会话、附件、机器和任务，再恢复调度和外发。
+保留 `$download` 内的原包和校验文件，同时保留安装根目录下的旧版本。`current` 指向 `$FUNFLEET_HOME` 下的数字目录，`web → current/web` 跟随版本切换。始终在 `$FUNFLEET_HOME` 内启动 Hub，让数据库留在安装根目录。首次启动请继续阅读[启动只读版](#启动只读版)。升级后先在受限入口只读复核健康、Hub ID、会话、附件、机器和任务，再恢复调度和外发。
 
 FunDeploy 使用轻量包，Hub 默认入口为 `127.0.0.1:8820`。手动部署可显式设置 `FUNFLEET_PORT=8820`，未设置沿用 7310。Hub 只允许回环监听。反向代理上游、本机 CLI 和本机 Runner 的 `FUNFLEET_URL` 应与所选端口一致，远程客户端使用受限 HTTPS 入口。FunDeploy 有独立的数据目录和服务管理命令，请勿对它的安装目录套用上面的手动切换步骤。不同安装方式之间迁移须先备份和恢复，避免两个 Hub 共用一份库。
 
 ## 取得同版构件
 
-本节供有构件读取权限、需要核验历史候选或配置隔离写入的管理员使用。**含镜像的完整候选仅在 GitHub Actions 保存 30 天，正式发布页不提供镜像或完整 ZIP。** 请在过期前将经核对的原始构件和独立摘要存入受限归档。若无法取得匹配的可信归档，保持只读。
+本节供有构件读取权限、需要核验历史候选或配置隔离写入的管理员使用。**含镜像的完整候选仅在 GitHub Actions 保存 30 天，正式发布页不提供镜像或完整 ZIP。** 一般安装无需保存镜像，Actions 构件按原期限过期。若无法取得匹配的可信归档，保持只读。
 
 在 `farfarfun/funfleet-dev` 选择成功的 **FunFleet release candidate** 运行，核对仓库、分支、运行 ID、尝试次数和完整工作区 SHA。v0.1.0 对应上文的运行和工作区提交。构件名为 `funfleet-candidate-<工作区 SHA>`，`funfleet-baseline-…` 只供回退演练。不要使用产品入口仓库的提交、普通 CI 调试包或其他运行中的镜像。相同提交重新构建后仍须核对运行、摘要和镜像。
 
