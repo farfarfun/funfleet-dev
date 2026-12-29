@@ -229,11 +229,13 @@ Codex、Pi 和 Claude 也支持远程选择。开启对应 Agent 和 `FUNFLEET_P
 
 同源 Web 部署可设置 Hub 的 CF_ACCESS_TEAM_DOMAIN（例如 team.cloudflareaccess.com）、CF_ACCESS_AUD 与 CF_ACCESS_ALLOWED_EMAILS（逗号分隔）。允许的邮箱均有默认空间所有者权限，请严格限制名单。登录时由 Cloudflare 注入 Cf-Access-Jwt-Assertion，Hub 从团队域名获取公钥，缓存五分钟。可选 CF_ACCESS_JWKS 为固定公钥集 JSON，配置后需自行维护轮换。请确保反向代理覆盖客户端自带的断言头并限制源站访问。
 
-### 安装及升级
+### 安装及升级 master 预览构件
+
+该安装器会从 master 自动选择版本。安装或回退已验收的个人版，请按[候选安装与恢复](docs/project/project-governance/008-release.md)使用指定运行的随包安装器，并单独保管数据目录。
 
 需要 Python 3.11+ 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `python scripts/install.py`，Linux x64 和 macOS ARM64 也可使用 `scripts/install.sh`。Windows x64 需要创建目录符号链接的权限。再次执行同一命令即可升级。安装器在 master 最近 10 次成功运行中查找同时包含匹配平台程序和 Web 的最新运行，Linux 使用集成工作流，macOS 和 Windows 使用桌面工作流。校验 GitHub 提供的 SHA-256 后，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
 
-按快速开始配置令牌后进入安装目录执行 `./current/funfleet hub`，数据库保存在该目录下，Web 文件通过 web 链接提供。升级前先停止 Hub 并备份数据库，升级后重新启动进程。旧版本目录保留，不自动回退数据库。
+按[调试构件说明](#在本机试用调试构件)配置令牌后进入安装目录执行 `./current/funfleet hub`，数据库保存在该目录下，Web 文件通过 web 链接提供。升级前先停止 Hub 并备份数据库，升级后重新启动进程。旧版本目录保留，不自动回退数据库。
 
 ### 自托管远程访问
 

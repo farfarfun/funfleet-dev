@@ -30,7 +30,8 @@ gh run download "$RUN_ID" --repo farfarfun/funfleet-dev \
 
 1. 只在可信设备使用。Hub 单独注入 `FUNFLEET_TOKEN` 和 `FUNFLEET_RUNNERS`。后者为机器名与独立随机令牌的 JSON 对象。每个令牌使用至少 32 个随机字节，分别存入受限凭据存储。Hub 与 Runner 均设置 `FUNFLEET_CODEX_ONLY=1`。在 Hub 的 `$FUNFLEET_HOME` 内以普通用户启动 `./current/funfleet hub`，仅监听 `127.0.0.1:7310`。
 2. 用唯一的受限 HTTPS 入口服务 `web`，将 `/api/` 和 `/health` 转发到回环 Hub。限制源地址、域名和证书，覆盖外来转发头。关闭 SSE 上游缓冲，设置读取超时覆盖心跳。禁止目录索引，Web 根外保存数据库、配置和日志。仅记录允许的字段，省略查询参数、正文、Authorization 和 Cookie。
-3. 在可信执行机安装 Node.js 24、Git 和 `npm install --global --ignore-scripts @openai/codex@0.154.0`，按授权独立配置 Codex。仅注入该机器的 `FUNFLEET_RUNNER_TOKEN` 和 `FUNFLEET_URL`，后者指向同一 HTTPS 入口。私有签发机构另设 `FUNFLEET_CA_CERT` 指向其 PEM 根证书。先运行 `funfleet doctor` 核对健康和机器认证，再运行 `funfleet runner start-sync /已授权仓库绝对路径`。命令使用已安装的 `current/funfleet`。浏览器用所有者令牌登录，核对机器、目录、Codex 及只读标记。
+3. 在可信执行机安装 Node.js 24、Git 和 `npm install --global --ignore-scripts @openai/codex@0.154.0`，按授权独立配置 Codex。Runner 进程仅使用该机器的 `FUNFLEET_RUNNER_TOKEN` 和 `FUNFLEET_URL` 连接 Hub，后者指向同一 HTTPS 入口。私有签发机构另设 `FUNFLEET_CA_CERT` 指向其 PEM 根证书。先运行 `funfleet doctor` 核对健康和机器认证，再运行 `funfleet runner start-sync /已授权仓库绝对路径`。命令使用已安装的 `current/funfleet`。浏览器用所有者令牌登录，核对机器、目录、Codex 及只读标记。
+4. 使用 CLI 时另开所有者终端，配置同一 `FUNFLEET_URL` 和证书信任。通过 `funfleet auth login` 输入所有者令牌。若要用 `funfleet codex` 在本机启动或恢复会话，还需本机的 `FUNFLEET_RUNNER_TOKEN`。请勿将所有者令牌放入 Runner 的启动环境。
 
 ## 显式开启受控写入
 
@@ -43,7 +44,7 @@ test "$(docker image inspect --format '{{.Id}}' "$image")" = "$image"
 export FUNFLEET_WRITE_IMAGE="$image"
 ```
 
-Hub 和 Runner 均显式设置 `FUNFLEET_WRITES=1`。Runner 设置 `FUNFLEET_PROJECT=1`、`FUNFLEET_WRITE_ROOT`、`FUNFLEET_WRITE_MODEL_URL` 和 `FUNFLEET_WRITE_MODEL_KEY`。副本根目录需位于全部登记仓库之外，使用执行用户拥有的绝对路径，权限 0700，路径不超过 57 字节。模型端点使用受信任的 HTTPS Responses 地址，密钥由 Runner 单独注入。核对机器上报 `writeIsolation=1` 后再发起单文件确认。仅 Codex exec 支持此路径，app-server 保持只读。保留副本不会自动合并、推送或发布。隔离失败时关闭写入，禁止绕过探测。
+Hub 和 Runner 均显式设置 `FUNFLEET_WRITES=1`。Runner 使用单槽配置 `FUNFLEET_PARALLEL=1`（默认值），另设 `FUNFLEET_PROJECT=1`、`FUNFLEET_WRITE_ROOT`、`FUNFLEET_WRITE_MODEL_URL` 和 `FUNFLEET_WRITE_MODEL_KEY`。副本根目录和任一登记仓库不得互相包含，使用执行用户拥有的绝对路径，权限 0700，路径不超过 57 字节。模型端点使用受信任的 HTTPS Responses 地址，密钥由 Runner 单独注入。核对机器上报 `writeIsolation=1` 后再发起单文件确认。仅 Codex exec 支持此路径，app-server 保持只读。保留副本不会自动合并、推送或发布。隔离失败时关闭写入，禁止绕过探测。
 
 模型地址需以 `/v1/responses` 结尾。容器没有直接外网权限，Runner 只转发一次模型请求。副本根目录禁止软链接、冒号和逗号。一次选择一个已纳入 Git 的 UTF-8 文件，最大 32 KiB，扩展名限 rs、dart、py、ts、js、go、java、c、cpp、h、md 和 txt。路径中不允许隐藏目录、隐藏文件及链接。请事先排除凭据和不允许发送到模型的内容。文件识别无法检查所有秘密。
 
@@ -71,8 +72,8 @@ funfleet codex write get "$ID"
 ## 升级、备份与恢复
 
 1. 关闭新入口、调度和外发，等待在途任务核对完成，保全未确认退出任务及副本。记录 `readlink "$FUNFLEET_HOME/current"` 的旧版本、Hub ID、各空间清单、待核对任务及构件摘要。停止 Runner 和 Hub。盘点执行机工作目录、写入副本和 Codex 原生历史，按独立权限保全。Hub 备份不会携带这些执行机文件。
-2. 以私有权限保存每个 `funfleet*.sqlite`，用 SQLite 一致性备份 API 或 `sqlite3 funfleet.sqlite ".backup 'snapshot.sqlite'"`。校验 `PRAGMA integrity_check` 返回 ok，`PRAGMA foreign_key_check` 为空，记录 SHA-256。当前消息与草稿附件都在 SQLite 中。核对附件内容、配置、Skill 和数据版本，保存加密异机副本。密钥及吊销记录独立管理。按前文安装同版程序和 Web。
-3. 恢复时隔离现有库及其 WAL、SHM，保留故障前后的增量数据。在干净目录还原同组快照，复核摘要、完整性和访问权限。先仅启动 Hub，关闭新写入，核对健康、Hub ID、登录、历史、附件内容和任务代次。轮换管理员与各机令牌，重启后验证旧令牌、旧会话、旧机器凭据失效。重新签发证书后核对信任链。在确认原执行机状态前，禁止重发有副作用的操作。缺失原生历史时保留 Hub 记录并新建会话。
+2. 以私有权限保存每个 `funfleet*.sqlite`，用 SQLite 一致性备份 API，或安装 sqlite3 命令行工具后执行 `sqlite3 funfleet.sqlite ".backup 'snapshot.sqlite'"`。校验 `PRAGMA integrity_check` 返回 ok，`PRAGMA foreign_key_check` 为空，记录 SHA-256。当前消息与草稿附件都在 SQLite 中。核对附件内容、配置、Skill 和数据版本，保存加密异机副本。密钥及吊销记录独立管理。按前文安装同版程序和 Web。
+3. 恢复时隔离现有库及其 WAL、SHM，保留故障前后的增量数据。在干净目录还原同组快照，复核摘要、完整性和访问权限。在受限环境配置新的管理员与各机令牌，重新签发证书并核对信任链。先仅启动 Hub，保持新写入关闭，验证旧令牌、旧登录会话、旧机器凭据失效。用新凭据核对健康、Hub ID、历史、附件内容和任务代次。在确认原执行机状态前，禁止重发有副作用的操作。缺失原生历史时保留 Hub 记录并新建会话。
 4. 回退前再次停止入口和进程，备份升级后的最新数据库并确认旧程序可读。只在安装根目录内对已核验的旧版本数字目录执行 `ln -s "$OLD_VERSION" .switch && mv -Tf .switch current`。复核新旧会话、附件和新增记录，再按相同步骤切回候选核对写入状态。若数据库结构不兼容或有未确认任务，保持受限，先对账修复。禁止直接用升级前的快照覆盖新数据。
 
 ## 演练范围

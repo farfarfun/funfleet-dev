@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-2026-12-29 建立任务基线。**下一项为 1B06**。已验收 15/59 项，一期 15/24 项，1A 10/10 项，1B 5/9 项。95 项功能中 68 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
+2026-12-29 建立任务基线。**下一项为 1B09**。已验收 18/59 项，一期 18/24 项，1A 10/10 项，1B 8/9 项。95 项功能中 82 项完成分项复验。历史 HAPI 记录独立计算。执行人开工时填写实际日期、负责人和开发基线，完成后更新本节与下表。
 
 | 任务 | 状态 | 负责人 | 工作区与组件版本 | Actions 或文档证据 | 剩余问题及下一步 |
 | --- | --- | --- | --- | --- | --- |
@@ -23,10 +23,10 @@
 | 1B03 | 已验收 | API、Runner 与 dev 集成维护者 | dev 1771e22，API 54f6ac8 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828) | Codex exec 隔离副本通过，首次 Web 通知为空，[同版复验通过](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162413102548) |
 | 1B04 | 已验收 | API、Runner | dev 5fe8914，API c8a6df6，Core cbbcb15 | [首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52497074792/job/162409303795) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835) | 退出确认、重启对账和迟到结果隔离通过 |
 | 1B05 | 已验收 | API、Runner | dev 5fe8914，API c8a6df6 | [编译失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52497652657) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835) | 修正内部判别字段重名，差异、漂移、保留和幂等丢弃通过 |
-| 1B06 | 进行中 | Flutter 与集成维护者 | dev 3efc84f，Flutter ec8af9f | [浏览器首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52499572218/job/162419031728) | 组件已通过，实际浏览器复验中 |
-| 1B07 | 进行中 | 终端维护者 | dev ef69787 | 待验 | 终端租约及子进程边界 |
-| 1B08 | 进行中 | 协作维护者 | dev ef69787 | 待验 | 受限协作及独立写入权 |
-| 1B09 | 进行中 | 客户端及集成维护者 | dev ef69787 | 待验 | 推送、设置、用量和授权退出 |
+| 1B06 | 已验收 | Flutter 与集成维护者 | dev a9e8f0e，Flutter adf96ba | [首次失败](https://github.com/farfarfun/funfleet-dev/actions/runs/52499572218/job/162419031728) · [焦点](https://github.com/farfarfun/funfleet-dev/actions/runs/52500547902) · [输入](https://github.com/farfarfun/funfleet-dev/actions/runs/52501861109) · [复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) | 桌面与窄屏、重登、撤销、审阅及处置均通过 |
+| 1B07 | 已验收 | 终端维护者 | dev a9e8f0e，CLI 6c6f476，API d4b9799 | [终端与租约](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162430718910) · [组件](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162430270649) | Unix 输入与写入权限独立，详见 007 |
+| 1B08 | 已验收 | 协作维护者 | dev a9e8f0e，API d4b9799 | [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274) · [私有 CA](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258341/job/162431635892) | 受限 MCP、幂等唤醒、分组解散与写授权隔离通过 |
+| 1B09 | 进行中 | 客户端及集成维护者 | dev ccc98f9 → Flutter e69a63a | [无头环境](https://github.com/farfarfun/funfleet-dev/actions/runs/52503258274/job/162431849652) | 无头环境模拟可见性，改用真实标签页切换。补用量无记录与零消耗区分 |
 | 1C01 | 进行中 | 构件维护者 | dev 1771e22 | 待验 | 准备同版安装验证，不发布 |
 | 1C02 | 进行中 | 集成维护者 | dev 1771e22 | 待验 | 临时受限域名、备份及恢复脚本 |
 | 1C03 | 进行中 | 线上验收维护者 | dev 1771e22 | 待验 | 仅准备脚本，候选确定后调用 |

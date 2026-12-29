@@ -338,9 +338,10 @@ def verify_edit(root,image,model):
             assert not subprocess.check_output(["docker","ps","-aq","--filter","label=funfleet.run"]).strip()
             api(report,dict(state="running",lease=lease,generation=generation,dirty=True),runner,409)
             assert api(path)["state"]=="review"
+            assert api(saved)["state"]=="kept" and api(saved+"/diff")==change
             assert api(path+"/diff")["diff"]==""
             assert api(path+"/resolve",dict(action="discard",generation=generation))["state"]=="discarded"
-            print("Stopped write survived Runner loss and Hub restart, no stale completion or duplicate dispatch",flush=True)
+            print("Stopped write and retained non-empty diff survived Runner loss and Hub restart, no stale completion or duplicate dispatch",flush=True)
             from write_cli import verify_write_cli
             stopped, rejected, retained = verify_write_cli(binary, owner, sid, tls)
             assert model.calls==6 and tracked.read_text()==original

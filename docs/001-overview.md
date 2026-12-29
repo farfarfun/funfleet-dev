@@ -19,6 +19,8 @@
 
 ## 已有证据
 
+1B06–08 在 dev a9e8f0e 通过[浏览器审阅、终端和协作复验](project/project-governance/007-evidence.md#1b0608-网页审阅终端及协作)。仅 Linux 单槽 Runner 的隔离 Codex exec 可以申请单个已跟踪文本文件的副本。未验证手机真机、Windows 终端、跨机副本还原、真实厂商执行修改或 app-server 写入。后台通知的无头样本模拟了页面隐藏，真实后台另行核对。
+
 1B04–05 在 dev 5fe8914 通过 [完整集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52498213835)。Docker 中断、Hub 重启、迟到回报、源文件漂移和隔离副本处置通过。后续浏览器操作与恢复演练另行登记，未验证生产机器灾难恢复或跨机副本迁移。
 
 1B03 通过 [同版集成复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828)。在 dev 1771e22、API 54f6ac8 通过 [单文件副本专项](https://github.com/farfarfun/funfleet-dev/actions/runs/52495216828/job/162403068163)。真实 Codex exec 对接回环服务，在独立副本中改动一个已跟踪文本文件。未验证多文件修改、自动合并、app-server 写入、生产模型写入或进程中断后的副本恢复。
