@@ -901,6 +901,13 @@ def run(suite: Suite) -> None:
 def browser(suite: Suite) -> None:
     """Use the disposable users created in the preceding Flutter browser check."""
     alice, bob = suite.login("alice"), suite.login("bob")
+    project = alice.call("POST", "/api/v2/projects", {"name": "四端联调项目"})
+    member = bob.call("GET", "/api/v2/me")["id"]
+    alice.call(
+        "POST",
+        f"/api/v2/projects/{project['id']}/members",
+        {"user": member, "role": "developer"},
+    )
     room = alice.call(
         "POST",
         ROOMS,
@@ -908,7 +915,8 @@ def browser(suite: Suite) -> None:
             "kind": "group",
             "name": "四端联调",
             "external": "notice",
-            "members": [{"kind": "user", "id": bob.call("GET", "/api/v2/me")["id"]}],
+            "project_id": project["id"],
+            "members": [{"kind": "user", "id": member}],
         },
     )
     subprocess.run(

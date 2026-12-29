@@ -369,7 +369,7 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         "PATCH", room1, {"version": details["version"], "allow_model": True}
     )
     accepted = post(alice, room1, key(), mentions=["codex"])
-    inspect_discussion(alice, room1, accepted["id"], "completed")
+    restricted = inspect_discussion(alice, room1, accepted["id"], "completed")
     payload = model.calls[-1]["input"]
     assert (
         accepted["text"] in payload and marker not in payload and hidden not in payload
@@ -385,6 +385,8 @@ def check_discussion(suite: Suite, bob_id: str) -> None:
         {"user": bob_id, "role": "viewer"},
     )
     assert not bob.call("GET", room1)["internal"]
+    redacted = bob.call("GET", DISCUSSIONS + "/" + restricted["id"])
+    assert not redacted["turns"] and redacted["preview"] is None
     bob.call("GET", room1 + "/messages/" + reply["id"], status=404)
     assert reply["id"] not in json.dumps(bob.call("GET", room1 + "/events"))
     assert reply["id"] not in json.dumps(bob.call("GET", room1 + "/messages"))
@@ -456,6 +458,50 @@ def check_catalog(suite: Suite, bob_id: str) -> list[str]:
         )
     personal = alice.call("POST", SKILLS, {**sample, "scope": "personal"})
     bob.call("GET", SKILLS + "/" + personal["id"], status=404)
+    private_agent = alice.call(
+        "POST", AGENTS, {"scope": "personal", "name": "my notes"}
+    )
+    member = {"kind": "agent", "id": private_agent["id"]}
+    alice.call(
+        "POST", ROOMS, {"name": "not shared", "kind": "group", "members": [member]}, 403
+    )
+    private_room = alice.call(
+        "POST", ROOMS, {"name": "my notes", "kind": "direct", "members": [member]}
+    )
+    assert private_agent["id"] in {user["id"] for user in private_room["members"]}
+    bob.call("GET", ROOMS + "/" + private_room["id"], status=404)
+    group = alice.call("POST", ROOMS, {"name": "new group", "kind": "group"})
+    alice.call(
+        "POST",
+        ROOMS + "/" + group["id"] + "/members",
+        {**member, "version": group["version"]},
+        403,
+    )
+    project_room_path = project_room(suite, bob_id, [])
+    project_room_info = alice.call("GET", project_room_path)
+    project = project_room_info["project_id"]
+    project_agent = alice.call(
+        "POST",
+        AGENTS,
+        {"scope": "project", "project_id": project, "name": "confidential"},
+    )
+    alice.call(
+        "POST",
+        project_room_path + "/members",
+        {
+            "kind": "agent",
+            "id": project_agent["id"],
+            "version": project_room_info["version"],
+        },
+    )
+    assert "confidential" in json.dumps(bob.call("GET", project_room_path))
+    alice.call(
+        "POST",
+        f"/api/v2/projects/{project}/members",
+        {"user": bob_id, "role": "viewer"},
+    )
+    bob.call("GET", AGENTS + "/" + project_agent["id"], status=404)
+    assert project_agent["id"] not in json.dumps(bob.call("GET", project_room_path))
     skill = bob.call("POST", SKILLS, sample)
     assert skill["status"] == "draft" and len(skill["digest"]) == 64
     pin = {"id": skill["id"], "version": 1, "policy": "always"}
@@ -761,10 +807,22 @@ def check_mode(suite: Suite, bob_id: str, agents: list[str], mode: str) -> None:
         assert alice.call("POST", DISCUSSIONS, data)["id"] == record["id"]
         return trigger
 
-    normal = begin("review-", key())
+    topic = key()
+    later = key()
+    first_call = len(model.calls)
+    model.entered.clear()
+    model.release.clear()
+    try:
+        normal = begin("hold-", topic)
+        assert model.entered.wait(5)
+        post(bob, room, later, topic=topic)
+    finally:
+        model.release.set()
     done = inspect_discussion(alice, room, normal, "completed")
     expected = 4 if mode == "host" else 3
     assert done["calls"] == expected and done["tokens"] == expected * 95
+    assert all(later not in call["input"] for call in model.calls[first_call:])
+    assert "Reply once @codex" in model.calls[-1]["input"]
     assert {turn["agent_id"] for turn in done["turns"]} == set(agents)
     assert (
         len(

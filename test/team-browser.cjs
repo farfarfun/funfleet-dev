@@ -10,8 +10,25 @@ assert.ok(bootstrap);
 let stage = 'start';
 const button = (page, name) => page.getByRole('button', {name, exact: typeof name === 'string', disabled: false}).first();
 const label = (page, text) => page.getByText(text).or(page.locator('[aria-label*="' + text + '"]')).first();
-const field = (page, name, value) => enterField(page, page.getByLabel(name, {exact: true}).last(), value);
+const field = async (page, name, value) => {
+  stage = 'enter ' + name;
+  await enterField(page, page.getByLabel(name).last(), value);
+};
 const semantics = page => page.locator('flt-semantics-placeholder').evaluate(el => el.click());
+
+// SelectableText can be a read-only field, where Chromium stores the rendered
+// string in the value property instead of a DOM text node.
+async function displayed(page, text, step) {
+  stage = step;
+  await page.waitForFunction(expected => {
+    for (const item of document.querySelectorAll('flt-semantics, input, textarea')) {
+      if (!item.getClientRects().length) continue;
+      const values = [item.textContent, item.getAttribute('aria-label'), item.getAttribute('aria-valuetext'), item.value];
+      if (values.some(value => value && value.includes(expected))) return true;
+    }
+    return false;
+  }, text, {timeout:30000});
+}
 
 async function action(page, name, route, method = 'POST') {
   stage = name;
@@ -82,10 +99,14 @@ async function selectSkill(alice, bob) {
   assert.equal(skill.status, 'draft');
   assert.ok(!(await fixture(bob, '/skills')).skills.some(row => row.id === skill.id));
   await go(alice, 'AI 与技能');
-  stage = 'review the exact skill revision';
-  await alice.getByText('技能', {exact: true}).or(alice.locator('[aria-label="技能"]')).first().click();
+  stage = 'switch to skill list';
+  await alice.getByText('技能', {exact: true}).or(alice.locator('[aria-label^="技能"]')).first().click();
+  stage = 'open the draft skill';
   await label(alice, 'Ocean review').click();
-  await label(alice, 'Review exactly the requested scope').waitFor();
+  stage = 'find the skill preview';
+  await label(alice, 'SKILL.md 预览').waitFor();
+  await displayed(alice, 'Review exactly the requested scope', 'read the displayed skill text');
+  stage = 'start the publication review';
   await button(alice, '审核并发布').click();
   const published = await action(alice, '审核并发布', '/skills/' + skill.id + '/action');
   assert.equal(published.published_version, skill.version);
@@ -124,7 +145,7 @@ async function verifyChat(alice, bob, room, agent) {
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[0], sent[1]);
   await bob.unroute(url);
-  await label(alice, 'Please review the receipt flow').waitFor({timeout:30000});
+  await displayed(alice, 'Please review the receipt flow', 'read the other browser message');
   assert.equal((await fixture(alice, path + '/messages')).messages.length, 1);
   stage = 'mention a pinned role in the isolated model fixture';
   const preview = await fixture(alice, path + '/agents/' + agent + '/preview', {text:'Review', skills:[]});
@@ -133,8 +154,8 @@ async function verifyChat(alice, bob, room, agent) {
   await fixture(alice, path + '/messages', {
     text:'Review', mentions:[agent], client_msg_id:'browser-mention', generation:room.generation,
   });
-  await label(bob, 'Reply once @codex').waitFor({timeout:30000});
-  await label(alice, 'Reply once @codex').waitFor({timeout:30000});
+  await displayed(bob, 'Reply once @codex', 'read the assistant on the narrow view');
+  await displayed(alice, 'Reply once @codex', 'read the assistant on the wide view');
   assert.equal((await fixture(alice, '/tasks')).tasks.length, 0);
   return source;
 }
@@ -145,6 +166,7 @@ async function verifyTask(alice, bob, project, source, destination) {
   const resource = await fixture(alice, '/projects/' + project.id + '/resources', {...worker, actions:['read']});
   stage = 'choose a message and prepare a task';
   await button(alice, new RegExp('^消息操作 ' + source.seq)).click();
+  stage = 'open the proposal form';
   await label(alice, '生成任务建议').click();
   await field(alice, '仓库内相对路径', 'src/main.rs');
   await field(alice, '操作说明', 'Review only the receipt flow');
@@ -173,7 +195,7 @@ async function verifyTask(alice, bob, project, source, destination) {
   const {approval} = await report('prepare', {
     head:'1'.repeat(40), file_digest:checksum, dirty:false, provider:origin,
   });
-  await label(alice, checksum).waitFor({timeout:25000});
+  await displayed(alice, checksum, 'review the approved file checksum');
   assert.equal((await fixture(bob, task)).approval, undefined);
   await button(alice, '核对并批准').click();
   await action(alice, '批准一次', task + '/approve');
@@ -181,10 +203,14 @@ async function verifyTask(alice, bob, project, source, destination) {
   assert.deepEqual(admitted.context.sources.map(row => row.id), [source.id]);
   await report('completed', {result:'Internal review result'});
   stage = 'inspect a live task card and publish only reviewed text';
-  await label(alice, 'Internal review result').waitFor({timeout:30000});
+  await displayed(alice, 'Internal review result', 'read the private result');
+  stage = 'see the completed card on the narrow view';
   await button(bob, /任务 · 已完成/).waitFor({timeout:30000});
+  stage = 'open the summary form';
   await button(alice, '审阅并发布摘要').click();
+  stage = 'select the summary destination';
   await label(alice, '接收群').click();
+  stage = 'choose the independent group';
   await label(alice, destination.name).click();
   await field(alice, '审阅后的摘要', 'Reviewed receipt summary');
   const publication = await action(alice, '预览发布', task + '/preview');
@@ -206,7 +232,7 @@ async function verifyPairing(alice) {
   await field(alice, '一次性配对码', ticket.code);
   const preview = await action(alice, '核对身份', '/channels/pair/preview');
   assert.equal(preview.account, ticket.account);
-  await label(alice, ticket.account).waitFor();
+  await displayed(alice, ticket.account, 'check the masked device identity');
   await action(alice, '批准配对', '/channels/pair/approve');
   const device = await fixture(alice, '/channels/pair/finish', {proof:ticket.proof, confirm:true});
   const links = (await fixture(alice, '/channels')).connections;
