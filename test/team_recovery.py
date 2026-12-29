@@ -171,6 +171,9 @@ def check_quarantine(root: Path) -> None:
             "im_discussions": "status IN('running','queued','stopping')",
             "team_assets": "enabled AND NOT builtin",
             "team_project_agents": "actions!='[]' OR skills!='[]'",
+            "team_model_policies": """policy->>'version' < 2 OR policy->>'models' IS NOT '[]'
+                OR policy->>'discussion_origin' IS NOT NULL OR policy->>'allow_guests' IS NOT 0
+                OR policy->>'runner_origins' IS NOT '[]'""",
             "team_memories": "status='active'",
         }.items():
             assert db.execute(
@@ -298,6 +301,19 @@ def exercise(suite: Suite, root: Path) -> None:
     load = suite.login("recovery-" + uid(), suite.invite())
     load_id = load.call("GET", API + "/me")["id"]
     project = alice.call("POST", API + "/projects", {"name": "recovery"})["id"]
+    policies = API + "/projects/" + project + "/model-policy"
+    setting = alice.call("GET", policies)
+    alice.call(
+        "POST",
+        policies,
+        {
+            "version": 0,
+            "models": ["gpt-5.4"],
+            "discussion_origin": setting["gateway"],
+            "allow_guests": True,
+            "runner_origins": [suite.url],
+        },
+    )
     members = API + "/projects/" + project + "/members"
     for user in [bob_id, load_id]:
         alice.call("POST", members, {"user": user, "role": "developer"})
@@ -399,6 +415,11 @@ def exercise(suite: Suite, root: Path) -> None:
         "restore", saved, quarantine, "--key-file", key, "--owner-file", owner
     )
     check_quarantine(quarantine)
+    with closing(sqlite3.connect(quarantine / DB)) as db:
+        assert db.execute(
+            "SELECT policy->>'version' FROM team_model_policies WHERE project=?",
+            [project],
+        ).fetchone() == (2,)
     inventory_path = root / "inventory.json"
     status = tool("inspect", quarantine, "--inventory-file", inventory_path)["result"]
     assert inventory_path.stat().st_mode & 0o777 == 0o600

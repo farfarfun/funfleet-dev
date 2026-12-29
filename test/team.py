@@ -28,6 +28,7 @@ import team_channels
 import team_documents
 import team_im
 import team_invitations
+import team_model_policy
 import team_projects
 import team_recovery
 import team_revocation
@@ -445,6 +446,7 @@ def check_migration(suite):
     (suite.root / "clean.sqlite").replace(path)
     with suite.db() as db:
         db.execute("PRAGMA user_version=1")
+        db.execute("DROP TABLE team_model_policies")
         db.execute("DROP TABLE team_project_agents")
         db.execute("DROP TABLE im_invites")
         db.execute(
@@ -462,7 +464,7 @@ def check_migration(suite):
         )
     suite.restart()
     with suite.db() as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert not db.execute("SELECT 1 FROM im_invites").fetchall()
         assert db.execute(
             "SELECT scope_since FROM team_assets WHERE id='codex'"
@@ -835,6 +837,7 @@ def main():
                     team_projects.run(suite)
                 else:
                     team_agent_projects.run(suite)
+                    team_model_policy.run(suite)
                 return
             if "--runner" in sys.argv:
                 import team_runner

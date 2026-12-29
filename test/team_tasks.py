@@ -54,7 +54,7 @@ def confirm(alice, plan):
     return alice.call("POST", url, version)["task_id"]
 
 
-def launch(s, request, token, worker, verify=False):
+def launch(s, request, token, worker, verify=False, *, denied_provider=None):
     alice, bob = s.alice, s.bob
     offered = alice.call("POST", PROPOSALS, request)
     assert [m["id"] for m in offered["sources"]] == request["messages"]
@@ -105,6 +105,9 @@ def launch(s, request, token, worker, verify=False):
         "dirty": False,
         "provider": s.url,
     }
+    if denied_provider:
+        report("prepare", 403, **dict(operation, provider=denied_provider))
+        assert report("heartbeat")["approval"] is None
     report("prepare", **operation)
     report("prepare", 409, **operation)
     waiting = alice.call("GET", path)

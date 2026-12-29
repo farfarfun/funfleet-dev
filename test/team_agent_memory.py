@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from urllib.parse import quote
 
 from team_im import MEMORIES, ROOMS, inspect_discussion, key, post, project_room
 from team_tasks import API
@@ -54,8 +55,11 @@ def check_audience(suite, owner, bid):
     check(fact, True)
     members = API + "/projects/" + info["project_id"] + "/members"
     alice.call("POST", members, {"user": bid, "role": "viewer"})
+    suite.bob.call("GET", MEMORIES + "/" + fact["id"], status=404)
+    assert not suite.bob.call("GET", MEMORIES + "?q=" + fact["text"])["memories"]
     check(fact, False)
     alice.call("POST", members, {"user": bid, "role": "developer"})
+    assert suite.bob.call("GET", MEMORIES + "/" + fact["id"])["text"] == fact["text"]
     check(fact, True)
     version = alice.call("GET", room)["version"]
     widened = alice.call("PATCH", room, {"version": version, "external": "full"})
@@ -64,6 +68,65 @@ def check_audience(suite, owner, bid):
     alice.call("PATCH", room, {"version": widened["version"], "external": "off"})
     check(after, True)
     assert fact["id"] not in alice.call("GET", preview)["memory_ids"]
+    # Even the space owner is a guest when joining a foreign project room
+    # through a share code. Create a note *after* joining to test the ACL.
+    version = alice.call("GET", room)["version"]
+    code = alice.call("POST", room + "/invites", {"version": version})
+    joined = owner.call("POST", ROOMS + "/invites/accept", {"token": code["token"]})
+    assert not joined["internal"]
+    recent = note()
+    owner.call("GET", MEMORIES + "/" + recent["id"], status=404)
+    assert not owner.call("GET", MEMORIES + "?q=" + recent["text"])["memories"]
+    check(recent, False)
+
+
+def check_recall(suite, bid):
+    alice, bob, model = suite.alice, suite.bob, suite.model
+    room = project_room(suite, bid, ["codex"])
+    data = {"scope": "group", "agent_id": "codex", "target_id": room.split("/")[-1]}
+    prompt = "hold-积分兑换"
+    target = alice.call(
+        "POST", MEMORIES, dict(data, text=prompt + " API   Review\n审核 " + key())
+    )
+    private = alice.call(
+        "POST", MEMORIES, {"scope": "user", "agent_id": "codex", "text": prompt + key()}
+    )
+    for _ in range(65):
+        alice.call("POST", MEMORIES, dict(data, text="无关条目-" + key()))
+    for term in ("积", "积分", "积分兑", "积分兑换", "api REVIEW   审核"):
+        search = MEMORIES + "?agent_id=codex&q=" + quote(term)
+        results = {m["id"] for m in bob.call("GET", search)["memories"]}
+        assert target["id"] in results and private["id"] not in results
+    preview = room + "/agents/codex/preview"
+    selected = alice.call("POST", preview, {"text": prompt})["memory_ids"]
+    assert len(selected) == 8 and selected[0] == target["id"]
+    assert private["id"] not in selected
+    model.entered.clear()
+    model.release.clear()
+    try:
+        trigger = post(alice, room, prompt, topic=key(), mentions=["codex"])
+        assert model.entered.wait(5)
+        facts = json.loads(model.calls[-1]["input"])["facts"]
+        assert [fact["id"] for fact in facts] == selected
+        assert facts[0]["text"] == target["text"]
+        # A ranking change is not a revocation of existing references.
+        for _ in range(8):
+            alice.call("POST", MEMORIES, dict(data, text=prompt + key()))
+        assert (
+            target["id"]
+            not in alice.call("POST", preview, {"text": prompt})["memory_ids"]
+        )
+    finally:
+        model.release.set()
+    inspect_discussion(alice, room, trigger["id"], "completed")
+    path = MEMORIES + "/" + target["id"]
+    update = alice.call("PATCH", path, {"version": 1, "action": "edit", "text": key()})
+    search = MEMORIES + "?agent_id=codex&q=" + quote("api review 审核")
+    assert not bob.call("GET", search)["memories"]
+    search = MEMORIES + "?agent_id=codex&q=" + update["text"]
+    assert bob.call("GET", search)["memories"][0]["id"] == target["id"]
+    alice.call("PATCH", path, {"version": update["version"], "action": "forget"})
+    assert not bob.call("GET", search)["memories"]
 
 
 def check_expiry(suite, bid, agent):
@@ -130,8 +193,9 @@ def check_expiry(suite, bid, agent):
 def run(suite, owner, bid, agent):
     check_audience(suite, owner, bid)
     check_expiry(suite, bid, agent)
+    check_recall(suite, bid)
     print(
         "4A05 guest, viewer and channel memory restrictions, restored access, "
-        "expiry during inference and transitive reply withdrawal verified",
+        "expiry, transitive withdrawal, Chinese recall, ranking and frozen turns verified",
         flush=True,
     )

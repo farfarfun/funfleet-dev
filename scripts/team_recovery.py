@@ -188,7 +188,7 @@ def no_sidecars(path: Path) -> None:
 
 def check_database(db: sqlite3.Connection) -> None:
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    require(version in (1, 2, 3), "Unsupported team database version")
+    require(version in (1, 2, 3, 4), "Unsupported team database version")
     if version >= 2:
         require(
             db.execute(
@@ -204,6 +204,8 @@ def check_database(db: sqlite3.Connection) -> None:
         )
     }
     expected = TABLES | ({"team_project_agents"} if version >= 3 else set())
+    if version >= 4:
+        expected.add("team_model_policies")
     require(
         tables - V1_EXTENSIONS in (expected, expected | REVIEW),
         "Unexpected team schema. Review the recovery rules for this build",
@@ -229,7 +231,7 @@ def offline(path: Path) -> Iterator[sqlite3.Connection]:
     no_sidecars(source)
     before = source.stat()
     with source.open("rb") as lock:
-        # Even an idle v3 Hub keeps an exclusive flock on the database.
+        # Even an idle current Hub keeps an exclusive flock on the database.
         fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         # SQLite rollback writers must take an exclusive reserved-byte lock.
         fcntl.lockf(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
@@ -401,7 +403,12 @@ def quarantine(db: sqlite3.Connection, owner: str, manifest: dict) -> int:
     db.execute("DELETE FROM space_members WHERE space!='default' OR user!=?", (owner,))
     db.execute("DELETE FROM project_members")
     db.execute("UPDATE projects SET version=version+1")
-    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version >= 4:
+        db.execute("""UPDATE team_model_policies SET policy=json_object(
+           'version',json_extract(policy,'$.version')+1,'models',json('[]'),
+           'discussion_origin',NULL,'allow_guests',json('false'),'runner_origins',json('[]'))""")
+    if version >= 3:
         # Deleting a policy would silently restore defaults for that Agent.
         db.execute(
             "UPDATE team_project_agents SET version=version+1,actions='[]',skills='[]'"
