@@ -398,6 +398,8 @@ def exercise(suite: Suite, root: Path) -> None:
     # Lose one acknowledged write and a later revocation. The latter must
     # never be reconstructed as an active permission from the older snapshot.
     suite.restart()
+    alice.call("GET", health, status=401)
+    alice.call("PATCH", room, {"version": group["version"], "external": "full"}, 401)
     first = suite.login("alice")
     extra = first.call(
         "POST", room + "/messages", {"client_msg_id": uid(), "text": "after snapshot"}

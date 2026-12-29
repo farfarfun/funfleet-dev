@@ -116,9 +116,13 @@ def run(suite):
     discuss(alice, room)
     assert hidden["text"] not in model.calls[-1]["input"]
     guest.call("POST", ROOMS + "/invites/accept", {"token": invite()})
+    assert not guest.call("GET", room)["can_discuss"]
+    assert alice.call("GET", room)["can_discuss"]
     reject(guest, room)
     post(guest, room, key())
     alice.call("POST", path, dict(grant, version=1, allow_guests=True))
+    rights = guest.call("GET", room)
+    assert rights["can_discuss"] and not rights["can_execute"]
     discuss(guest, room)
     guest.call("GET", path, status=404)
     model.entered.clear()
@@ -131,6 +135,12 @@ def run(suite):
         assert not stopped["preview"]
     finally:
         model.release.set()
+    rights = alice.call("GET", room)
+    assert (
+        rights["allow_model"]
+        and not rights["can_discuss"]
+        and not rights["can_execute"]
+    )
     calls = len(model.calls)
     post(alice, room, key())
     reject(alice, room)
@@ -142,6 +152,8 @@ def run(suite):
     alice.call("POST", path, dict(grant, version=3, discussion_origin=None))
     reject(alice, room)
     plan["messages"] = [post(alice, room, key())["id"]]
+    rights = alice.call("GET", room)
+    assert not rights["can_discuss"] and rights["can_execute"]
     task, decision, report = launch(suite, plan, token, worker, denied_provider=gateway)
     alice.call("POST", task + "/approve", decision)
     alice.call("POST", path, dict(grant, version=4, runner_origins=[]))

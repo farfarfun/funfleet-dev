@@ -288,19 +288,17 @@ class Device:
     caller: Client
     login: dict
 
+    @property
+    def headers(self) -> dict:
+        return {
+            "Authorization": "Bearer " + self.login["token"],
+            "X-FunFleet-Space": self.login["space"],
+        }
+
     def call(
         self, method: str, path: str, data: dict | None = None, status: int = 200
     ) -> dict:
-        return self.caller.call(
-            method,
-            path,
-            data,
-            status,
-            headers={
-                "Authorization": "Bearer " + self.login["token"],
-                "X-FunFleet-Space": self.login["space"],
-            },
-        )
+        return self.caller.call(method, path, data, status, headers=self.headers)
 
     @property
     def connection(self) -> str:
@@ -450,6 +448,87 @@ def check_pairs(suite: Suite) -> tuple[Device, Device, Device, Device]:
         not c["subscriptions"] for c in alice.call("GET", CHANNELS)["connections"]
     )
     return tg, wx, ding, other
+
+
+def check_device_permissions(suite: Suite, tg: Device, wx: Device) -> None:
+    """The same room owner has a smaller set of operations on a paired device."""
+    alice = suite.alice
+    member = wx.login["user_id"]
+    data = {
+        "name": "Device limits",
+        "kind": "group",
+        "members": [{"kind": "agent", "id": "codex"}],
+    }
+    tg.call("POST", ROOMS, data, 403)
+    room = alice.call("POST", ROOMS, data)
+    path = f"{ROOMS}/{room['id']}"
+    # A credential allowed to read conversations cannot discover a directory,
+    # a model preview or the organizer's invitation list via the same prefix.
+    for target in (
+        ROOMS + "/contacts",
+        path + "/invites",
+        path + "/agents/codex/preview",
+    ):
+        tg.call("GET", target, status=403)
+        tg.caller.request("HEAD", target, status=403, headers=tg.headers)
+    tg.caller.request("HEAD", path + "/messages", headers=tg.headers)
+    version = {"version": room["version"]}
+    tg.call("POST", path + "/invites", dict(version, user=member), 403)
+    tg.call("POST", path + "/invites", dict(version, ttl=601), 403)
+    tg.call("POST", path + "/members", dict(version, kind="user", id=member), 403)
+    share = tg.call("POST", path + "/invites", dict(version, ttl=600))
+    joined = wx.call("POST", ROOMS + "/invites/accept", {"token": share["token"]})
+    revision = joined["version"]
+    tg.call("PATCH", path, {"version": revision, "external": "full"}, 403)
+    tg.call("PATCH", path, {"version": revision, "allow_model": True}, 403)
+    tg.call("DELETE", path + f"?version={revision}", status=403)
+    leave = path + f"/members/user/{member}?version={revision}"
+    tg.call("DELETE", leave, status=403)
+    tg.call("DELETE", path + f"/members/agent/codex?version={revision}", status=403)
+    # An encoded dynamic segment must still be checked against the decoded
+    # target. Both the GET and DELETE handlers are real matched routes.
+    encoded = path + f"/members/%75ser/{member}?version={revision}"
+    tg.call("DELETE", encoded, status=403)
+    current = tg.call("GET", path)
+    assert current["external"] == "off" and not current["allow_model"]
+    assert current["version"] == revision
+    first = send(wx, room["id"], "Member sent this")
+    first_path = path + "/messages/" + first["id"]
+    tg.call("DELETE", first_path + "?version=1", status=403)
+    wx.call("PATCH", first_path, {"version": 1, "text": "changed"}, 403)
+    assert tg.call("GET", first_path) == first
+    reply = send(tg, room["id"], "Explicit reply", reply_to=first["id"])
+    wx.call(
+        "PUT",
+        path + "/receipt",
+        {"generation": joined["generation"], "seq": reply["seq"]},
+    )
+    assert history(wx, room["id"])[-1]["reply_to"] == first["id"]
+    assert wx.call("DELETE", first_path + "?version=1")["withdrawn"]
+    assert wx.call("DELETE", encoded)["left"]
+    wx.call("GET", path, status=404)
+    version = alice.call("GET", path)["version"]
+    alice.call("DELETE", path + f"?version={version}")
+    direct = alice.call(
+        "POST",
+        ROOMS,
+        {
+            "name": "One-to-one",
+            "kind": "direct",
+            "members": [{"kind": "user", "id": member}],
+        },
+    )
+    path = f"{ROOMS}/{direct['id']}"
+    wx.call(
+        "DELETE",
+        path + f"/members/user/{member}?version={direct['version']}",
+        status=403,
+    )
+    alice.call("DELETE", path + f"?version={direct['version']}")
+    print(
+        "6A01–04 paired devices restricted to chat, short invitations, own withdrawal and group exit",
+        flush=True,
+    )
 
 
 def check_invited_guest(suite: Suite) -> None:
@@ -860,16 +939,35 @@ def check_review(suite: Suite, tg: Device, wx: Device, ding: Device) -> None:
 
 def check_outbox(suite: Suite, tg: Device, wx: Device, first: str, second: str) -> None:
     fake = suite.channels
-    file = wx.call(
-        "POST",
-        f"{ROOMS}/{first}/attachments",
-        {
-            "name": "private-notes.txt",
-            "mime": "text/plain",
-            "data": base64.b64encode(b"private-data").decode(),
-        },
-    )
-    attached = send(wx, first, "私有附件说明", attachments=[file["id"]])
+    path = f"{ROOMS}/{first}"
+    upload = {
+        "name": "private-notes.txt",
+        "mime": "text/plain",
+        "data": base64.b64encode(b"private-data").decode(),
+    }
+    wx.call("POST", path + "/attachments", upload, 403)
+    file = suite.bob.call("POST", path + "/attachments", upload)
+    for options in (
+        {"attachments": [file["id"]]},
+        {"skills": [key()]},
+        {"limits": {"budget": 100}},
+        {"discussion_id": key(), "discussion_generation": 1},
+    ):
+        wx.call(
+            "POST",
+            path + "/messages",
+            {"client_msg_id": key(), "text": key(), **options},
+            403,
+        )
+    attached = send(suite.bob, first, "私有附件说明", attachments=[file["id"]])
+    assert attached["attachments"][0]["name"] == upload["name"]
+    wx.call("GET", path + "/attachments/" + file["id"], status=403)
+    for client in (wx, tg):
+        message = client.call("GET", path + "/messages/" + attached["id"])
+        assert message["attachments"] == [{"private": True}]
+        assert history(client, first)[-1] == message
+        events = client.call("GET", path + f"/events?after={attached['seq'] - 1}")
+        assert events["events"][0]["message"] == message
     delivery(suite, tg, attached, "sent")
     assert fake.telegram[-1]["text"] == "群聊有新消息，请登录 FunFleet 查看。"
     limited = send(wx, first, "retry-limited")
@@ -1176,6 +1274,7 @@ def check_bot_commands(suite: Suite, tg: Device, room: str) -> None:
 
 def run(suite: Suite) -> None:
     tg, wx, ding, other = check_pairs(suite)
+    check_device_permissions(suite, tg, wx)
     check_invited_guest(suite)
     first, second = create_rooms(suite, wx)
     check_routing(suite, tg, wx, ding, first, second)

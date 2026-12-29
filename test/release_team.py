@@ -40,6 +40,7 @@ def authorization(site, env):
         fields = parse_qs(urlsplit(url).query)
         assert fields["redirect_uri"] == [site.tls.url + AUTH + "/callback"]
         assert fields["code_challenge_method"] == ["S256"] and fields["nonce"]
+        assert fields["prompt"] == ["login"] and fields["max_age"] == ["900"]
         assert env["FUNFLEET_TEAM_BOOTSTRAP"] not in url
         assert env["FUNFLEET_OIDC_CLIENT_SECRET"] not in url
         query = urlencode({"state": fields["state"][0], "error": "access_denied"})
@@ -126,6 +127,8 @@ def verify(home, tls):
         for path in [
             "/api/v2/me",
             "/api/v2/projects",
+            "/api/v2/projects/hidden/model-policy",
+            "/api/v2/audit/health",
             "/api/v2/tasks",
             "/api/v2/conversations",
         ]:

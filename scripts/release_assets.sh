@@ -34,6 +34,9 @@ tar --sort=name --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' \
     -czf "$light" -C "$installed" funfleet web -C "$candidate" artifacts.json
 tar -xzf "$light" -C "$check/light"
 test -x "$check/light/funfleet"
+reported="$("$check/light/funfleet" --version)"
+jq -e --arg reported "$reported" '.cli == $reported and .client == $reported' "$check/light/artifacts.json" >/dev/null
+printf 'Validated installed CLI and client version %s\n' "$reported"
 cp "$candidate/artifacts.json" "$clean/artifacts.json"
 diff -qr --no-dereference "$clean" "$check/light"
 

@@ -72,16 +72,16 @@ async function login(browser, sub, secret) {
   return page;
 }
 
-async function fixture(page, path, body) {
-  return page.evaluate(async ({path, body}) => {
+async function fixture(page, path, body, method = body ? 'POST' : 'GET') {
+  return page.evaluate(async ({path, body, method}) => {
     const response = await fetch('/api/v2' + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: {'Content-Type':'application/json'},
       body: body && JSON.stringify(body),
     });
     if (!response.ok) throw new Error(path + ' returned ' + response.status);
     return response.json();
-  }, {path, body});
+  }, {path, body, method});
 }
 
 async function go(page, section) {
@@ -302,14 +302,29 @@ async function verifyTask(alice, bob, project, source, destination, {skill, manu
   await displayed(alice, 'Internal review result', 'read the private result');
   stage = 'see the completed card on the narrow view';
   await button(bob, /任务 · 已完成/).waitFor({timeout:30000});
-  stage = 'open the summary form';
-  await button(alice, '审阅并发布摘要').click();
-  stage = 'select the summary destination';
-  await label(alice, '接收群').click();
-  stage = 'choose the independent group';
-  await label(alice, destination.name).click();
-  await field(alice, '审阅后的摘要', 'Reviewed receipt summary');
-  const publication = await action(alice, '预览发布', task + '/preview');
+  async function reviewSummary(text) {
+    stage = 'open the summary form';
+    await button(alice, '审阅并发布摘要').click();
+    stage = 'select the summary destination';
+    await label(alice, '接收群').click();
+    stage = 'choose the independent group';
+    await label(alice, destination.name).click();
+    await field(alice, '审阅后的摘要', text);
+    const preview = await action(alice, '预览发布', task + '/preview');
+    await button(alice, '确认发布').waitFor();
+    return preview;
+  }
+  const initial = await reviewSummary('Withdrawn audience preview');
+  stage = 'invalidate the open publication when the destination allows notifications';
+  const target = '/conversations/' + destination.id;
+  assert.equal(initial.external, 'off');
+  await fixture(alice, target, {version:initial.version, external:'notice'}, 'PATCH');
+  await button(alice, '确认发布').waitFor({state:'hidden', timeout:30000});
+  assert.equal((await fixture(bob, target + '/messages')).messages.length, 0);
+  const publication = await reviewSummary('Reviewed receipt summary');
+  assert.notEqual(publication.id, initial.id);
+  assert.equal(publication.external, 'notice');
+  await displayed(alice, '该群允许外部通知', 'review the widened audience before publishing');
   assert.equal(publication.room, destination.id);
   const summary = await action(alice, '确认发布', task + '/publish');
   assert.equal(summary.text, 'Reviewed receipt summary');
@@ -317,6 +332,7 @@ async function verifyTask(alice, bob, project, source, destination, {skill, manu
   const delivered = await fixture(bob, '/conversations/' + destination.id + '/messages');
   assert.deepEqual(delivered.messages.map(m => m.text), [summary.text]);
   assert.ok(!JSON.stringify(delivered).includes('Internal review result'));
+  console.log('Verified audience changes withdraw a pending review before a fresh publication');
 }
 
 async function verifyPairing(alice) {

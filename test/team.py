@@ -144,12 +144,16 @@ class IdentityProvider:
             "azp": {"azp": "not-us"},
             "empty": {"sub": ""},
             "old": {"auth_time": now - 400},
+            "too_old": {"auth_time": now - 1200},
+            "future_auth": {"auth_time": now + 1},
         }
         token = uid()
         claims["at_hash"] = b64(hashlib.sha256(token.encode()).digest()[:16])
         if problem == "hash":
             claims["at_hash"] = uid()
         claims.update(changes.get(problem, {}))
+        if problem == "no_auth_time":
+            del claims["auth_time"]
         jwt = self.sign(claims, "unknown" if problem == "kid" else self.kid)
         if problem == "signature":
             jwt = jwt[:-12] + ("A" if jwt[-12] != "A" else "B") + jwt[-11:]
@@ -514,6 +518,9 @@ def check_login(s):
         "nonce",
         "expired",
         "future",
+        "no_auth_time",
+        "too_old",
+        "future_auth",
         "azp",
         "empty",
         "kid",
@@ -682,10 +689,26 @@ def check_login(s):
     backchannel(event, 200)
     backchannel(event, 409)
     c2.call("GET", API + "/me", status=401)
+    room = alice.call(
+        "POST", API + "/conversations", {"kind": "group", "name": "Restricted"}
+    )
     s.issuer.offline = True
+    alice.call("GET", API + "/audit", status=503)
+    alice.call("GET", API + "/audit/health", status=503)
+    alice.call(
+        "PATCH",
+        API + "/conversations/" + room["id"],
+        {"version": room["version"], "external": "full"},
+        503,
+    )
+    alice.call("POST", API + "/discussions", {}, 503)
     alice.call("POST", API + "/projects", {"name": "must fail"}, 503)
     alice.call("GET", API + "/me")
     s.issuer.offline = False
+    alice.call(
+        "DELETE",
+        API + "/conversations/" + room["id"] + "?version=" + str(room["version"]),
+    )
     disabled = s.login("same-0")
     second = s.login("same-0")
     s.issuer.disabled.add("same-0")

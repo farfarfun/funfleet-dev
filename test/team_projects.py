@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import team_channels as channels
 import team_tasks as tasks
-from team_im import AGENTS, ROOMS, key, post
+from team_im import AGENTS, ROOMS, inspect_discussion, key, post
 
 API = "/api/v2"
 PROJECTS = API + "/projects"
@@ -128,6 +128,112 @@ def check_members(suite, owner, admin, peer, project):
     assert newcomer.call("GET", API + "/me")["role"] == "member"
 
 
+def check_role_boundary(suite, owner, peer):
+    project = owner.call("POST", PROJECTS, {"name": "In-flight discussion"})["id"]
+    path = PROJECTS + "/" + project
+    uid = identity(peer)
+    model = suite.model
+
+    def group(name, people, agents, external="off"):
+        room = owner.call(
+            "POST",
+            ROOMS,
+            {
+                "kind": "group",
+                "name": name,
+                "project_id": project,
+                "external": external,
+                "allow_model": True,
+                "members": [{"kind": "user", "id": u} for u in people]
+                + [{"kind": "agent", "id": a} for a in agents],
+            },
+        )
+        return ROOMS + "/" + room["id"]
+
+    def hold(room, speaker, agents):
+        model.entered.clear()
+        message = post(speaker, room, "hold-" + key(), topic=key(), mentions=agents)
+        assert model.entered.wait(5)
+        return inspect_discussion(owner, room, message["id"], "running")
+
+    def cancelled(room, prior):
+        stopped = inspect_discussion(owner, room, prior["trigger_id"], "cancelled")
+        assert stopped["generation"] > prior["generation"]
+        assert stopped["reason"] == "AUDIENCE_CHANGED" and not stopped["preview"]
+        assert stopped["calls"] == 1 and stopped["turns"][0]["status"] == "interrupted"
+        rows = owner.call("GET", room + "/messages?topic=" + prior["topic"])["messages"]
+        assert all(item["author_kind"] == "user" for item in rows)
+
+    independent = group("Guest", [], ["codex"])
+    code = owner.call("POST", independent + "/invites", revision(owner, independent))
+    guest = peer.call("POST", ROOMS + "/invites/accept", {"token": code["token"]})
+    member(owner, path, peer, "developer")
+    private = owner.call(
+        "POST",
+        AGENTS,
+        {"scope": "project", "project_id": project, "name": "Internal reviewer"},
+    )["id"]
+    inside = group("Internal", [uid], [private, "codex"])
+    outside = group("Notices", [uid], ["codex"], "notice")
+    ticket = owner.call("POST", inside + "/invites", revision(owner, inside))
+    first = post(owner, inside, key(), mentions=[uid, private, "codex"])
+    inspect_discussion(owner, inside, first["id"], "completed")
+    assert first["mentions"] == [uid, private, "codex"]
+    history = peer.call("GET", inside + "/messages")["messages"]
+    answer = next(item for item in history if item["author_id"] == private)
+
+    model.release.clear()
+    try:
+        shared = hold(inside, owner, ["codex", private])
+        post(
+            peer,
+            inside,
+            key(),
+            topic=shared["topic"],
+            discussion_id=shared["id"],
+            discussion_generation=shared["generation"],
+        )
+        initiated = hold(outside, peer, ["codex"])
+        unrelated = hold(independent, owner, ["codex"])
+        # A failed write or a move among internal roles leaves these calls intact.
+        member(owner, path, peer, "viewer", 409, version=0)
+        member(owner, path, peer, "admin")
+        inspect_discussion(owner, inside, shared["trigger_id"], "running")
+        member(owner, path, peer, "viewer")
+        member(owner, path, peer, "developer")
+    finally:
+        model.release.set()
+    cancelled(inside, shared)
+    cancelled(outside, initiated)
+    inspect_discussion(owner, independent, unrelated["trigger_id"], "completed")
+    assert peer.call("GET", independent)["generation"] == guest["generation"]
+    assert not peer.call("GET", independent)["internal"]
+    assert (
+        owner.call("GET", inside + "/invites")["invitations"][0]["invitation_id"]
+        == ticket["invitation_id"]
+    )
+
+    member(owner, path, peer, "viewer")
+    peer.call("GET", inside + "/messages/" + answer["id"], status=404)
+    for message in (
+        peer.call("GET", inside + "/messages/" + first["id"]),
+        peer.call("GET", inside + "/messages")["messages"][0],
+        peer.call("GET", inside + "/events")["events"][0]["message"],
+    ):
+        assert message["id"] == first["id"] and message["mentions"] == [uid, "codex"]
+    model.release.clear()
+    try:
+        earlier = hold(outside, owner, ["codex"])
+        owner.call("POST", path + "/transfer", {"user": uid, **revision(owner, path)})
+    finally:
+        model.release.set()
+    cancelled(outside, earlier)
+    assert peer.call("GET", inside + "/messages/" + first["id"]) == first
+    for room in (independent, inside, outside):
+        close(owner, room)
+    peer.call("POST", path + "/archive", revision(peer, path))
+
+
 def check_delegation(suite, owner, peer, project, other):
     path = PROJECTS + "/" + project
     group = owner.call(
@@ -244,6 +350,7 @@ def run(suite):
     other = PROJECTS + "/" + owner.call("POST", PROJECTS, {"name": "Separate"})["id"]
     member(owner, other, peer, "viewer")
     check_members(suite, owner, admin, peer, project)
+    check_role_boundary(suite, owner, peer)
     check_delegation(suite, owner, peer, project, other)
 
     old = revision(owner, path)
@@ -283,7 +390,7 @@ def run(suite):
         for event in suite.alice.call("GET", API + "/audit")["events"]
     )
     print(
-        "2A05–08 independent guest access, role changes, project exit and archive, "
+        "2A05–08 independent guest access, in-flight role changes, mention filtering, project exit and archive, "
         "approval invalidation and machine quarantine verified",
         flush=True,
     )
