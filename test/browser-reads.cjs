@@ -96,6 +96,33 @@ async function check(){
       assert.equal(archive.messages.at(-1).content.content.data.message,'first reply');
       console.log('Verified session download',page.context().browser().browserType().name());
     }
+    // Complete two turns while Firefox cannot read snapshots, then replay the same snapshot twice.
+    const refresh=observer.getByRole('button',{name:/^刷新/});
+    const done=observer.getByRole('group',{name:'done',exact:true});
+    await observer.context().setOffline(true);
+    await refresh.click();
+    await observer.getByText(/无法连接 Hub/).first().waitFor();
+    const ids=[id];
+    for(const prompt of ['offline one','offline two']){
+      await api('poll',poll,runner);
+      const turn=randomUUID();
+      ids.unshift(turn);
+      await api('sessions',{id:turn,thread:id,machine:'test',agent:'codex',prompt});
+      const job=await api('poll',poll,runner);
+      assert.equal(job.id,turn);
+      await api('poll',{...poll,report:{id:turn,success:true,output:prompt,resume:job.resume}},runner);
+    }
+    assert.equal(await done.count(),1);
+    await observer.context().setOffline(false);
+    for(let i=0;i<2;i++){
+      const snapshot=observer.waitForResponse(res=>new URL(res.url()).searchParams.get('thread')===id && res.ok());
+      await refresh.click();
+      const data=await (await snapshot).json();
+      assert.deepEqual(data.messages.map(m=>m.id),ids);
+      await done.nth(2).waitFor();
+      assert.equal(await done.count(),3);
+    }
+    console.log('Firefox recovered both missed turns and kept each exactly once');
     await api('poll',poll,runner);
     await reader.getByRole('button',{name:'刷新',exact:true}).click();
     await reader.getByRole('button',{name:'新会话',exact:true}).click();
