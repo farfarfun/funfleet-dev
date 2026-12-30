@@ -139,7 +139,19 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
             if(ext==='txt') writeFileSync(filename,'仅本地文本附件');
             else if(ext==='jpg') writeFileSync(filename,readFileSync('sample.jpg'));
             else writeFileSync(filename,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
-            execFileSync('adb',['push',filename,image]);
+            // ADB can briefly disconnect after a Maestro flow. Only repeat
+            // the same fixture copy, never the share intent or a UI action.
+            const push=()=>execFileSync('adb',['push',filename,image],{timeout:15000,stdio:'pipe'});
+            try {
+                push();
+            } catch(error) {
+                if(!error.stderr?.toString().includes('device offline')) throw error;
+                console.log('Waiting for the Android emulator to reconnect for file transfer');
+                execFileSync('adb',['wait-for-device'],{timeout:20000});
+                const port='tcp:'+tls.address().port;
+                execFileSync('adb',['reverse',port,port],{timeout:5000});
+                push();
+            }
             execFileSync('adb',['shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+image]);
             const images='content://media/external/'+(ext==='txt'?'file':'images/media');
             let id;

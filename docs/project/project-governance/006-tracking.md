@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30，1A04、1A06、107–108 复验 `95cd003`，客户端 `074c624`。[Flutter](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994345) 130 项通过，含组字中拒绝发送、焦点解除、键盘收起和单次提交。[Android](https://github.com/farfarfun/funfleet-dev/actions/runs/52734455474/job/163211910837) 已完成配对及图片分享，在准备文本附件时 ADB 报告设备离线。仅对离线失败的同路径测试文件复制重连一次，重建原端口转发，不重试分享或发送动作。
+
 2026-12-30，1A04、1A06、HAPI 107 [iOS 首轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52728708085/job/163192475199)构建、冷启动、热启动、配对和重放拒绝通过，收起键盘操作被跳过，点击发送后代理没有观察到请求。检查发现输入框的局部上下文位于已经吸收键盘高度的 Scaffold 下。改为跟随输入焦点显示收起操作，校验焦点解除、草稿和发送，复验模拟器。Android 同次已通过。
 
 2026-12-30，1C01、1C06–07 [候选 `9fb1c9a`](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621)通过 18/18。Linux x64、Apple Silicon、Intel 三个包与双浏览器均通过，限 Actions 候选。后续仅更新验证方法和记录，[停用复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221)和[独立测量](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627)各通过 12/12。组件提交不变。
