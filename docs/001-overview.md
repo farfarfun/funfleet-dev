@@ -6,7 +6,7 @@
 
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
 
-个人版新建会话与界面调整按 1A04、1A06 复验。完整 HAPI 全界面等价、真实模型首发、手机真机及 Mac 上的真实 Casdoor 登录尚未验证。
+个人版新建会话与界面调整见 1A04、1A06。开发版 `ddc4ae7` 在 [Actions](https://github.com/farfarfun/funfleet-dev/actions/runs/52696875825) 通过 12/12 作业，其中 Flutter 126 项，Chromium 在 1366×900 和 390×844 以只读模拟执行机检查首条消息、新线程及再次新建。[双浏览器与实际 Hub 读取](https://github.com/farfarfun/funfleet-dev/actions/runs/52697414171)通过。只读限制适用于项目文件。完整 HAPI 全界面等价、真实模型首发、手机真机及 Mac 上的真实 Casdoor 登录尚未验证。
 
 ## 一期个人版 v0.1.0
 
