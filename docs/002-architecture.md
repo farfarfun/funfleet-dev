@@ -88,7 +88,7 @@ flowchart TB
 
 | 当前静态入口 | 可复用部分 | 新边界 |
 | --- | --- | --- |
-| `apps/funfleet-api/src/hub.rs`、`hub/auth.rs` | SQLite、空间和认证入口 | 每个真人具有独立主体，保留空间边界 |
+| `apps/funfleet-api/src/hub.rs`、`hub/identity/` | SQLite、空间和认证入口 | 每个真人具有独立主体，保留空间边界 |
 | `hub/groups.rs`、`hub/peer.rs` | 父子执行会话、派发协作 | 独立 IM 群及成员表，解散群不直接删除任务 |
 | `hub/messages.rs`、`hub/receipts.rs` | 消息处理和已读机制 | IM 使用群序号及个人游标，旧回执按原语义保留 |
 | `hub/telegram.rs`、`/api/bind` | Mini App 参数校验 | 从命名空间绑定过渡到真人验证和独立投递授权 |

@@ -4,6 +4,8 @@
 
 本页适用于 Linux x64 的 `v0.2.0` 正式版。FunDeploy 安装项按个人模式配置。团队功能默认关闭。真实 Casdoor、模型和渠道尚未联调，先使用受限测试域名、独立服务账号和非生产数据。
 
+开发分支的默认一人团队和 Casdoor 唯一登录请按[默认工作区与登录](007-deployment.md#默认工作区与登录)配置。下文的双入口、独立团队库及管理员认领操作适用于旧版。
+
 ## 取得团队试用包
 
 从 [FunFleet 发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0) 取得 `funfleet-linux-x64.tar.gz` 和 `SHA256SUMS`。使用明确的版本号。请在受控 Linux 试用机上使用新的空目录，并对照[同版记录](project/project-governance/013-release.md#版本与构件)复核摘要。
@@ -43,7 +45,7 @@ SUMS
 
 ## 准备一个站点
 
-使用同一工作区提交的 Web 目录和 Linux 二进制，保留 `web/channels/`。只在 GitHub Actions 编译和打包。Hub 在受限工作目录运行，数据库与 `web/` 平级。数据目录建议 `0700`，团队库 `funfleet.team.sqlite` 使用 `0600`，要求普通文件且没有其他硬链接。Hub 持有独占锁，第二个 Hub 打开同一库会失败。数据库、密钥、运行日志和备份均放在静态目录外。首次启用前按[迁移与回退契约](project/project-governance/010-team-contract.md)备份已有数据。
+使用同一工作区提交的 Web 目录和 Linux 二进制，保留 `web/channels/`。所有者授权的开发 Mac 可本地编译、测试、打包和部署修复，正式发布验证仍使用 GitHub Actions。Hub 在受限工作目录运行，数据库与 `web/` 平级。数据目录建议 `0700`，团队库 `funfleet.team.sqlite` 使用 `0600`，要求普通文件且没有其他硬链接。Hub 持有独占锁，第二个 Hub 打开同一库会失败。数据库、密钥、运行日志和备份均放在静态目录外。首次启用前按[迁移与回退契约](project/project-governance/010-team-contract.md)备份已有数据。
 
 假设域名为 `fleet.example.com`，以下值只作示例。由服务管理器注入环境变量，密钥仅对应服务可读，命令行和前端均不带密钥。
 

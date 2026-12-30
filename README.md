@@ -1,14 +1,16 @@
 # FunFleet
 
-FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。个人版面向单一可信所有者。[v0.2.0 正式版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0) 提供 Linux x64、macOS Apple Silicon 和 Intel 轻量包和校验清单。Hub 和 Web 共用一个回环端口，手动指定 `FUNFLEET_PORT=8820` 即可与 FunDeploy 的默认端口一致。
+FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。开发分支以一人团队为起点，添加成员沿用同一个工作区。[v0.2.0 正式版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0) 提供 Linux x64、macOS Apple Silicon 和 Intel 轻量包和校验清单。Hub 和 Web 共用一个回环端口，手动指定 `FUNFLEET_PORT=8820` 即可与 FunDeploy 的默认端口一致。
 
 [安装与恢复](docs/project/project-governance/008-release.md) · [发布记录与摘要](docs/project/project-governance/013-release.md) · [验收状态与未验证项](docs/001-overview.md)
+
+开发分支的 [统一登录和工作区](docs/007-deployment.md#默认工作区与登录) 使用稳定的内部用户 ID。启用 Casdoor 唯一入口后，登录、会话和成员管理共用同一个浏览器会话。下方正式版安装说明保留原有参数。
 
 ## 团队协作受限试用
 
 [v0.2.0 正式版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0)包含 Casdoor 受邀账号、项目、独立 Agent、Skill、多人群聊和受审批的执行任务。真人和 Agent 共用 FunFleet 群。微信小程序、钉钉工作台、Telegram 和 Web 可以作为同一群的不同入口。角色可跨项目复用，每个项目独立限制技能和操作。含访客的群使用单独审核的访客说明。
 
-团队功能默认关闭。请使用独立的受限测试站点，升级团队库前先做备份。真实统一登录、团队模型、三种 IM 测试应用和手机真机仍待联调。FunDeploy 安装项仍按个人模式配置。下载前请核对[被测版本、摘要与限制](docs/project/project-governance/013-release.md)。下方的共享令牌和个人机器配置只适用于可信个人环境。
+正式版 v0.2.0 的团队功能默认关闭。请使用独立的受限测试站点，升级团队库前先做备份。真实统一登录、团队模型、三种 IM 测试应用和手机真机仍待联调。FunDeploy 安装项仍按个人模式配置。下载前请核对[被测版本、摘要与限制](docs/project/project-governance/013-release.md)。下方的共享令牌和个人机器配置只适用于可信个人环境。
 
 [启用单 Hub 和 Casdoor](docs/010-team-setup.md) · [渠道配对与投递](docs/008-channels-integration.md) · [团队库备份和恢复](docs/009-team-operations.md)
 
@@ -89,7 +91,7 @@ DeepSeek Harness 使用 `dsh --profile acp`。在 Runner 环境中启用 `FUNFLE
 | apps/funfleet-cli | Linux 命令行服务入口 |
 | apps/funfleet-client | Flutter Web 客户端 |
 
-使用 git clone --recurse-submodules https://github.com/farfarfun/funfleet-dev.git 获取源码。仅在 GitHub Actions 编译和打包。
+使用 git clone --recurse-submodules https://github.com/farfarfun/funfleet-dev.git 获取源码。所有者授权的开发 Mac 可本地编译、测试、打包和部署修复，正式发布验证仍使用 GitHub Actions。
 
 ## 关于组织
 

@@ -8,6 +8,12 @@
 
 个人版新建会话与界面调整见 1A04、1A06。开发版 `ddc4ae7` 在 [Actions](https://github.com/farfarfun/funfleet-dev/actions/runs/52696875825) 通过 12/12 作业，其中 Flutter 126 项，Chromium 在 1366×900 和 390×844 以只读模拟执行机检查首条消息、新线程及再次新建。[双浏览器与实际 Hub 读取](https://github.com/farfarfun/funfleet-dev/actions/runs/52697414171)通过。只读限制适用于项目文件。完整 HAPI 全界面等价、真实模型首发、手机真机及 Mac 上的真实 Casdoor 登录尚未验证。
 
+## 开发分支的统一工作区
+
+2026-12-30 在授权 Mac 本地验证 API `9ccb131` 和客户端 `75d71da`。Flutter 静态检查及 129 项测试通过，Rust 54 项通过，依赖隔离桌面 Codex 套接字的一项跳过。通过 [身份与成员集成测试](../test/console_login.py)、[macOS 锁验证](../test/mac_team_login.py)与打包后的[桌面检查](../test/desktop.py)。使用本机模拟签发者和真实 Hub，在 Chrome 1366×900 与 390×844 验证绑定、复登、团队页面、返回会话、退出，桌面发送第一条测试消息。
+
+本机部署后公网验证首页与旧查询参数均只有 Casdoor 入口，匿名请求及旧用户令牌被拒绝。Runner 独立在线。实站只核对授权请求与取消回调，真实账号换码、后通道退出、实际模型执行、手机真机、旧独立团队数据迁移与全量 HAPI 一致性仍未验收。未发布新版。
+
 ## 一期个人版 v0.1.0
 
 2026-12-29，工作区 `ce6ad8a` 在原候选 `2d7e6bb` 基础上支持配置 Hub 回环端口，重新通过一期 [95/95 项功能复验](project/project-governance/007-evidence.md)及 [12/12 项上线检查](project/project-governance/002-codex-launch.md)。[下载、校验与回退](project/project-governance/009-personal-release.md)提供原始构件、组件版本和限制。[正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)只提供轻量包和校验文件。未部署生产。
