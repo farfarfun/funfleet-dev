@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -18,18 +19,27 @@ with tempfile.TemporaryDirectory() as root:
     packaged = (binary.parent / "web/index.html").is_file()
     if packaged:
         (Path(root) / "web").symlink_to(binary.parent / "web", target_is_directory=True)
+    started = time.monotonic()
     hub = subprocess.Popen([binary, "hub"], cwd=root, env=env)
     try:
-        for _ in range(50):
-            assert hub.poll() is None
+        # The Hub binds its socket before running the SQLite migrations.
+        # A connection may succeed while the first response is still pending.
+        deadline = started + 15
+        while (remaining := deadline - time.monotonic()) > 0:
+            assert hub.poll() is None, f"Hub exited during startup ({hub.returncode})"
             try:
-                with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=2) as result:
+                with urllib.request.urlopen("http://127.0.0.1:7310/health", timeout=min(2, remaining)) as result:
                     assert json.load(result)["status"] == "ok"
+                    print(f"Native Hub ready after {time.monotonic() - started:.2f}s")
                     break
-            except urllib.error.URLError:
-                time.sleep(0.2)
+            except urllib.error.URLError as error:
+                if not isinstance(error.reason, (ConnectionRefusedError, TimeoutError)):
+                    raise
+            except TimeoutError:
+                pass
+            time.sleep(min(0.2, max(0, deadline - time.monotonic())))
         else:
-            raise AssertionError("Hub did not become ready")
+            raise AssertionError("Hub did not become ready within 15s")
         if packaged:
             with urllib.request.urlopen("http://127.0.0.1:7310/", timeout=5) as result:
                 assert result.read() == (binary.parent / "web/index.html").read_bytes()
