@@ -1,7 +1,7 @@
 // Exercise the installed application against a disposable, loopback-only Rust Hub.
 const {spawn, execFileSync} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
-const {readFileSync,writeFileSync} = require('node:fs');
+const {mkdirSync,readFileSync,writeFileSync} = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 const assert = require('node:assert/strict');
@@ -30,8 +30,12 @@ const voice=http.createServer(async(req,res)=>{
 const base = 'http://127.0.0.1:7310';
 let connected = false;
 let submitted = false;
+let sessionPosts = 0;
 const tls = https.createServer({key:readFileSync('server.key'),cert:readFileSync('server.crt')},(req,res)=>{
-    if(req.method==='POST' && req.url.startsWith('/api/v1/sessions')) submitted=true;
+    if(req.method==='POST' && req.url.startsWith('/api/v1/sessions')) {
+        submitted=true;
+        sessionPosts++;
+    }
     const proxy = http.request({hostname:'127.0.0.1',port:7310,path:req.url,method:req.method,headers:req.headers},reply=>{
         if (req.url.startsWith('/api/v1/fleet') && reply.statusCode===200) connected=true;
         if(req.method==='POST' && req.url.startsWith('/api/v1/sessions'))
@@ -208,12 +212,16 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
 - inputText: "mobile123"
 - assertVisible: "(?s).*mobile123.*"
 - tapOn:
-    text: "(?s).*收起键盘.*"
-    optional: true
+    text: "收起键盘"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: "收起键盘"
+    timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "(?s).*mobile123.*"
 `}- tapOn:
     text: "发送"
+    enabled: true
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "(?s).*mobile-response-ok.*"
@@ -247,8 +255,18 @@ ${android?'':`- tapOn: "(?s).*输入消息.*"
     } finally {
         await flow;
     }
-    if(flowError){console.log('Mobile submit observed:',submitted);throw flowError;}
+    if(flowError){
+        console.log('Mobile submit observed:',submitted);
+        // Capture only the synthetic conversation, after pairing and replay rejection.
+        if(!android) {
+            const dir=process.env.RUNNER_TEMP+'/ios-link';
+            mkdirSync(dir,{recursive:true});
+            execFileSync('xcrun',['simctl','io',device,'screenshot',dir+'/conversation.png']);
+        }
+        throw flowError;
+    }
     assert.ok(submitted);
+    assert.equal(sessionPosts,1,'One tap must create exactly one session request');
     if(android){
         submitted=false;
         writeFileSync('voice.yaml',`appId: ${bundle}
