@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30 17:45（上海时间），2A02 实站首次绑定。所有者确认工作区 `8e830d4` 的 Casdoor 登录成功。公网与本机 `/api/v2/capabilities` 均为 `login=casdoor`、`bindingRequired=false`。回环复用原绑定码返回 403，匿名和旧用户令牌访问控制台均返回 401。Runner 在线。未读取本人浏览器会话。后通道退出、账号停用传播和真实模型首发仍待验证。
+
 2026-12-30 1A04、1A06、2A02、6A08，API `9ccb131`、客户端 `75d71da` 已分别推送。授权 Mac 上 `cargo fmt --check`、`cargo test --workspace --locked`（54 通过，1 项依赖隔离桌面套接字跳过）、`flutter analyze`、`flutter test`（129 通过）及本地 release 构建完成。用 `test/console_login.py` 验证令牌和 Casdoor 指向同一个 ID、并发绑定、增加第二个成员、跨用户拒绝、首发、退出断流、持久化与禁用。通过 `test/mac_team_login.py`、`test/desktop.py` 和 Chrome 两种宽度的登录与工作区往返。打包备份后更新 Mac Hub、Runner 和 Web。公网页面摘要与本地一致，三个地址均只显示 Casdoor。真实登录和模型待验，见[验收表](../../001-overview.md#开发分支的统一工作区)。
 
 2026-12-30 所有者确认统一团队模型。1A04、1A06、2A02 以默认一人团队接续。首个内部账号及团队成员在初始化时建立，登录只校验绑定。成员增加后仍使用同一团队、相同的登录入口和授权检查。复验会话与团队页面切换、同团队成员隔离、退出及重启。
