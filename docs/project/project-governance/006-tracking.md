@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30，1A04、1A06、HAPI 107–108 [移动复验 `c97c1c5`](https://github.com/farfarfun/funfleet-dev/actions/runs/52738618809) 2/2 通过。与 `95cd003` 候选的五个组件相同。iOS 和 Android 均通过冷、热启动、单次码配对、重放拒绝、一次提交及回环 Runner 回复展示。另验 iOS 收起键盘保留草稿、Android 五个附件与录音确认。真机及签名待验。详见[验证记录](014-workspace-verification.md#客户端与构件)。实站从 2A02 的独立受邀成员接续，保留所有者已完成的首次登录记录。
+
 2026-12-30，107–108 [Android 复跑](https://github.com/farfarfun/funfleet-dev/actions/runs/52736359630/job/163218375271)在 Maestro 卸载驱动与首个分享 Intent 之间发生 ADB 离线。将设备就绪检查统一移到每次 Maestro 结束后，核对原进程及恢复测试隧道，替换文件复制重试。[iOS 热启动](https://github.com/farfarfun/funfleet-dev/actions/runs/52734455474/job/163211910341)中自动化报告点击取消，失败截图仍显示同一测试弹窗。以控件是否仍可见决定再次点击，保留地址、进程及取消后页面检查，继续复验。客户端和 API 不变。
 
 2026-12-30，1A04、1A06、1C01、1C06–07、2A02–04、6A08 在 [`95cd003`](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939) 复验 18/18 通过。API `b6d8377`、Flutter `074c624`。官方临时实例停用后两台设备在 0.060 秒时均拒绝访问。独立测量 512 条有序消息，P95 为 28.21 毫秒，有 1 条耗时 1013.76 毫秒，需进一步分段测量。异机恢复 1.453 秒，快照后 1 条已确认写入丢失。详见[分项记录](014-workspace-verification.md)。未部署或发布。
