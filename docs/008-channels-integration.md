@@ -2,7 +2,7 @@
 
 [渠道设计](006-channels.md) · [身份和授权](003-access.md) · [单 Hub 运维](007-deployment.md) · [验收状态](001-overview.md)
 
-本页对应 `v0.2.0-rc.1` 的 6A01–07。**个人版 v0.1.0 不包含这些接口。** 当前使用回环服务验证协议。微信类目与模板审批、钉钉测试组织和应用可见性、Telegram Bot 与 Mini App 的真机体验、真实 Casdoor 登录与停用传播均需另行留证。平台凭据只交给获准的 Hub，未获准的应用保持关闭。
+本页对应 `v0.2.0` 的 6A01–07。**个人版 v0.1.0 不包含这些接口。** 当前使用回环服务验证协议。微信类目与模板审批、钉钉测试组织和应用可见性、Telegram Bot 与 Mini App 的真机体验、真实 Casdoor 登录与停用传播均需另行留证。平台凭据只交给获准的 Hub，未获准的应用保持关闭。
 
 ## 接入前准备
 
@@ -59,7 +59,7 @@
 
 ### 微信小程序
 
-- [同版小程序工程](https://github.com/farfarfun/funfleet-client/tree/87cd9ae35f2e21dd3de11832dfa0ad40d94ba875/channels/wechat)在 `apps/funfleet-client/channels/wechat/`。核对提交与轻量包清单的 `components["funfleet-client"]` 一致。将 `project.config.json` 的演示 AppID 换成获准的小程序 AppID，同时更新 Hub 的 `app_id`，在 `app.js` 配置 `origin` 和 `app` 别名。登记 HTTPS 合法请求域名，核对主体、地区、备案、类目、隐私指引和分享权限。校验合法域名的开关保持启用。
+- [同版小程序工程](https://github.com/farfarfun/funfleet-client/tree/c2f6516b579bfc5b123e5d1c5f20a468a5bd87c9/channels/wechat)在 `apps/funfleet-client/channels/wechat/`。核对提交与轻量包清单的 `components["funfleet-client"]` 一致。将 `project.config.json` 的演示 AppID 换成获准的小程序 AppID，同时更新 Hub 的 `app_id`，在 `app.js` 配置 `origin` 和 `app` 别名。登记 HTTPS 合法请求域名，核对主体、地区、备案、类目、隐私指引和分享权限。校验合法域名的开关保持启用。
 - 通过 [wx.login](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html) 取得临时代码，Hub 使用小程序密钥换取 OpenID。前端收不到 `session_key`。群主可创建十分钟邀请卡片，卡片只携带随机邀请标识。接受前显示群名、可读起点、AI 和外发范围。
 - 尚无 FunFleet 账号的用户从邀请卡片进入后，可主动点击「复制群邀请码」，在自己的浏览器打开对应 Hub，将代码粘贴到登录页「邀请码」栏，完成 Casdoor 登录。只有空间所有者或管理员签发的群邀请可以为新用户开通空间访客身份。其他群主的邀请仅供已有空间成员使用。用户另行输入配对码关联微信，最后决定是否入群。两个码都应保密，勿转发或粘贴到外部聊天。已有账号可先登录再配对。钉钉和 Telegram 的 H5 页面收到有效格式的邀请链接时也提供同一复制入口。
 - 未审批模板时保留 `push: false`。获准后仅支持能用一个短文本字段展示“群聊有新消息”的模板，设置 `"push": true, "template": "已获批模板ID", "field": "thing1"`，按实际模板替换字段编号。缺少必填字段或类目不符时不要开启。用户在所选群点击申请提醒，核对目标后调用 [requestSubscribeMessage](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/subscribe-message.html)。一次同意仅用于该群后续的一次提醒尝试。微信独立核实授权次数。拒绝、用尽或没有模板时仍可前台聊天。
@@ -155,7 +155,7 @@ Hub 按请求方法和匹配到的路由核对渠道设备权限。即使配对�
 - [Actions 52609609014 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162796797429) 验证首次微信访客登录、配对和入群分开确认，撤销企业应用后仍保留员工身份归属，原用户解绑后方可换绑。[同轮四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52609609014/job/162797302951)验证配对及聊天入口。该轮 Flutter 作业失败，整轮未通过。
 - [Actions 52611854212 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804568347)验证项目降权后旧讨论不会随复权恢复，设备仅能撤回本人消息、退出本人所在群和生成短时邀请卡，不能代群主修改外发权限、移除他人或读写附件。消息列表、单条与事件只含附件占位。[同轮四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52611854212/job/162804939156)验证收发、引用、提及和邀请仍然可用。
 - [Actions 52615241685 的 team 作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52615241685/job/162816259968)验证 Telegram 话题迁移、同秒改绑、解绑和撤销应用后旧指令及旧登录材料失效。钉钉换码过程中撤销应用再恢复，原请求无法继续配对。员工编号重新绑定后，旧消息不会成为新账号的草稿，新的消息仍可选群。[Actions 52615800077 的四端作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52615800077/job/162818723503)模拟三类 410 响应，验证登录凭证、配对码和已登录操作分别提示，重新获取凭证后可继续聊天。
-- [预发布版四端复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846447611)在 `dff37fc` 验证同名群选择、回执丢失后的同键重试、群版本变化与重新确认、受众改变后撤销发布预览。[微信访客用例](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846008816)另用没有项目资格的合成账号完成入群、向同一个 Agent 提需求和接收已审阅摘要，核对内部人格、技能、执行内容与任务卡没有传给访客。
-- [同版渠道页面测试](https://github.com/farfarfun/funfleet-client/blob/87cd9ae35f2e21dd3de11832dfa0ad40d94ba875/channels/test/clients.cjs)中，Web 修改原消息后，钉钉和微信上的旧撤回确认失效。钉钉再次确认后，其他设备显示撤回占位。用户在微信主动退群，钉钉同步后清空草稿和历史。群主在 Telegram Mini App 生成并复制新的群码，该用户在 Web 接受后仅可见新消息。
+- [RC.1 四端复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846447611)在 `dff37fc` 验证同名群选择、回执丢失后的同键重试、群版本变化与重新确认、受众改变后撤销发布预览。[微信访客用例](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846008816)另用没有项目资格的合成账号完成入群、向同一个 Agent 提需求和接收已审阅摘要，核对内部人格、技能、执行内容与任务卡没有传给访客。
+- [RC.1 渠道页面测试](https://github.com/farfarfun/funfleet-client/blob/87cd9ae35f2e21dd3de11832dfa0ad40d94ba875/channels/test/clients.cjs)中，Web 修改原消息后，钉钉和微信上的旧撤回确认失效。钉钉再次确认后，其他设备显示撤回占位。用户在微信主动退群，钉钉同步后清空草稿和历史。群主在 Telegram Mini App 生成并复制新的群码，该用户在 Web 接受后仅可见新消息。
 - 核对微信重复扫码和账号冲突、跨企业同员工编号、Bot 引用消息 81 与 82、话题映射冲突、错群防护、无上下文人工选群、群内 AI 身份、撤回与退群、限流与回执丢失、发送时重启、解绑及应用撤权。
 - 真机验收逐项登记日期、应用和账号类型、客户端版本、实际授权范围、平台回执、禁用与撤销传播时间。四端核对相同消息 ID、作者和顺序。邀请老王总结，人工确认可发布内容，核对内部资料和外部摘要边界。真实应用资质和实测结果登记在[状态表](001-overview.md)，回环通过不能替代该记录。

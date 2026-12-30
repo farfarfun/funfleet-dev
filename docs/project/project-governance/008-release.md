@@ -1,5 +1,7 @@
 # 008 · 个人版安装与恢复
 
+> 本文内嵌的 v0.1.0 示例用于回退。v0.2.0 校验信息请见[正式版记录](https://github.com/farfarfun/funfleet-dev/blob/master/docs/project/project-governance/013-release.md)。
+
 适用于 Linux x64、单一可信所有者、单 Hub、可信执行机和同源 Flutter Web。[FunFleet v0.1.0 正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)的发行附件只有轻量包和对应的单行校验文件。**运行 Hub、Web、CLI 和常规只读 Runner 均不需要 Docker 镜像。** 只有显式开启受控写入的执行机才需要同版隔离镜像，获取条件见[取得同版构件](#取得同版构件)。
 
 ## 安装正式版本

@@ -4,7 +4,7 @@
 
 已定部署形态为一个公网域名、一个 FunFleet Hub。本页保留目标方案与上线检查。预发布版的受限试用请使用[团队试用手册](010-team-setup.md)、[渠道接入](008-channels-integration.md)与[团队库恢复](009-team-operations.md)。[README](../README.md) 中的个人凭据不能供团队成员共用。真实身份平台、渠道与生产站点需另行验收。
 
-本次预发布面向受限 Linux x64 测试环境。正式包 `v0.1.0` 和 FunDeploy 安装目标不变。`v0.2.0-rc.1` 的工作区、组件、附件摘要与复验范围见[预发布记录](project/project-governance/012-rc.md)。仅在需要受控执行的专用 Runner 上导入经校验的临时离线镜像。
+Linux x64 正式包默认使用个人模式，团队功能限受控试用。`v0.2.0` 的工作区、组件、附件摘要与复验范围见[正式版记录](project/project-governance/013-release.md)。仅在需要受控执行的专用 Runner 上导入经校验的临时离线镜像。
 
 ## 统一身份依赖
 

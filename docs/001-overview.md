@@ -1,6 +1,6 @@
 # FunFleet 功能验收
 
-对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前正式最新版为单一可信所有者个人版 v0.1.0。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
+对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前 [v0.2.0](project/project-governance/013-release.md) 默认使用单一可信所有者个人模式。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
 
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
 
@@ -17,7 +17,7 @@
 
 ## FunFleet 协作平台设计与未验证清单
 
-2026-12-30，已发布 Linux x64 [v0.2.0-rc.1 预发布版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0-rc.1)。团队协作使用单域名、单 Hub 和 FunFleet 自有群。团队能力默认关闭。[v0.2.0-rc.1 预发布检查](project/project-governance/012-rc.md)按原方案 002–007 复核真人拉群、Agent 与项目隔离、四端交付和受限安装。团队功能在个人正式版中不可用。[二至六期 35 项开发与隔离证据](project/project-governance/011-team-evidence.md)和原 HAPI 对标状态分别保留，均不代替实站验收。
+2026-12-30，已发布 Linux x64 [v0.2.0-rc.1 预发布版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0-rc.1)。团队协作使用单域名、单 Hub 和 FunFleet 自有群。团队能力默认关闭。[v0.2.0-rc.1 预发布检查](project/project-governance/012-rc.md)按原方案 002–007 复核真人拉群、Agent 与项目隔离、四端交付和受限安装。团队功能在个人模式中不可用。[二至六期 35 项开发与隔离证据](project/project-governance/011-team-evidence.md)和原 HAPI 对标状态分别保留，均不代替实站验收。
 
 工作区 `dff37fc` 的 [Flutter 分析和组件测试](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162845363021)通过 126/126 项，无点击未命中警告。官方 Casdoor v4.38.0 临时实例使用一次性账号，[授权码、PKCE、邀请、防重放、单次和全局登出](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846008712)通过。相应修正没有回移到个人版。[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52625838222)和[浏览器交互](https://github.com/farfarfun/funfleet-dev/actions/runs/52625842430)通过。公开下载内容已与候选输出逐字节核对。[复验范围](project/project-governance/012-rc.md#集成与同包验证)区分同包验证、调试构建与跳过项。
 
