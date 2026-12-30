@@ -1,19 +1,19 @@
 # 010 · 单 Hub 团队版配置与试用
 
-[开发计划](project/project-governance/001-overview.md) · [预发布记录](project/project-governance/012-rc.md) · [渠道](008-channels-integration.md) · [灾备](009-team-operations.md)
+[开发计划](project/project-governance/001-overview.md) · [正式版记录](project/project-governance/013-release.md) · [渠道](008-channels-integration.md) · [灾备](009-team-operations.md)
 
-本页适用于 Linux x64 的 `v0.2.0-rc.1` 预发布版。正式版 v0.1.0 和当前 FunDeploy 安装项仍为个人版。团队功能默认关闭。真实 Casdoor、模型和渠道尚未联调，先使用受限测试域名、独立服务账号和非生产数据。
+本页适用于 Linux x64 的 `v0.2.0` 正式版。FunDeploy 安装项按个人模式配置。团队功能默认关闭。真实 Casdoor、模型和渠道尚未联调，先使用受限测试域名、独立服务账号和非生产数据。
 
 ## 取得团队试用包
 
-从 [FunFleet 预发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0-rc.1) 取得 `funfleet-linux-x64.tar.gz` 和 `SHA256SUMS`。使用明确的版本号。GitHub 的 Latest 和 FunDeploy 仍指向个人版。请在受控 Linux 试用机上使用新的空目录，并对照[同版记录](project/project-governance/012-rc.md#版本与构件)复核摘要。
+从 [FunFleet 发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0) 取得 `funfleet-linux-x64.tar.gz` 和 `SHA256SUMS`。使用明确的版本号。请在受控 Linux 试用机上使用新的空目录，并对照[同版记录](project/project-governance/013-release.md#版本与构件)复核摘要。
 
 ```sh
 set -eu
 umask 077
-gh release download v0.2.0-rc.1 --repo farfarfun/funfleet \
+gh release download v0.2.0 --repo farfarfun/funfleet \
   --pattern funfleet-linux-x64.tar.gz --pattern SHA256SUMS
-printf '%s  SHA256SUMS\n' 'c7b5793d73a2d10506cbfe0142d69bb0084a9f9dd81dde0b29e13464649d92cd' | sha256sum --check --strict -
+printf '%s  SHA256SUMS\n' '469973024d3fd7849253969d7b55d5c2814a773650274ba6ce7c801281da9f95' | sha256sum --check --strict -
 sha256sum --check --strict SHA256SUMS
 mkdir -m 700 team
 tar -xzf funfleet-linux-x64.tar.gz -C team
@@ -21,7 +21,7 @@ cd team
 jq '{workspace,run,attempt,cli,client,components}' artifacts.json
 ```
 
-核对 `workspace`、`run`、构建尝试号和五个组件提交。`cli` 和 `client` 应同为 `0.2.0-rc.1`。清单的 `version` 是安装目录编号。轻量包只含 `funfleet`、`web/` 和 `artifacts.json`。清单列出构建时使用的写入镜像信息，安装 Hub 不下载或加载镜像。需要执行任务时再按[独立执行机](#独立执行机)准备临时构件。
+核对 `workspace`、`run`、构建尝试号和五个组件提交。`cli` 和 `client` 应同为 `0.2.0`。清单的 `version` 是安装目录编号。轻量包只含 `funfleet`、`web/` 和 `artifacts.json`。清单列出构建时使用的写入镜像信息，安装 Hub 不下载或加载镜像。需要执行任务时再按[独立执行机](#独立执行机)准备临时构件。
 
 从清单指定的开发仓库提交下载[入口限流配置](../scripts/team-limits.conf)、[代理白名单](../scripts/team-proxy.conf)和[恢复工具](../scripts/team_recovery.py)。在上一步的 `team` 目录继续执行。任一摘要不匹配就停止。不要使用其他版本的脚本处理团队库。把已验明的恢复工具和清单单独备份到可信运维位置，避免故障时依赖原主机。
 
@@ -106,7 +106,7 @@ SUMS
 
 ### 三个测试账号复核拉群和隔离
 
-真实应用获准后，在独立浏览器会话分别登录甲、乙、丙。仅用虚构资料。先关闭外发和模型，完成前三项。后两项需要获准的测试模型和专用执行机。开始前由甲在两群开启模型处理并核对项目策略，使用开启后新发的消息。已有隔离结果见[逐组证据](project/project-governance/012-rc.md#逐组实测与方案对照)。
+真实应用获准后，在独立浏览器会话分别登录甲、乙、丙。仅用虚构资料。先关闭外发和模型，完成前三项。后两项需要获准的测试模型和专用执行机。开始前由甲在两群开启模型处理并核对项目策略，使用开启后新发的消息。已有隔离结果见[逐组证据](project/project-governance/013-release.md#逐组实测与方案对照)。
 
 | 操作 | 预期结果 |
 | --- | --- |
@@ -127,7 +127,7 @@ SUMS
 没有执行需求时，省略本节的团队 Runner 配置。Hub 仍需上表的兼容层配置。执行需要可信的专用 Linux 环境。一个资源对应一台已登记的机器和一个绝对 Git 根目录。不同项目分别使用隔离的系统账号、工作树和运行环境，不能依赖机器标识隔离主机权限。不要让普通群成员操作 Docker 守护进程。
 
 1. 项目所有者或管理员在项目详情登记机器、根目录和允许的动作。资源令牌只返回一次，单独保存。一个项目可登记多台机器。更换机器、令牌或工作树时先撤销原资源，核对所有在途任务，再登记新资源。
-2. 只在专用执行机上导入离线 Codex 镜像。按[同版记录](project/project-governance/012-rc.md#版本与构件)取得候选运行编号和完整工作区提交号，分别设为 `$candidate_run` 和 `$workspace`。在新目录运行 `gh run download "$candidate_run" -R farfarfun/funfleet-dev --name "funfleet-release-$workspace"`，用 `sha256sum --check --strict SHA256SUMS` 核对轻量包和 `funfleet-linux-x64-bundle.zip` 并与记录比对。临时构件保留 30 天，过期后需在 Actions 重建并重新验收。将通过核对的 ZIP 解压到全新的私有目录 `$bundle`。确认 `/usr/bin/docker` 连接本机默认服务，使用执行机账号运行 `python3 -B "$bundle/release_install.py" "$bundle" "$workspace" --load-write-image`。使用 Python 3.11 或更高版本。脚本校验提交、文件摘要、平台和各文件系统层后返回本机镜像 ID。不同 Docker 存储方式可能产生不同 ID。使用本机输出，不要照抄构建机 ID。失败时不启动团队 Runner，镜像探测不会自动拉取。
+2. 只在专用执行机上导入离线 Codex 镜像。按[同版记录](project/project-governance/013-release.md#版本与构件)取得候选运行编号和完整工作区提交号，分别设为 `$candidate_run` 和 `$workspace`。在新目录运行 `gh run download "$candidate_run" -R farfarfun/funfleet-dev --name "funfleet-release-$workspace"`，用 `sha256sum --check --strict SHA256SUMS` 核对轻量包和 `funfleet-linux-x64-bundle.zip` 并与记录比对。临时构件保留 30 天，过期后需在 Actions 重建并重新验收。将通过核对的 ZIP 解压到全新的私有目录 `$bundle`。确认 `/usr/bin/docker` 连接本机默认服务，使用执行机账号运行 `python3 -B "$bundle/release_install.py" "$bundle" "$workspace" --load-write-image`。使用 Python 3.11 或更高版本。脚本校验提交、文件摘要、平台和各文件系统层后返回本机镜像 ID。不同 Docker 存储方式可能产生不同 ID。使用本机输出，不要照抄构建机 ID。失败时不启动团队 Runner，镜像探测不会自动拉取。
 3. 在独立服务环境设置下表变量。不要注入个人令牌、旧 Runner、OIDC、Hub 讨论密钥或管理员认领凭据。以登记根目录为参数运行 `funfleet runner team /srv/repo`。执行机主动连接同一 HTTPS Hub，无需额外公网入站端口。
 
 | 执行机配置 | 设置与约束 |

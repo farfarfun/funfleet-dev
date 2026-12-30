@@ -1,17 +1,56 @@
 # 008 · 个人版安装与恢复
 
-> 本文内嵌的 v0.1.0 示例用于回退。v0.2.0 校验信息请见[正式版记录](https://github.com/farfarfun/funfleet-dev/blob/master/docs/project/project-governance/013-release.md)。
-
-适用于 Linux x64、单一可信所有者、单 Hub、可信执行机和同源 Flutter Web。[FunFleet v0.1.0 正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)的发行附件只有轻量包和对应的单行校验文件。**运行 Hub、Web、CLI 和常规只读 Runner 均不需要 Docker 镜像。** 只有显式开启受控写入的执行机才需要同版隔离镜像，获取条件见[取得同版构件](#取得同版构件)。
+适用于 Linux x64 和 macOS，单一可信所有者、单 Hub、可信执行机和同源 Flutter Web。[FunFleet v0.2.0 正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0)的发行附件只有轻量包和对应的单行校验文件。**运行 Hub、Web、CLI 和常规只读 Runner 均不需要 Docker 镜像。** 只有显式开启受控写入的执行机才需要同版隔离镜像，获取条件见[取得同版构件](#取得同版构件)。
 
 ## 安装正式版本
 
-### 通过 FunDeploy 安装
+### macOS 个人版
 
-在 Linux x64 上使用普通用户执行 `fundeploy service`。如果列表里有 `funfleet`，可直接按下方步骤安装。需要包含[接入提交](https://github.com/farfarfun/fundeploy/commit/5035cff66564cf3b11117adaae4bd5cbf02f5b91)的 FunDeploy 构建。如果列表中缺少该服务，可按[手动下载步骤](#下载并校验-v010)安装。
+Apple Silicon 下载 `funfleet-macos-arm64.tar.gz`，Intel 下载 `funfleet-macos-x64.tar.gz`，同时取得对应的 `.sha256`。在原生终端运行下列首次安装命令。Apple Silicon 上使用 Rosetta 终端时，先切回原生终端。用[同版记录](013-release.md#版本与构件)独立核对归档摘要。程序未做 Apple Developer ID 签名和公证，请遵循本机安全策略。
 
 ```bash
-fundeploy service funfleet install --version 0.1.0
+set -euo pipefail
+umask 077
+case "$(uname -m)" in
+  arm64) name=funfleet-macos-arm64 ;;
+  x86_64) name=funfleet-macos-x64 ;;
+  *) exit 1 ;;
+esac
+base=https://github.com/farfarfun/funfleet/releases/download/v0.2.0
+mkdir -m 700 "$HOME/funfleet-home"
+cd "$HOME/funfleet-home"
+for file in "$name.tar.gz" "$name.sha256"; do
+  curl -fL --proto '=https' --proto-redir '=https' "$base/$file" -o "$file"
+done
+shasum -a 256 "$name.tar.gz" | tee /dev/stderr | cmp - "$name.sha256"
+tar -xzf "$name.tar.gz"
+./funfleet --version
+openssl rand -hex 32 > owner.token
+openssl rand -hex 32 > local.token
+export FUNFLEET_TOKEN="$(cat owner.token)"
+export FUNFLEET_RUNNERS="$(printf '{"local":"%s"}' "$(cat local.token)")"
+export FUNFLEET_CODEX_ONLY=1 FUNFLEET_PORT=8820
+./funfleet hub
+```
+
+访问 `http://127.0.0.1:8820`，用 `owner.token` 登录。重启时在同一目录仅重复最后三行 export 和启动命令。安装 Git 和 Codex CLI 并完成登录后，在独立终端启动只读 Runner。将最后一个参数换为实际授权的仓库路径。
+
+```bash
+cd "$HOME/funfleet-home" || exit 1
+export FUNFLEET_URL=http://127.0.0.1:8820 FUNFLEET_CODEX_ONLY=1
+export FUNFLEET_RUNNER_TOKEN="$(cat local.token)"
+./funfleet runner start-sync /absolute/path/to/repo
+```
+
+Mac 本机不运行隔离写入或团队执行机。升级和回退前停服，备份整个私有目录。将已验证的新包解压到另一个空目录，成套替换 `funfleet`、`web`、`artifacts.json`，保留数据库、附件和令牌。回退前在数据副本上确认旧版兼容。下文的 GNU 工具、Docker 和版本目录示例适用于 Linux。
+
+
+### 通过 FunDeploy 安装
+
+使用包含 [Mac 接入提交](https://github.com/farfarfun/fundeploy/commit/0cf47d247fbc83c4ed7de4b0f04fcd5d842278c3) 的 FunDeploy 源码构建，可在 Mac 和 Linux 上执行以下命令。此前发布的 FunDeploy 可能只支持 Linux。历史 Linux v0.1.0 安装证据见[一期记录](009-personal-release.md)。未取得新版管理工具时请使用上方 Mac 步骤或下方 [Linux 手动安装](#下载并校验-v020)。
+
+```bash
+fundeploy service funfleet install --version 0.2.0
 fundeploy service funfleet config
 fundeploy service funfleet config --show
 fundeploy service funfleet hub start
@@ -34,14 +73,14 @@ fundeploy service funfleet status
 - `~/.farfarfun/funfleet/` 下的 `hub.json` 与 `runner.json` 含凭据。程序在 `app/`，SQLite 数据在 `data/`，日志在 `log/`。升级和回退前先停 Runner 和 Hub，完成[数据备份](#升级备份与恢复)。使用 FunDeploy 的 `upgrade` 或 `rollback 版本号` 切换程序，数据库不会随程序回退。`uninstall` 保留数据、日志和配置。
 - 其余参数见 [FunDeploy 配置说明](https://github.com/farfarfun/fundeploy#funfleet)。下面的目录切换命令只适用于手动部署。
 
-### 下载并校验 v0.1.0
+### 下载并校验 v0.2.0
 
 | 正式附件 | SHA-256 |
 | --- | --- |
-| [funfleet-linux-x64.tar.gz](https://github.com/farfarfun/funfleet/releases/download/v0.1.0/funfleet-linux-x64.tar.gz) | `f4556aa93703fcf284c1c2d95b878b4124d042ad266983ed52c2639327082f7a` |
-| [SHA256SUMS](https://github.com/farfarfun/funfleet/releases/download/v0.1.0/SHA256SUMS) | `9c824d6f413b95b30e76c3cd7c8e14cf1817d15ed82ecfe1524c0012830f796a` |
+| [funfleet-linux-x64.tar.gz](https://github.com/farfarfun/funfleet/releases/download/v0.2.0/funfleet-linux-x64.tar.gz) | `f66565e76f3b8336ada1bf04d1bcbc98f1ddecec784303591808e0e295f47d6a` |
+| [SHA256SUMS](https://github.com/farfarfun/funfleet/releases/download/v0.2.0/SHA256SUMS) | `469973024d3fd7849253969d7b55d5c2814a773650274ba6ce7c801281da9f95` |
 
-程序和 Web 来自 [Actions 52534028665](https://github.com/farfarfun/funfleet-dev/actions/runs/52534028665) 第 1 次尝试，工作区提交为 [ce6ad8a](https://github.com/farfarfun/funfleet-dev/tree/ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c)，版本目录为 `525340286650011`。该提交的历史构件内嵌了旧版 `008-release.md`，其中的完整 ZIP 下载说明已过时。正式附件名和摘要以本节和正式发布页为准。历史 Actions 的多文件清单不能用于校验正式下载。
+程序和 Web 来自 [Actions 52666971251](https://github.com/farfarfun/funfleet-dev/actions/runs/52666971251) 第 1 次尝试，工作区提交为 [4c7a63b](https://github.com/farfarfun/funfleet-dev/tree/4c7a63ba3d5d092c904ae9fcb02e374681457f6a)，版本目录为 `526669712510011`。完整构件内嵌的安装示例为回退用的 v0.1.0。安装 v0.2.0 时请使用本节摘要和单行校验清单。
 
 用可信的普通用户在同一 Bash 会话执行。先核对校验文件自身，再用它校验压缩包。任一步失败都停止安装。
 
@@ -49,7 +88,7 @@ fundeploy service funfleet status
 set -euo pipefail
 umask 077
 [[ "$(id -u)" != 0 ]]
-base=https://github.com/farfarfun/funfleet/releases/download/v0.1.0
+base=https://github.com/farfarfun/funfleet/releases/download/v0.2.0
 archive=funfleet-linux-x64.tar.gz
 download="$(mktemp -d "$HOME/.funfleet-download.XXXXXXXX")"
 (
@@ -57,7 +96,7 @@ download="$(mktemp -d "$HOME/.funfleet-download.XXXXXXXX")"
   for file in SHA256SUMS "$archive"; do
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$file" "$base/$file"
   done
-  printf '%s  SHA256SUMS\n' '9c824d6f413b95b30e76c3cd7c8e14cf1817d15ed82ecfe1524c0012830f796a' |
+  printf '%s  SHA256SUMS\n' '469973024d3fd7849253969d7b55d5c2814a773650274ba6ce7c801281da9f95' |
     sha256sum --check --strict
   sha256sum --check --strict SHA256SUMS
 )
@@ -65,13 +104,13 @@ download="$(mktemp -d "$HOME/.funfleet-download.XXXXXXXX")"
 
 ### 在私有目录安装或升级
 
-轻量包顶层是 `funfleet`、`web/` 和 `artifacts.json`。首次试用也可按[产品 README](https://github.com/farfarfun/funfleet#linux-x64-个人版)在新的私有目录直接解包，用 `./funfleet hub` 启动。该布局的 `web/` 是实际目录。下文采用版本目录，便于同时切换程序和 Web。两种布局请分开管理，迁移时先停服、备份，在新的私有目录安装后恢复数据，保留原目录。
+轻量包顶层是 `funfleet`、`web/` 和 `artifacts.json`。首次试用也可按[产品 README](https://github.com/farfarfun/funfleet#linux-x64-与-macos-个人版)在新的私有目录直接解包，用 `./funfleet hub` 启动。该布局的 `web/` 是实际目录。下文采用版本目录，便于同时切换程序和 Web。两种布局请分开管理，迁移时先停服、备份，在新的私有目录安装后恢复数据，保留原目录。
 
 **升级前先完成[停服与备份](#升级备份与恢复)的前两步。** 以下示例需要 GNU tar、coreutils 和 jq。只在可信账号独占的绝对路径中操作。同一时刻只运行一次安装。已有同名版本目录、非私有目录或未知链接时，先核对来历，不要覆盖或删除。升级到其他版本时，从该版本的发布记录重新取得下载地址、校验值、工作区 SHA 和数字版本号。
 
 ```bash
 export FUNFLEET_HOME="${FUNFLEET_HOME:-$HOME/.local/share/funfleet}"
-version=525340286650011
+version=526669712510011
 (
   set -euo pipefail
   umask 077
@@ -97,7 +136,7 @@ version=525340286650011
   [[ -x "$stage/release/funfleet" && -f "$stage/release/web/index.html" ]]
   jq -e --arg version "$version" '
     .role == "candidate" and .version == $version and
-    .workspace == "ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c"
+    .workspace == "4c7a63ba3d5d092c904ae9fcb02e374681457f6a"
   ' "$stage/release/artifacts.json" >/dev/null
   mv -T -- "$stage/release" "$version"
   ln -s "$version" "$stage/next"
@@ -116,7 +155,7 @@ FunDeploy 使用轻量包，Hub 默认入口为 `127.0.0.1:8820`。手动部署�
 
 本节供有构件读取权限、需要核验历史候选或配置隔离写入的管理员使用。**含镜像的完整候选仅在 GitHub Actions 保存 30 天，正式发布页不提供镜像或完整 ZIP。** 一般安装无需保存镜像，Actions 构件按原期限过期。若无法取得匹配的可信归档，保持只读。
 
-在 `farfarfun/funfleet-dev` 选择成功的 **FunFleet release candidate** 运行，核对仓库、分支、运行 ID、尝试次数和完整工作区 SHA。v0.1.0 对应上文的运行和工作区提交。构件名为 `funfleet-candidate-<工作区 SHA>`，`funfleet-baseline-…` 只供回退演练。不要使用产品入口仓库的提交、普通 CI 调试包或其他运行中的镜像。相同提交重新构建后仍须核对运行、摘要和镜像。
+在 `farfarfun/funfleet-dev` 选择成功的 **FunFleet release candidate** 运行，核对仓库、分支、运行 ID、尝试次数和完整工作区 SHA。v0.2.0 对应上文的运行和工作区提交。构件名为 `funfleet-candidate-<工作区 SHA>`，`funfleet-baseline-…` 只供回退演练。不要使用产品入口仓库的提交、普通 CI 调试包或其他运行中的镜像。相同提交重新构建后仍须核对运行、摘要和镜像。
 
 需要 Linux x64、Python 3.11+、Git 和具有构件只读权限的 GitHub CLI，示例环境为 Ubuntu 24.04。先设置 `RUN_ID`、`SHA` 和 `SUMS_SHA256`。最后一个值须从受信任的该次 Actions 运行摘要的 **candidate** 行独立取得，它是完整候选内部 `SHA256SUMS` 文件的 SHA-256。切勿使用上文正式附件的单行校验文件摘要。不要执行未经校验的包内脚本。
 
@@ -213,6 +252,6 @@ funfleet codex write get "$ID"
 
 ## 演练范围
 
-`test/release.py` 在 Actions 临时运行机对本机专用 `funfleet.test` 签发短期证书，Nginx 仅监听 `127.0.0.1:8443`。核对不可信 CA、伪造来源、错误主机、错误令牌、SSE 事件及断线重放。另用 1A10 的 `bfe16cd017c1663a77bfe00bc2ad9f993650b6d9` 重建旧版做升级和回退。恢复耗时自复制快照起，至 Hub 可读、凭据及样本核对完成止。记录以具体 Actions 运行结果为准。
+`test/release.py` 在 Actions 临时运行机对本机专用 `funfleet.test` 签发短期证书，Nginx 仅监听 `127.0.0.1:8443`。核对不可信 CA、伪造来源、错误主机、错误令牌、SSE 事件及断线重放。另用 v0.1.0 的 `ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c` 重建旧版做升级和回退。恢复耗时自复制快照起，至 Hub 可读、凭据及样本核对完成止。记录以具体 Actions 运行结果为准。
 
 该演练只用临时测试凭据和回环模型，未覆盖公网 DNS、真实外网负载、长期证书续期、异机备份基础设施和生产恢复时间。线上限额模型验证单独执行。正式投用前依实际容量确定可接受的数据损失和恢复时限。

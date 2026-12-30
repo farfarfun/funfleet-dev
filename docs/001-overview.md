@@ -19,7 +19,7 @@
 
 ## FunFleet 协作平台设计与未验证清单
 
-2026-12-30，正式版 [v0.2.0](project/project-governance/013-release.md) 提供 Linux x64 轻量包。团队协作使用单域名、单 Hub 和 FunFleet 自有群。团队能力默认关闭。[v0.2.0-rc.1 预发布检查](project/project-governance/012-rc.md)按原方案 002–007 复核真人拉群、Agent 与项目隔离、四端交付和受限安装。团队功能在个人模式中不可用。[二至六期 35 项开发与隔离证据](project/project-governance/011-team-evidence.md)和原 HAPI 对标状态分别保留，均不代替实站验收。
+2026-12-30，正式版 [v0.2.0](project/project-governance/013-release.md) 提供 Linux x64、macOS Apple Silicon 和 Intel 轻量包。团队协作使用单域名、单 Hub 和 FunFleet 自有群。团队能力默认关闭。[v0.2.0-rc.1 预发布检查](project/project-governance/012-rc.md)按原方案 002–007 复核真人拉群、Agent 与项目隔离、四端交付和受限安装。团队功能在个人模式中不可用。[二至六期 35 项开发与隔离证据](project/project-governance/011-team-evidence.md)和原 HAPI 对标状态分别保留，均不代替实站验收。
 
 工作区 `dff37fc` 的 [Flutter 分析和组件测试](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162845363021)通过 126/126 项，无点击未命中警告。官方 Casdoor v4.38.0 临时实例使用一次性账号，[授权码、PKCE、邀请、防重放、单次和全局登出](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846008712)通过。相应修正没有回移到个人版。[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52625838222)和[浏览器交互](https://github.com/farfarfun/funfleet-dev/actions/runs/52625842430)通过。公开下载内容已与候选输出逐字节核对。[复验范围](project/project-governance/012-rc.md#集成与同包验证)区分同包验证、调试构建与跳过项。
 

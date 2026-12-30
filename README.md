@@ -1,6 +1,6 @@
 # FunFleet
 
-FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。个人版面向单一可信所有者。[v0.2.0 正式版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0) 提供 Linux x64 轻量包和校验清单。Hub 和 Web 共用一个回环端口，手动指定 `FUNFLEET_PORT=8820` 即可与 FunDeploy 的默认端口一致。
+FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 Rust 与 Flutter 各组件版本，统一运行 GitHub Actions 集成验证。个人版面向单一可信所有者。[v0.2.0 正式版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0) 提供 Linux x64、macOS Apple Silicon 和 Intel 轻量包和校验清单。Hub 和 Web 共用一个回环端口，手动指定 `FUNFLEET_PORT=8820` 即可与 FunDeploy 的默认端口一致。
 
 [安装与恢复](docs/project/project-governance/008-release.md) · [发布记录与摘要](docs/project/project-governance/013-release.md) · [验收状态与未验证项](docs/001-overview.md)
 
@@ -14,7 +14,7 @@ FunFleet 是面向多台开发机的 Agent 会话控制台。此工作区固定 
 
 ## 在本机试用调试构件
 
-从 [Actions](https://github.com/farfarfun/funfleet-dev/actions/workflows/ci.yml) 的同一次成功运行下载 Linux x64 和 Web 构件。将前者解压至空目录、后者解压至该目录的 web/，确认 web/index.html 存在。不要在 web/ 内放入私有文件。仅在可信环境使用。
+从 [Actions](https://github.com/farfarfun/funfleet-dev/actions/workflows/candidate.yml) 的同一次成功运行下载 Linux x64 和 Web 构件。将前者解压至空目录、后者解压至该目录的 web/，确认 web/index.html 存在。不要在 web/ 内放入私有文件。仅在可信环境使用。
 
     chmod +x funfleet
     umask 077
@@ -243,7 +243,7 @@ Codex、Pi 和 Claude 也支持远程选择。开启对应 Agent 和 `FUNFLEET_P
 
 该安装器会从 master 自动选择版本。安装或回退已验收的个人版，请按[候选安装与恢复](docs/project/project-governance/008-release.md)使用指定运行的随包安装器，并单独保管数据目录。
 
-需要 Python 3.11+ 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `python scripts/install.py`，Linux x64 和 macOS ARM64 也可使用 `scripts/install.sh`。Windows x64 需要创建目录符号链接的权限。再次执行同一命令即可升级。安装器在 master 最近 10 次成功运行中查找同时包含匹配平台程序和 Web 的最新运行，Linux 使用集成工作流，macOS 和 Windows 使用桌面工作流。校验 GitHub 提供的 SHA-256 后，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
+需要 Python 3.11+ 和已登录且能读取 Actions 构件的 GitHub CLI。在可信工作区运行 `python scripts/install.py`，Linux x64 和两种 macOS 架构也可使用 `scripts/install.sh`。Windows x64 需要创建目录符号链接的权限。再次执行同一命令即可升级。安装器在 master 最近 10 次成功运行中查找同时包含匹配平台程序和 Web 的最新运行，Linux 和 macOS 使用发布候选工作流，Windows 使用桌面工作流。校验 GitHub 提供的 SHA-256 后，安装到独立版本目录，再切换 current 链接。默认目录为 ~/.local/share/funfleet，也可设置 FUNFLEET_HOME。请使用独立的私有目录。
 
 按[调试构件说明](#在本机试用调试构件)配置令牌后进入安装目录执行 `./current/funfleet hub`，数据库保存在该目录下，Web 文件通过 web 链接提供。升级前先停止 Hub 并备份数据库，升级后重新启动进程。旧版本目录保留，不自动回退数据库。
 

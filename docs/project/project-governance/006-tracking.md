@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30 11:13（上海时间），[v0.2.0 正式版](013-release.md) 已发布并更新 Latest。工作区 `4c7a63b`、产品 `8ef9060`，单次 [Actions](https://github.com/farfarfun/funfleet-dev/actions/runs/52666971251) 验证 18/18，六个正式附件复取一致。六仓库快进合并后核对并清理 15 个本地和 15 个远端开发分支，保留 master、标签和提交历史。1C07 完成。1C06 的 [FunDeploy 联合验证](https://github.com/farfarfun/fundeploy/actions/runs/52668997480) 单独跟踪。团队受限，实站从 2A02 接续。
+
 2026-12-30（上海时间），所有者追加个人版 macOS 和一次 Actions 发布要求。原 Linux 候选已完成[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52665105723)，尚未打标签。追加 1C06，构建 Apple Silicon、Intel 两种轻量包并验证 Hub、Web、Runner 和 FunDeploy 安装。1C07 将构建、集成、同包验证与浏览器验证并入一次候选运行。Windows 正式包、服务管理与升级回退列入后续 1C08。保持 Linux 写入边界，团队默认关闭。
 
 2026-12-30（上海时间），所有者确认改发正式版 `v0.2.0` 并更新 Latest。RC.2 两次运行 52662674878、52662674748 已取消，未打标签。按 1C05、6A08 在 master 重跑隔离验收，团队功能默认关闭。六仓库先快进合并，确认各分支提交均在远端主线后清理本地和远端开发分支，保留标签。详见[正式版记录](013-release.md)。

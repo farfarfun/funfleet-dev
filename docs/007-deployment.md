@@ -2,7 +2,7 @@
 
 [设计总览](002-architecture.md) · [跨平台接入](006-channels.md) · [当前证据](001-overview.md)
 
-已定部署形态为一个公网域名、一个 FunFleet Hub。本页保留目标方案与上线检查。预发布版的受限试用请使用[团队试用手册](010-team-setup.md)、[渠道接入](008-channels-integration.md)与[团队库恢复](009-team-operations.md)。[README](../README.md) 中的个人凭据不能供团队成员共用。真实身份平台、渠道与生产站点需另行验收。
+已定部署形态为一个公网域名、一个 FunFleet Hub。本页保留目标方案与上线检查。团队受限试用请使用[团队试用手册](010-team-setup.md)、[渠道接入](008-channels-integration.md)与[团队库恢复](009-team-operations.md)。[README](../README.md) 中的个人凭据不能供团队成员共用。真实身份平台、渠道与生产站点需另行验收。
 
 Linux x64 正式包默认使用个人模式，团队功能限受控试用。`v0.2.0` 的工作区、组件、附件摘要与复验范围见[正式版记录](project/project-governance/013-release.md)。仅在需要受控执行的专用 Runner 上导入经校验的临时离线镜像。
 
