@@ -15,6 +15,9 @@ assert "runner start" in subprocess.check_output([binary, "--help"], text=True)
 with tempfile.TemporaryDirectory() as root:
     env = dict(os.environ, FUNFLEET_TOKEN=secrets.token_hex(32),
                FUNFLEET_RUNNERS=json.dumps({"desktop": secrets.token_hex(32)}))
+    packaged = (binary.parent / "web/index.html").is_file()
+    if packaged:
+        (Path(root) / "web").symlink_to(binary.parent / "web", target_is_directory=True)
     hub = subprocess.Popen([binary, "hub"], cwd=root, env=env)
     try:
         for _ in range(50):
@@ -27,6 +30,31 @@ with tempfile.TemporaryDirectory() as root:
                 time.sleep(0.2)
         else:
             raise AssertionError("Hub did not become ready")
+        if packaged:
+            with urllib.request.urlopen("http://127.0.0.1:7310/", timeout=5) as result:
+                assert result.read() == (binary.parent / "web/index.html").read_bytes()
+            fixture = Path(root) / "codex"
+            fixture.write_text('#!/bin/sh\n[ "$1" = --version ]\n')
+            fixture.chmod(0o700)
+            config = dict(PATH=root, HOME=root, FUNFLEET_CODEX_ONLY="1",
+                          FUNFLEET_RUNNER_TOKEN=json.loads(env["FUNFLEET_RUNNERS"])["desktop"])
+            request = urllib.request.Request("http://127.0.0.1:7310/api/v1/fleet",
+                headers={"Authorization": "Bearer " + env["FUNFLEET_TOKEN"]})
+            runner = subprocess.Popen([binary, "runner", "start-sync", root], cwd=root, env=config)
+            try:
+                for _ in range(50):
+                    assert runner.poll() is None
+                    with urllib.request.urlopen(request, timeout=3) as response:
+                        machines = json.load(response)["machines"]
+                    if machines:
+                        assert machines[0]["agents"] == ["codex"] and not machines[0]["writeIsolation"]
+                        break
+                    time.sleep(0.2)
+                else:
+                    raise AssertionError("Runner failed to register")
+            finally:
+                runner.terminate()
+                runner.wait(timeout=10)
         data = subprocess.check_output([binary, "ping-peer", "--list"], env=env, timeout=10)
         assert json.loads(data) == []
         def post(route, body, token):

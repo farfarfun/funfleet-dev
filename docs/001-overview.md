@@ -2,6 +2,8 @@
 
 对标 [HAPI v0.37.5](https://github.com/tiann/hapi/tree/35ef4effbd90f2db81d1204a0b414938f0fb19b8)，当前 [v0.2.0](project/project-governance/013-release.md) 默认使用单一可信所有者个人模式。核对范围包括[使用指南](https://github.com/tiann/hapi/tree/v0.37.5/docs/guide)、[客户端契约](https://github.com/tiann/hapi/tree/v0.37.5/docs/api/client-contract)和 [Hub 路由](https://github.com/tiann/hapi/tree/v0.37.5/hub/src/web/routes)。本表按功能归类，尚未完成逐个命令、协议字段和平台的等价性验收。未单列的能力均未验证。
 
+个人版追加 Mac 双架构原生包，当前验收见[正式记录](project/project-governance/013-release.md)。Mac 不支持本机隔离写入，未做 Apple Developer ID 签名与公证、真实模型或各代 macOS 实机验证。Windows 正式分发与服务管理待 1C08。
+
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
 
 ## 一期个人版 v0.1.0
@@ -17,7 +19,7 @@
 
 ## FunFleet 协作平台设计与未验证清单
 
-2026-12-30，已发布 Linux x64 [v0.2.0-rc.1 预发布版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0-rc.1)。团队协作使用单域名、单 Hub 和 FunFleet 自有群。团队能力默认关闭。[v0.2.0-rc.1 预发布检查](project/project-governance/012-rc.md)按原方案 002–007 复核真人拉群、Agent 与项目隔离、四端交付和受限安装。团队功能在个人模式中不可用。[二至六期 35 项开发与隔离证据](project/project-governance/011-team-evidence.md)和原 HAPI 对标状态分别保留，均不代替实站验收。
+2026-12-30，正式版 [v0.2.0](project/project-governance/013-release.md) 提供 Linux x64 轻量包。团队协作使用单域名、单 Hub 和 FunFleet 自有群。团队能力默认关闭。[v0.2.0-rc.1 预发布检查](project/project-governance/012-rc.md)按原方案 002–007 复核真人拉群、Agent 与项目隔离、四端交付和受限安装。团队功能在个人模式中不可用。[二至六期 35 项开发与隔离证据](project/project-governance/011-team-evidence.md)和原 HAPI 对标状态分别保留，均不代替实站验收。
 
 工作区 `dff37fc` 的 [Flutter 分析和组件测试](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162845363021)通过 126/126 项，无点击未命中警告。官方 Casdoor v4.38.0 临时实例使用一次性账号，[授权码、PKCE、邀请、防重放、单次和全局登出](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173/job/162846008712)通过。相应修正没有回移到个人版。[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52625838222)和[浏览器交互](https://github.com/farfarfun/funfleet-dev/actions/runs/52625842430)通过。公开下载内容已与候选输出逐字节核对。[复验范围](project/project-governance/012-rc.md#集成与同包验证)区分同包验证、调试构建与跳过项。
 
@@ -32,7 +34,7 @@
 | [006 渠道](006-channels.md) | 回环平台、两个 H5 入口、Node 中的小程序页面逻辑、Flutter Web。同名群、配对、换绑、迟到回调、草稿核对、本人撤回、跨设备退群与重新邀请、外部访客与负责人讨论、审阅和发布 | 微信真机、合法域名、主体资质、类目、订阅模板和原生通知跳转。钉钉真实企业、可见范围、机器人收发和企业撤权自动同步。Telegram Bot、Mini App、话题授权及真机。实际网络可达性、剪贴板、限流、送达、平台撤回和外部已复制内容删除均无保证 |
 | [007 部署与恢复](007-deployment.md) | 8820 受限 HTTPS 白名单、IP 限流、证书替换、安装与回退、独占写入、短时并发、忙锁、站点统计、两台虚拟机的隔离还原、旧许可失效 | 生产 DNS、TLS 续期与切换，真实断电、磁盘耗尽及损坏，生产异机灾备、持续容量、生产 RTO 和 RPO。备份为明文，需独立加密保管。快照后已确认写入可能丢失 |
 
-这些测试只使用合成业务数据。受限 HTTPS 作业运行安装后的发布构建，验证登录发起与取消。完整 OIDC、渠道与讨论流程在调试构建上使用回环服务。正式构建禁止用调试开关启用不安全的 HTTP 身份来源。预发布面向受限试用，未部署生产。启用外部入口前按[执行记录](project/project-governance/006-tracking.md)补真实账号和环境证据。
+这些测试只使用合成业务数据。受限 HTTPS 作业运行安装后的发布构建，验证登录发起与取消。完整 OIDC、渠道与讨论流程在调试构建上使用回环服务。正式构建禁止用调试开关启用不安全的 HTTP 身份来源。团队模式限受控试用，未部署生产。启用外部入口前按[执行记录](project/project-governance/006-tracking.md)补真实账号和环境证据。
 
 ## 已有证据
 

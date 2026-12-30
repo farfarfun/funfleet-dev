@@ -7,6 +7,13 @@ import shutil
 from pathlib import Path
 from zipfile import ZipFile
 
+TARGETS = {
+    ("Linux", "x86_64"): "linux-x64",
+    ("Darwin", "arm64"): "macos-arm64",
+    ("Darwin", "x86_64"): "macos-x64",
+    ("Windows", "amd64"): "windows-x64",
+}
+
 
 def unpack(path: Path, digest: str, target: Path) -> None:
     with path.open("rb") as stream:
@@ -33,7 +40,7 @@ def activate(stage: Path, run: int, target: str = "linux-x64") -> None:
     metadata = json.loads((stage / "artifacts.json").read_text())
     digests = {row["name"]: row["digest"] for row in metadata["artifacts"]}
     bundle = stage / "release"
-    if target not in {"linux-x64", "macos-arm64", "windows-x64"} or run <= 0:
+    if target not in TARGETS.values() or run <= 0:
         raise ValueError("无效的平台或版本")
     name = f"funfleet-{target}"
     binary = "funfleet.exe" if target == "windows-x64" else "funfleet"

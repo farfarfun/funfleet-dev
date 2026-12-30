@@ -1,7 +1,13 @@
 name: FunFleet integration
 on:
   push:
+    branches-ignore: [master, 'development/**']
   pull_request:
+  workflow_call:
+    inputs:
+      candidate_run_id:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       candidate_run_id:
@@ -12,6 +18,9 @@ permissions:
   actions: read
 jobs:
   linux:
+    # Only debug builds allow loopback identity and model fixtures.
+    outputs:
+      team_binary: ${{ steps.team_binary.outputs.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -23,8 +32,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo test --workspace --locked
-      - if: inputs.candidate_run_id == ''
-        run: cargo build --locked --bin funfleet
+      - id: team_binary
+        if: inputs.candidate_run_id == '' || inputs.candidate_run_id == github.run_id
+        run: |
+          cargo build --locked --bin funfleet
+          echo "name=${{ inputs.candidate_run_id && 'funfleet-team-debug' || 'funfleet-linux-x64' }}" >> "$GITHUB_OUTPUT"
+      - if: inputs.candidate_run_id && steps.team_binary.outputs.name
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.team_binary.outputs.name }}
+          path: target/debug/funfleet
+          retention-days: 1
       - if: inputs.candidate_run_id
         uses: ./.github/actions/load-candidate
         with:
@@ -42,7 +60,7 @@ jobs:
           name: funfleet-linux-x64
           path: target/debug/funfleet
   casdoor:
-    if: inputs.candidate_run_id == ''
+    if: needs.linux.outputs.team_binary
     needs: linux
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -52,7 +70,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: funfleet-linux-x64
+          name: ${{ needs.linux.outputs.team_binary }}
           path: target/debug
       - name: Verify the official Casdoor server using only loopback and disposable local accounts
         shell: bash
@@ -71,7 +89,7 @@ jobs:
               env -i HOME="$3" PATH=/usr/bin:/bin /usr/bin/python3 -B test/team_casdoor.py "$3"
           ' -- "$(id -u)" "$(id -g)" "$root"
   team:
-    if: inputs.candidate_run_id == ''
+    if: needs.linux.outputs.team_binary
     needs: linux
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -83,7 +101,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: funfleet-linux-x64
+          name: ${{ needs.linux.outputs.team_binary }}
           path: target/debug
       - name: Verify invited collaboration with loopback identity, model and channel fixtures
         run: |
@@ -109,8 +127,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   recovery:
-    if: inputs.candidate_run_id == ''
-    needs: [team, web]
+    if: needs.linux.outputs.team_binary
+    needs: [linux, team, web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -119,7 +137,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: funfleet-linux-x64
+          name: ${{ needs.linux.outputs.team_binary }}
           path: target/debug
       - uses: actions/download-artifact@v7
         with:
@@ -161,6 +179,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright-core@1.66.1
           CHROME_BIN="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/browser/node_modules" node test/passkeys.cjs
       - name: Run python3 test/smoke.py with a foreground Supervisor
+        env:
+          FUNFLEET_CANDIDATE: ${{ inputs.candidate_run_id }}
         run: |
           python3 -m pip install -q --target "$RUNNER_TEMP/supervisor" supervisor==4.2.5 setuptools==80.9.0
           FUNFLEET_TEST_SUPERVISOR="$RUNNER_TEMP/supervisor" python3 test/smoke.py
@@ -305,7 +325,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: funfleet-linux-x64
+          name: ${{ matrix.suite == 'team' && needs.linux.outputs.team_binary || 'funfleet-linux-x64' }}
           path: target/debug
       - run: chmod +x target/debug/funfleet
       - uses: actions/download-artifact@v7
@@ -326,11 +346,16 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/codex/node_modules" CHROME_BIN="$(command -v google-chrome)"
           xvfb-run -a node test/browser-notices.cjs
       - name: Verify two independent team browsers with a disposable issuer
-        if: matrix.suite == 'team' && inputs.candidate_run_id == ''
+        if: matrix.suite == 'team' && needs.linux.outputs.team_binary
         run: |
           export NODE_PATH="$RUNNER_TEMP/codex/node_modules" CHROME_BIN="$(command -v google-chrome)"
           python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
           PYTHONPATH="$RUNNER_TEMP/team" python3 test/team.py --browser
+      - if: matrix.suite == 'writes' && inputs.candidate_run_id && needs.linux.outputs.team_binary
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.linux.outputs.team_binary }}
+          path: ${{ runner.temp }}/team-debug
       - name: Test offline container and write authorization
         if: matrix.suite == 'writes'
         run: |
@@ -344,7 +369,10 @@ jobs:
             export FUNFLEET_TEST_IMAGE="$(cat "$RUNNER_TEMP/image-id")"
           fi
           PATH="$RUNNER_TEMP/codex/node_modules/.bin:$PATH" python3 test/writes.py
-          if [[ -f "$RUNNER_TEMP/image-id" ]]; then
+          if [[ -f "$RUNNER_TEMP/team-debug/funfleet" ]]; then
+            install -m 700 "$RUNNER_TEMP/team-debug/funfleet" target/debug/funfleet
+          fi
+          if [[ -n "${{ needs.linux.outputs.team_binary }}" ]]; then
             python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
             PYTHONPATH="$RUNNER_TEMP/team" python3 test/team.py --runner
           fi

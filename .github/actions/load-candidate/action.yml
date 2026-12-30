@@ -2,7 +2,7 @@ name: Load the matching FunFleet release candidate
 description: Check the successful run, commit and artifact before exercising the installed release.
 inputs:
   run-id:
-    description: Successful candidate.yml run ID for this commit
+    description: Current candidate.yml run ID or a successful prior candidate for this commit
     required: true
 runs:
   using: composite
@@ -16,8 +16,10 @@ runs:
         [[ "$CANDIDATE" =~ ^[1-9][0-9]*$ ]]
         gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" | jq -e '
           .head_repository.full_name == env.GITHUB_REPOSITORY and
-          .path == ".github/workflows/candidate.yml" and .status == "completed" and
-          .conclusion == "success" and .head_branch == env.GITHUB_REF_NAME and
+          .path == ".github/workflows/candidate.yml" and
+          (env.CANDIDATE == env.GITHUB_RUN_ID or
+            (.status == "completed" and .conclusion == "success")) and
+          .head_branch == env.GITHUB_REF_NAME and
           .head_sha == env.GITHUB_SHA'
     - uses: actions/download-artifact@v7
       with:

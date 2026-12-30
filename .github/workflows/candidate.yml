@@ -5,23 +5,19 @@ on:
     paths:
       - '.github/workflows/candidate.yml'
       - '.github/workflows/ci.yml'
+      - '.github/workflows/macos.yml'
       - '.github/workflows/shortcuts.yml'
       - '.github/actions/load-candidate/action.yml'
       - 'apps/*'
       - 'Cargo.*'
-      - 'scripts/release*'
-      - 'scripts/team-proxy.conf'
-      - 'scripts/team-limits.conf'
-      - 'scripts/team_recovery.py'
-      - 'scripts/channel-web.sh'
-      - 'scripts/artifacts.py'
-      - 'scripts/write.Dockerfile'
+      - 'scripts/**'
       - 'test/**'
       - '.github/workflows/online.yml'
       - 'docs/project/project-governance/008-release.md'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 env:
   BASELINE: ce6ad8a8a9e43198a4c55797b7bfef1f5eeed46c
 jobs:
@@ -81,6 +77,22 @@ jobs:
           compression-level: 0
           overwrite: true
           retention-days: ${{ matrix.role == 'candidate' && 30 || 3 }}
+
+  integration:
+    needs: bundle
+    uses: ./.github/workflows/ci.yml
+    with:
+      candidate_run_id: ${{ format('{0}', github.run_id) }}
+
+  shortcuts:
+    needs: bundle
+    uses: ./.github/workflows/shortcuts.yml
+    with:
+      candidate_run_id: ${{ format('{0}', github.run_id) }}
+
+  macos:
+    needs: bundle
+    uses: ./.github/workflows/macos.yml
 
   verify:
     needs: bundle

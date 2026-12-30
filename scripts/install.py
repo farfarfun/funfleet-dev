@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from artifacts import activate
+from artifacts import TARGETS, activate
 
 API = "repos/farfarfun/funfleet-dev/actions"
 
@@ -22,14 +22,10 @@ def github(path: str, output: Path | None = None):
 
 
 def install() -> None:
-    target = {
-        ("Linux", "x86_64"): "linux-x64",
-        ("Darwin", "arm64"): "macos-arm64",
-        ("Windows", "amd64"): "windows-x64",
-    }.get((platform.system(), platform.machine().lower()))
+    target = TARGETS.get((platform.system(), platform.machine().lower()))
     if not target:
-        raise SystemExit("仅支持 Linux x64、macOS ARM64 和 Windows x64")
-    workflow, event = ("ci", "push") if target == "linux-x64" else ("desktop", "workflow_dispatch")
+        raise SystemExit("仅支持 Linux x64、macOS Apple Silicon / Intel 和 Windows x64")
+    workflow, event = ("desktop", "workflow_dispatch") if target == "windows-x64" else ("candidate", "push")
     runs = github(f"workflows/{workflow}.yml/runs?branch=master&event={event}&status=success&per_page=10")
     names = [f"funfleet-{target}", "funfleet-web"]
     for row in runs["workflow_runs"]:

@@ -3569,7 +3569,7 @@ print(json.dumps(dict(command=dict(name="usage",data=dict(groups=[
         api("poll",worker,dict(poll,report=dict(first_report,id=next_turn["id"],resolved_questions=[answered["id"]])))
         assert not api("fleet",peers)["approvals"]
         assert api("poll",worker,poll) is None
-        if os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch":
+        if os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch" or os.environ.get("FUNFLEET_CANDIDATE"):
             hub.terminate()
             hub.wait(timeout=5)
             hub_env["FUNFLEET_MAX_UPLOAD_BYTES"]=str(100*1024*1024)

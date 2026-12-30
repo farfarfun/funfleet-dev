@@ -7,9 +7,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from scripts.artifacts import activate
+from scripts.artifacts import TARGETS, activate
 
-target = {"Windows": "windows-x64", "Darwin": "macos-arm64", "Linux": "linux-x64"}[platform.system()]
+assert TARGETS["Darwin", "arm64"] == "macos-arm64"
+assert TARGETS["Darwin", "x86_64"] == "macos-x64"
+target = TARGETS[platform.system(), platform.machine().lower()]
 binary = "funfleet.exe" if platform.system() == "Windows" else "funfleet"
 
 
