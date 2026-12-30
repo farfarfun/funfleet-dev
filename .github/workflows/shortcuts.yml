@@ -24,6 +24,8 @@ jobs:
           persist-credentials: false
       - if: inputs.candidate_run_id == ''
         uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.101.0'
       - if: inputs.candidate_run_id == ''
         uses: Swatinem/rust-cache@v2
       - if: inputs.candidate_run_id == ''
@@ -35,7 +37,9 @@ jobs:
           cache: true
       - if: inputs.candidate_run_id == ''
         working-directory: apps/funfleet-client
-        run: flutter build web --release --no-web-resources-cdn
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build web --no-pub --release --no-web-resources-cdn
       - if: inputs.candidate_run_id
         uses: ./.github/actions/load-candidate
         with:

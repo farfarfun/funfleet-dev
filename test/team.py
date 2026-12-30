@@ -424,6 +424,8 @@ def check_migration(suite):
     assert path.stat().st_mode & 0o077 == 0
     assert (suite.root / "funfleet-team.sqlite").is_file()
     with sqlite3.connect(suite.root / "funfleet.sqlite") as legacy:
+        owner = legacy.execute("SELECT user FROM console_account WHERE slot=1").fetchone()
+        assert owner and owner[0]
         legacy.execute("CREATE TABLE rollout_sample(marker TEXT)")
         legacy.execute("INSERT INTO rollout_sample VALUES('still private')")
         legacy.executemany(
@@ -485,9 +487,19 @@ def check_migration(suite):
         assert legacy.execute("SELECT marker FROM rollout_sample").fetchone() == (
             "still private",
         )
-        assert not legacy.execute(
-            "SELECT name FROM sqlite_schema WHERE name='users'"
-        ).fetchall()
+        # The isolated legacy console now has its own persistent user. A
+        # migration must neither change that grant nor bind a team identity.
+        assert legacy.execute("SELECT id FROM users").fetchall() == [owner]
+        assert legacy.execute("SELECT user FROM console_account").fetchall() == [owner]
+        assert legacy.execute("SELECT space,user,role FROM space_members").fetchall() == [
+            ("default", owner[0], "owner")
+        ]
+        assert legacy.execute("SELECT space,user FROM console_grants").fetchall() == [
+            ("default", owner[0])
+        ]
+        assert not legacy.execute("SELECT 1 FROM oidc_subjects").fetchone()
+    with suite.db() as db:
+        assert not db.execute("SELECT 1 FROM users WHERE id=?", owner).fetchone()
     old = {"Authorization": "Bearer " + suite.owner}
     suite.anon.call("GET", "/api/v1/fleet", headers=old)
     for path in ["/me", "/members", "/projects", "/conversations", "/events"]:

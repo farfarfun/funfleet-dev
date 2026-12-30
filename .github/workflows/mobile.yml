@@ -42,9 +42,9 @@ jobs:
           flutter create --no-pub --empty --org com.farfarfun --project-name funfleet_client --platforms=${{ matrix.platform }} mobile
           cd mobile
           rm -rf lib test
-          cp -R ../apps/funfleet-client/{lib,test,pubspec.yaml} .
-          flutter pub get
-          flutter test
+          cp -R ../apps/funfleet-client/{lib,test,pubspec.yaml,pubspec.lock} .
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub
       - name: Build Android development APK
         if: matrix.platform == 'android'
         working-directory: mobile
@@ -71,7 +71,7 @@ jobs:
           grep -q 'android:scheme="funfleet"' android/app/src/main/AndroidManifest.xml
           set -o pipefail
           for delay in 30 90 0; do
-            if flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/android-build.log"; then
+            if flutter build apk --no-pub --debug 2>&1 | tee "$RUNNER_TEMP/android-build.log"; then
               exit 0
             fi
             if [[ "$delay" == 0 ]] || ! grep -q '429.*Too Many Requests' "$RUNNER_TEMP/android-build.log"; then
@@ -89,7 +89,7 @@ jobs:
             -c 'Add :CFBundleURLTypes array' -c 'Add :CFBundleURLTypes:0 dict' \
             -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
             -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string funfleet' ios/Runner/Info.plist
-          flutter build ios --release --no-codesign
+          flutter build ios --no-pub --release --no-codesign
           ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
       - uses: actions/upload-artifact@v6
         with:
@@ -114,7 +114,7 @@ jobs:
       - name: Build iOS simulator application
         if: matrix.platform == 'ios'
         working-directory: mobile
-        run: flutter build ios --simulator --debug
+        run: flutter build ios --no-pub --simulator --debug
       - name: Resolve pairing links on iOS
         if: matrix.platform == 'ios'
         run: bash test/ios-pairing.sh

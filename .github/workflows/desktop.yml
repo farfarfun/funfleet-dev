@@ -36,6 +36,8 @@ jobs:
         env:
           PYTHONPATH: .
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.101.0'
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked --bin funfleet
@@ -62,10 +64,10 @@ jobs:
         with:
           flutter-version: '3.50.4'
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
-      - run: flutter build web --release --no-web-resources-cdn
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build web --no-pub --release --no-web-resources-cdn
       - uses: actions/upload-artifact@v6
         with:
           name: funfleet-web

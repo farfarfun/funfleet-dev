@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import secrets
 import subprocess
 import tempfile
@@ -23,6 +24,35 @@ BASE = "fn answer() -> u8 { 41 }\n"
 EDIT = "Replace 41 with 42. Preserve all whitespace including the final newline."
 MARKER = "FF" + secrets.token_hex(6)
 QUESTION = "Respond with exactly " + MARKER + " and no other text."
+
+
+def check_stream(stream):
+    """Record protocol metadata only. Never log generated text, ids or headers."""
+    kinds = set()
+    for line in stream.splitlines():
+        if not line.startswith(b"data:"):
+            continue
+        raw = line[5:].strip()
+        if raw == b"[DONE]":
+            continue
+        event = json.loads(raw)
+        kind = event.get("type", "")
+        if re.fullmatch(r"response\.[a-z_.]{1,60}", kind):
+            kinds.add(kind)
+        if kind != "response.completed":
+            continue
+        response = event["response"]
+        usage = response.get("usage") or {}
+        total = usage.get("total_tokens")
+        print("Metered tokens", total if type(total) is int else "missing", flush=True)
+        try:
+            [item] = [m for m in response["output"] if m["type"] != "reasoning"]
+            [part] = item["content"]
+            matched = json.loads(part["text"]) == {"content": BASE.replace("41", "42")}
+        except (ValueError, KeyError, TypeError):
+            matched = False
+        print("Provider edit matched", matched, flush=True)
+    print("Response events", sorted(kinds), flush=True)
 
 
 class Relay(BaseHTTPRequestHandler):
@@ -69,6 +99,22 @@ class Relay(BaseHTTPRequestHandler):
             instructions="Follow the user instruction exactly. Never use tools.",
             input=[{"role": "user", "content": prompt}],
         )
+        if self.server.calls == 2:
+            # Preserve the worker's structured-output constraint. Never forward
+            # the actual CLI request, its instructions or any local paths.
+            data["text"] = {
+                "format": {
+                    "type": "json_schema",
+                    "name": "file_edit",
+                    "strict": True,
+                    "schema": {
+                        "type": "object",
+                        "properties": {"content": {"type": "string"}},
+                        "additionalProperties": False,
+                        "required": ["content"],
+                    },
+                }
+            }
         print(f"Reserved provider request {self.server.calls}/2", flush=True)
         conn = http.client.HTTPSConnection("ai.farfarfun.com", timeout=40)
         try:
@@ -86,6 +132,8 @@ class Relay(BaseHTTPRequestHandler):
             assert response.status == 200
             stream = response.read(524289)
             assert len(stream) <= 524288
+            if self.server.calls == 2:
+                check_stream(stream)
         finally:
             conn.close()
         self.send_response(200)

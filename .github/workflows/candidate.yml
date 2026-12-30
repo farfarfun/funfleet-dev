@@ -47,6 +47,8 @@ jobs:
           submodules: true
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.101.0'
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ matrix.source }} -> target
@@ -58,8 +60,13 @@ jobs:
           flutter-version: '3.50.4'
           cache: true
       - run: |
-          flutter pub get
-          flutter build web --release --no-web-resources-cdn
+          if [[ "$ROLE" == candidate ]]; then
+            flutter pub get --enforce-lockfile
+          else
+            # v0.1.0 predates the tracked Flutter lock.
+            flutter pub get
+          fi
+          flutter build web --no-pub --release --no-web-resources-cdn
           if [[ "$ROLE" == candidate ]]; then bash ../../scripts/channel-web.sh; fi
         working-directory: ${{ matrix.source }}/apps/funfleet-client
       - name: Export the exact isolated Codex image
