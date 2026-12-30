@@ -6,7 +6,7 @@ on:
       check:
         description: Online validation
         type: choice
-        options: [catalog, codex, claude, pi, anthropic, responses, all, candidate-rehearsal, candidate-online]
+        options: [catalog, codex, claude, pi, anthropic, responses, all, workspace, candidate-rehearsal, candidate-online]
         default: catalog
       candidate_run_id:
         description: Successful candidate.yml run on this branch and commit
@@ -47,7 +47,7 @@ jobs:
               print(family, ', '.join(choices[:40]) or 'not listed')
           PY
   native:
-    if: github.ref == 'refs/heads/master' && inputs.check != 'catalog' && !startsWith(inputs.check, 'candidate-')
+    if: github.ref == 'refs/heads/master' && inputs.check != 'catalog' && inputs.check != 'workspace' && !startsWith(inputs.check, 'candidate-')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -68,6 +68,32 @@ jobs:
           MODEL_KEY: ${{ secrets.FUNFLEET_MODEL_KEY }}
           CHECK: ${{ inputs.check }}
         run: PATH="$RUNNER_TEMP/agents/node_modules/.bin:$PATH" python3 test/online.py
+  workspace:
+    if: >-
+      github.repository == 'farfarfun/funfleet-dev' && inputs.check == 'workspace' &&
+      github.ref == 'refs/heads/optimize/workspace' && inputs.budget == '2' &&
+      github.actor == 'farfun' && github.triggering_actor == 'farfun' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.101.0'
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --bin funfleet
+      - run: |
+          python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
+          docker build --iidfile "$RUNNER_TEMP/image-id" - < scripts/write.Dockerfile
+          echo "FUNFLEET_TEST_IMAGE=$(cat "$RUNNER_TEMP/image-id")" >> "$GITHUB_ENV"
+      - name: Verify a synthetic discussion and an approved one-line edit
+        env:
+          MODEL_URL: ${{ vars.FUNFLEET_MODEL_URL }}
+          MODEL_KEY: ${{ secrets.FUNFLEET_MODEL_KEY }}
+        run: PYTHONPATH="$RUNNER_TEMP/team" python3 -B test/workspace_online.py
   candidate:
     if: >-
       github.event_name == 'workflow_dispatch' &&

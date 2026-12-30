@@ -158,7 +158,9 @@ def exercise(s):
         assert second.call("GET", ME)["id"] == other
         s.issuer.disabled.clear()
         third.call("GET", FLEET, status=401, headers=active)
-        print(f"2A04 simulated suspension detected by profile refresh at {time.monotonic()-start:.2f}s")
+        print(
+            f"2A04 simulated suspension detected by profile refresh at {time.monotonic()-start:.2f}s"
+        )
     with sqlite3.connect(s.root / "funfleet.team.sqlite") as db:
         assert db.execute("SELECT count(*) FROM users").fetchone() == (2,)
         assert db.execute(

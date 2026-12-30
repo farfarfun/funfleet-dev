@@ -294,7 +294,10 @@ def run(root, hub):
         first, second, third, invited = [Browser(suite) for _ in range(4)]
         assert suite.anon.call("GET", API + "/capabilities")["bindingRequired"]
         me = first.login("alice", users["alice"], bootstrap=BOOTSTRAP)
-        assert me["console"] and not suite.anon.call("GET", API + "/capabilities")["bindingRequired"]
+        assert (
+            me["console"]
+            and not suite.anon.call("GET", API + "/capabilities")["bindingRequired"]
+        )
         suite.alice = first.hub
         member = invited.login("bob", users["bob"], invite=suite.invite())
         assert not member["console"] and member["id"] != me["id"]
@@ -304,8 +307,12 @@ def run(root, hub):
         assert len({p["session"] for p in profiles}) == 3
 
         def console(browser, profile, status):
-            browser.hub.call("GET", "/api/v1/fleet", status=status,
-                             headers={"X-FunFleet-Session": profile["session"]})
+            browser.hub.call(
+                "GET",
+                "/api/v1/fleet",
+                status=status,
+                headers={"X-FunFleet-Session": profile["session"]},
+            )
 
         for device, profile in zip(devices, profiles):
             console(device, profile, 200)
@@ -320,7 +327,9 @@ def run(root, hub):
             device.hub.call("GET", API + "/me", status=401)
         assert invited.hub.call("GET", API + "/me")["id"] == member["id"]
         console(invited, member, 403)
-        print("2A02–04 unified console and team both followed Casdoor sid and subject logout")
+        print(
+            "2A02–04 unified console and team both followed Casdoor sid and subject logout"
+        )
     finally:
         suite.stop()
         proc.terminate()
