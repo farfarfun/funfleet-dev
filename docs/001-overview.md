@@ -10,7 +10,9 @@
 
 ## 开发分支的统一工作区
 
-本轮从 `b6a5d33` 接续。本人首次登录已核对，独立受邀账号、上游后通道退出和停用时延需实站验收。真实模型执行、平台投递、跨文件受控写入、生产持续负载和灾备切换仍待验证。隔离复验按[执行记录](project/project-governance/006-tracking.md)更新。
+本轮从 `b6a5d33` 接续。本人首次登录已核对，独立受邀账号、上游后通道退出和停用时延需实站验收。真实平台投递、跨文件受控写入、生产持续负载和灾备切换仍待验证。隔离复验按[执行记录](project/project-governance/006-tracking.md)更新。
+
+2026-12-30，主线 [Codex 只读首发](https://github.com/farfarfun/funfleet-dev/actions/runs/52724655354)通过。开发分支 `185d986` 的[两次真实模型调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52726762164)使用 gpt-5.6-luna、回环签发者、合成成员和专用 Linux 容器。测试中间层核对请求后只转发合成问题和一行示例代码，原始响应流交给 Hub 和 Runner。讨论、重复确认、单次批准、修改差异、原文件保护及审阅摘要均通过。未验证正式站点直连模型、真实用户材料、费用对账或外部投递。下方正式版及 RC 验收范围保持原样。
 
 2026-12-30 在授权 Mac 本地验证 API `9ccb131` 和客户端 `75d71da`。Flutter 静态检查及 129 项测试通过，Rust 54 项通过，依赖隔离桌面 Codex 套接字的一项跳过。通过 [身份与成员集成测试](../test/console_login.py)、[macOS 锁验证](../test/mac_team_login.py)与打包后的[桌面检查](../test/desktop.py)。使用本机模拟签发者和真实 Hub，在 Chrome 1366×900 与 390×844 验证绑定、复登、团队页面、返回会话、退出，桌面发送第一条测试消息。
 

@@ -113,6 +113,8 @@ jobs:
           export PYTHONPATH="$RUNNER_TEMP/team"
           python3 test/console_login.py &
           identity=$!
+          python3 test/team_capacity.py &
+          capacity=$!
           python3 test/team.py --project-grants &
           projects=$!
           python3 test/team.py --agent-grants &
@@ -122,6 +124,7 @@ jobs:
           wait "$projects" || result=1
           wait "$agents" || result=1
           wait "$identity" || result=1
+          wait "$capacity" || result=1
           exit "$result"
       - name: Back up a fresh synthetic Hub for an independent Linux VM
         id: export

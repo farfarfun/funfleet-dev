@@ -9,6 +9,7 @@
 从受限 Web 登录，默认空间所有者在认证后的五分钟内可请求 `GET /api/v2/audit/health`。Hub 在线重验身份后返回站点汇总。遇到 401 或 403 先核对账号、所选空间和认证时间。身份服务故障期间保持限制。该接口不返回群名、消息、路径、成员或凭据，不要把所有者会话交给公开监控系统。
 
 - `writes`、`write_errors`、`last_write_ms`、`max_write_ms` 是本进程的事务统计。结合 `database_bytes`、`available_bytes` 观察磁盘余量。空间不足或失败持续增长时先止写、保全日志和数据库。
+- 开发分支的 `db_lock_count`、`db_lock_wait_us` 和 `max_db_lock_wait_us` 分别统计团队 API 和调度任务获取共享连接锁的次数、累计等待及最长等待微秒数。站点状态显示累计平均和最大值。连续两次采样时可用等待增量除以次数增量。重启后重新采样。该指标只测 Hub 进程内的互斥等待，SQLite 忙锁和磁盘操作耗时计入事务。普通消息发送及已读只通知对应空间，身份变化等跨空间操作仍通知全站，每次推送前复核权限。
 - `active_runners` 按最近 60 秒有轮询的已启用资源计数。`offline_runners`、`queued_tasks`、`unresolved_tasks` 和 `active_discussions` 用于排查积压。停机前核实执行机，避免重复执行。
 - `oldest_pending_seconds` 与待发、失败和未知投递数用于检查渠道。`deliveries_hour`、`failures_hour` 和 `discussion_tokens_hour` 使用最近一小时，未结算讨论按预留量统计。回执未知时先按[渠道核对步骤](008-channels-integration.md#投递核对和恢复)处置。证书寿命和续期由 TLS 入口另行监测。
 
