@@ -10,13 +10,17 @@
 
 ## 开发分支的统一工作区
 
-本轮从 `b6a5d33` 接续。本人首次登录已核对，独立受邀账号、上游后通道退出和停用时延需实站验收。真实平台投递、跨文件受控写入、生产持续负载和灾备切换仍待验证。隔离复验按[执行记录](project/project-governance/006-tracking.md)更新。
+本轮从 `b6a5d33` 接续，见[开发分支验证记录](project/project-governance/014-workspace-verification.md)。本人首次登录已核对，独立受邀账号、上游后通道退出和停用时延需实站验收。真实平台投递、跨文件受控写入、生产持续负载和灾备切换仍待验证。
+
+开发分支 [`9fb1c9a` 候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621)通过 18/18，包含 Linux x64、macOS Intel 与 Apple Silicon、升级回退及浏览器。相同组件的[最新集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627)通过 12/12。[Windows x64](https://github.com/farfarfun/funfleet-dev/actions/runs/52729419158)验证原生二进制与任务监视，签名安装、服务管理与升级回退仍待验。候选未发布，正式版保持 v0.2.0。
+
+2026-12-30，[官方临时 Casdoor](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221/job/163197840898)向统一入口发送单设备和全设备退出事件。停用合成受邀成员后 0.056 秒时，两台设备都已失效，所有者可继续访问。无通知路径使用模拟签发者，第 61 秒首次重验即拒绝。两组数据均来自回环环境。八人并发、配套双库还原与独立团队库异机恢复见[负载与恢复](project/project-governance/014-workspace-verification.md#负载与恢复)。快照之后的写入有丢失风险。
 
 2026-12-30，主线 [Codex 只读首发](https://github.com/farfarfun/funfleet-dev/actions/runs/52724655354)通过。开发分支 `185d986` 的[两次真实模型调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52726762164)使用 gpt-5.6-luna、回环签发者、合成成员和专用 Linux 容器。测试中间层核对请求后只转发合成问题和一行示例代码，原始响应流交给 Hub 和 Runner。讨论、重复确认、单次批准、修改差异、原文件保护及审阅摘要均通过。未验证正式站点直连模型、真实用户材料、费用对账或外部投递。下方正式版及 RC 验收范围保持原样。
 
 2026-12-30 在授权 Mac 本地验证 API `9ccb131` 和客户端 `75d71da`。Flutter 静态检查及 129 项测试通过，Rust 54 项通过，依赖隔离桌面 Codex 套接字的一项跳过。通过 [身份与成员集成测试](../test/console_login.py)、[macOS 锁验证](../test/mac_team_login.py)与打包后的[桌面检查](../test/desktop.py)。使用本机模拟签发者和真实 Hub，在 Chrome 1366×900 与 390×844 验证绑定、复登、团队页面、返回会话、退出，桌面发送第一条测试消息。
 
-本机部署后公网验证首页与旧查询参数均只有 Casdoor 入口，匿名请求及旧用户令牌被拒绝。Runner 独立在线。2026-12-30 所有者确认真实 Casdoor 登录成功。本机和公网均返回 `bindingRequired=false`，旧绑定码复用返回 403。后通道退出、实际模型执行、手机真机、旧独立团队数据迁移与全量 HAPI 一致性仍未验收。未发布新版。
+本机部署后公网验证首页与旧查询参数均只有 Casdoor 入口，匿名请求及旧用户令牌被拒绝。Runner 独立在线。2026-12-30 所有者确认真实 Casdoor 登录成功。本机和公网均返回 `bindingRequired=false`，旧绑定码复用返回 403。该站点的后通道退出和模型执行、手机真机、旧独立团队数据迁移与全量 HAPI 一致性仍未验收。未发布新版。
 
 ## 一期个人版 v0.1.0
 

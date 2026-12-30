@@ -4,6 +4,12 @@
 
 ## 当前进度
 
+2026-12-30，1A04、1A06、HAPI 107 [iOS 首轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52728708085/job/163192475199)构建、冷启动、热启动、配对和重放拒绝通过，收起键盘操作被跳过，点击发送后代理没有观察到请求。检查发现输入框的局部上下文位于已经吸收键盘高度的 Scaffold 下。改为跟随输入焦点显示收起操作，校验焦点解除、草稿和发送，复验模拟器。Android 同次已通过。
+
+2026-12-30，1C01、1C06–07 [候选 `9fb1c9a`](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621)通过 18/18。Linux x64、Apple Silicon、Intel 三个包与双浏览器均通过，限 Actions 候选。后续仅更新验证方法和记录，[停用复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221)和[独立测量](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627)各通过 12/12。组件提交不变。
+
+2026-12-30，6A08 [独立测量 `a1d4ab6`](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627/job/163199614521)在其他测试 Hub 退出后通过。512 条消息用时 31.55 秒，P95 为 35 毫秒，最大 39.33 毫秒，事务最长 4 毫秒。与三轮并跑结果分开登记。1C08 [Windows 复验](https://github.com/farfarfun/funfleet-dev/actions/runs/52729419158/job/163194879932)用时 2.68 秒就绪。1C01、1C06–08、2A02–08、5A01–05、6A03–08 的版本及作业见[统一工作区验证](014-workspace-verification.md)。
+
 2026-12-30，6A08 同一 API 与客户端在三次 Actions 运行的 512 条节拍写入中 P95 分别为 [38.55](https://github.com/farfarfun/funfleet-dev/actions/runs/52727650120/job/163189557792)、[115.18](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621/job/163196225013)、[91.44](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221/job/163197840899) 毫秒。三轮同机并行运行其他独立 Hub。将该用例移到并行用例退出后单独执行，保持相同用户、请求和鉴权，增加超过 500 毫秒的请求数和事务耗时峰值。保留三轮原始结果，不据此承诺吞吐或推断根因。
 
 2026-12-30，2A02–04 [官方临时实例 `1255743`](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221/job/163197840898)通过。统一入口单设备和全设备退出分别为 0.129、0.130 秒。管理接口停用受邀账号后 0.056 秒时已收到后通道退出，两台设备的资料和订阅均拒绝，所有者仍可进入控制台。未接触实站人员。
@@ -123,9 +129,9 @@
 | 1C04 | 已验收 | 集成维护者 | dev 2d7e6bb | [同包集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52511561825) · [功能证据](007-evidence.md) · [上线检查](002-codex-launch.md) | 集成 7/7、功能 95/95、上线检查 12/12 均通过 |
 | 1C05 | 已验收 | 发布维护者 | dev 2d7e6bb → ce6ad8a | [正式发布](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0) · [交付记录](009-personal-release.md) · [安装与回退](008-release.md) | 1C01–04 在正式版本重新通过。只发布轻量包和对应校验清单。Docker 镜像随临时 Actions 构件自然过期 |
 | 2A01 | 隔离通过 | 身份与迁移 | dev 9fe461e | [身份与迁移](011-team-evidence.md#二期受邀团队) | 旧历史只读。迁移前另备份个人库和附件 |
-| 2A02 | 本人首次实站登录通过，统一入口复验中 | 身份与运维 | dev b6a5d33 | [统一登录](011-team-evidence.md#二期受邀团队) | 官方临时实例复验绑定和授权码 |
-| 2A03 | 统一入口复验中 | 身份与客户端 | dev b6a5d33 | [账号与客户端](011-team-evidence.md#二期受邀团队) | 真实受邀账号及其跨设备退出待验 |
-| 2A04 | 统一入口复验中 | 身份与审计 | dev b6a5d33 | [身份与审计](011-team-evidence.md#二期受邀团队) | 运维提供可停用的独立账号后复查真实传播时间，不停用所有者 |
+| 2A02 | 隔离通过 | 身份与运维 | dev b6a5d33 → 1255743 | [统一登录](014-workspace-verification.md#身份与授权) | 本人实站首次登录通过，独立受邀账号待验 |
+| 2A03 | 隔离通过 | 身份与客户端 | dev 1255743 | [账号与设备](014-workspace-verification.md#身份与授权) | 官方实例覆盖邀请与多端退出，实站跨设备退出待验 |
+| 2A04 | 隔离通过 | 身份与审计 | dev 1255743 | [停用及退出](014-workspace-verification.md#身份与授权) | 官方临时实例停用后两台设备失效。独立实站账号的传播时间待验 |
 | 2A05 | 隔离通过 | 项目与客户端 | dev 9fe461e | [项目与客户端](011-team-evidence.md#二期受邀团队) | 每个资源独占机器名，访客无资源列表 |
 | 2A06 | 隔离通过 | 授权与集成 | dev 9fe461e | [资源授权](011-team-evidence.md#二期受邀团队) | Web 单次 1–32 条正文，排除附件与任务卡。已下载副本不能撤回 |
 | 2A07 | 隔离通过 | 执行机与 API | dev 9fe461e | [执行机](011-team-evidence.md#二期受邀团队) | Linux x64 专用执行环境，不同租户不能共享宿主凭据或工作树 |
@@ -146,7 +152,7 @@
 | 4A08 | 隔离通过 | IM 与集成 | dev 9fe461e | [多人协作](011-team-evidence.md#四期角色与技能) | 单附件上限 1 MiB。外部收件人已保存的副本无法保证删除 |
 | 5A01 | 隔离通过 | 任务与客户端 | dev 9fe461e | [任务建议](011-team-evidence.md#五期任务执行) | 从获准的项目群发起，由真人填写执行指令 |
 | 5A02 | 隔离通过 | 任务与 API | dev 9fe461e | [确认与审批](011-team-evidence.md#五期任务执行) | 只批准一次模型调用。变更后必须重新预览 |
-| 5A03 | 隔离通过 | 执行机与 API | dev 9fe461e | [隔离执行](011-team-evidence.md#五期任务执行) | 单个受支持的文本文件，最多 32 KiB。仅返回评审或副本差异，不自动合并 |
+| 5A03 | 隔离通过 | 执行机与 API | dev 185d986、9fb1c9a | [真实模型与单文件修改](014-workspace-verification.md#模型与单文件修改) | 真实模型使用合成单文件。只支持 32 KiB 以内的文本副本，不自动合并 |
 | 5A04 | 隔离通过 | 任务与客户端 | dev 9fe461e | [结果可见性](011-team-evidence.md#五期任务执行) | 核对入口不授予群史、路径和结果访问权 |
 | 5A05 | 隔离通过 | 集成与渠道 | dev 9fe461e | [跨群交付](011-team-evidence.md#五期任务执行) | 四端均使用测试身份。回执不明时不自动重投 |
 | 6A01 | 隔离通过 | 渠道与客户端 | dev 9fe461e | [账号绑定](011-team-evidence.md#六期渠道与恢复) | 原个人版 Telegram 绑定不继承。真实账号仍需逐个平台核对 |
@@ -156,7 +162,7 @@
 | 6A05 | 隔离通过 | 微信与运维 | dev 9fe461e | [微信提醒](011-team-evidence.md#六期渠道与恢复) | 类目、模板审批、真机订阅和真实送达待验 |
 | 6A06 | 隔离通过 | 钉钉接入 | dev 9fe461e | [钉钉](011-team-evidence.md#六期渠道与恢复) | 实际组织、工作台可见范围及主动单聊权限待验。企业撤权由管理员操作 |
 | 6A07 | 隔离通过 | 四端集成 | dev 9fe461e | [四端同群](011-team-evidence.md#六期渠道与恢复) | 四端界面与服务协议分层验证，未向真实账号发信 |
-| 6A08 | 隔离通过 | 运维与集成 | dev 9fe461e | [单 Hub 恢复](011-team-evidence.md#六期渠道与恢复) | 临时 Linux 虚拟机、合成样本。生产异机恢复、真实断电和持续高负载待验 |
+| 6A08 | 隔离通过 | 运维与集成 | dev 9fb1c9a → a1d4ab6 | [负载与恢复](014-workspace-verification.md#负载与恢复) | 统一工作区验证离线双库，独立团队库另验异机恢复。生产切换、真实断电和持续高负载待验 |
 
 未登记任务默认待开始。每项一行，重试保留失败证据和最终修复记录。任务状态使用待开始、进行中、待验收、阻塞、隔离通过、已验收。隔离通过表示该项开发及限定环境验证完成，真实验收以逐项证据和未验清单为准。出现回归时重新打开原任务，暂停依赖它的交付。
 
