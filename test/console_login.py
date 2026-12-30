@@ -4,6 +4,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from http.client import HTTPConnection
 import sqlite3
+import shutil
 import subprocess
 import tempfile
 import time
@@ -189,6 +190,79 @@ def exercise(s):
     )
 
 
+def paired_restore(root, issuer):
+    """Only synthetic, idle Hubs. Never start a real backup in this fixture."""
+
+    def workspace(label):
+        directory = root / label
+        directory.mkdir(mode=0o700)
+        return fixture(directory, issuer)
+
+    console = "funfleet.sqlite"
+    team = "funfleet.team.sqlite"
+    source = workspace("source")
+    original = Client(source)
+    with running(source):
+        finish(original, original.start("restore-owner", bootstrap=BOOTSTRAP))
+        before = original.call("GET", ME)
+        assert before["console"]
+        room = original.call(
+            "POST", "/api/v2/conversations", {"kind": "group", "name": "saved"}
+        )
+        thread = "/api/v2/conversations/" + room["id"] + "/messages"
+        saved = original.call(
+            "POST", thread, {"client_msg_id": str(uuid.uuid4()), "text": "saved"}
+        )
+
+    # Bind the same external subject to a different installation. Even the
+    # same issuer and subject must not authorize mixing internal account IDs.
+    other = workspace("other")
+    with running(other):
+        client = Client(other)
+        finish(client, client.start("restore-owner", bootstrap=BOOTSTRAP))
+        assert client.call("GET", ME)["id"] != before["id"]
+    mixed = workspace("mixed")
+    shutil.copy2(source.root / console, mixed.root / console)
+    shutil.copy2(other.root / team, mixed.root / team)
+    result = subprocess.run(
+        [BIN, "hub"],
+        cwd=mixed.root,
+        env=dict(mixed.env, FUNFLEET_LOGIN="casdoor"),
+        capture_output=True,
+        timeout=6,
+    )
+    assert (
+        result.returncode != 0
+        and b"console and team databases do not match" in result.stderr
+    )
+
+    restored = workspace("restored")
+    for name in (console, team):
+        path = source.root / name
+        assert not list(source.root.glob(name + "-*"))
+        shutil.copy2(path, restored.root / name)
+        with closing(sqlite3.connect(restored.root / name)) as db:
+            assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+    del restored.env["FUNFLEET_TEAM_BOOTSTRAP"]
+    with running(restored):
+        client = Client(restored)
+        assert not client.call("GET", CAP)["bindingRequired"]
+        client.cookie = original.cookie
+        client.call("GET", ME, status=401)
+        client.call(
+            "GET", FLEET, status=401, headers={"X-FunFleet-Session": before["session"]}
+        )
+        finish(client, client.start("restore-owner"))
+        after = client.call("GET", ME)
+        assert after["id"] == before["id"] and after["session"] != before["session"]
+        client.call("GET", FLEET, headers={"X-FunFleet-Session": after["session"]})
+        assert client.call("GET", thread)["messages"][0]["id"] == saved["id"]
+    print(
+        "6A08 offline pair, cross-install mismatch refusal, login renewal and history verified"
+    )
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp, provider() as issuer:
         exercise(fixture(Path(tmp), issuer))
+        paired_restore(Path(tmp), issuer)
