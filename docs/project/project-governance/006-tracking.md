@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30（上海时间），所有者要求发新版。从 `6d9af17` 接续，按上次发布范围准备 `v0.2.0-rc.2`，保留 `v0.1.0` 为正式最新版。沿用 1C05 和 6A08，先更新组件版本及工作区锁文件，再在 Actions 验证同一候选的集成、受限 HTTPS、回退、浏览器和隔离写入。核对公开附件与正式版指向。相比 RC.1 不改变功能或数据格式。实站 2A02 仍待独立测试应用，未启用生产或真实模型，不发布 FunDeploy。
+
 2026-12-30 06:29（上海时间），完成 **7/7 组**。工作区 `dff37fc` 已通过[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52625838222)及[双浏览器检查](https://github.com/farfarfun/funfleet-dev/actions/runs/52625842430)。产品 `6388b22` 已发布 [v0.2.0-rc.1 预发布版](https://github.com/farfarfun/funfleet/releases/tag/v0.2.0-rc.1)，仅提供轻量包和单行校验清单。已从 GitHub 复取并逐字节核对，`v0.1.0` 仍为正式最新版。未合入 master，未部署生产，未发布 FunDeploy。见[同版证据及跳过范围](012-rc.md#集成与同包验证)与[真实环境接续条件](012-rc.md#真实环境接续条件)。下一项实站验收仍为 2A02。
 
 2026-12-30 06:17（上海时间），`dff37fc` 的[集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995173) 12/12 和[候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52623995399) 3/3 通过。最新四端复验包含本人撤回、退群、旧设备清理及重邀历史边界。第 7 组使用本次候选运行编号启动[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52625838222)和[浏览器交互](https://github.com/farfarfun/funfleet-dev/actions/runs/52625842430)。

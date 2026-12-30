@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "funfleet-api"
-version = "0.2.0-rc.1"
+version = "0.2.0-rc.2"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -844,7 +844,7 @@ dependencies = [
 
 [[package]]
 name = "funfleet-cli"
-version = "0.2.0-rc.1"
+version = "0.2.0-rc.2"
 dependencies = [
  "funfleet-api",
  "tokio",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "funfleet-core"
-version = "0.2.0-rc.1"
+version = "0.2.0-rc.2"
 dependencies = [
  "tokio",
 ]
