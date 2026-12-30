@@ -4,6 +4,10 @@
 
 ## 当前进度
 
+2026-12-30，5A03 [第二次两次调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52726097147)均返回 200，讨论与修改文本逐字匹配，分别为 46 和 154 tokens。网关增加 `response.metadata`，Runner 仍按未知事件拒绝。本轮 API `f696beb` 仅忽略该元数据，不转发给容器，保留工具拒绝、用量检查和唯一完成事件，追加正反例。6A08 API `54d265f` 提供按空间刷新的通知和站点等待统计。用新提交重新执行两次短样本。
+
+2026-12-30，2A02–04 在 [官方临时实例](https://github.com/farfarfun/funfleet-dev/actions/runs/52725037526/job/163180653827)验证两个入口的单设备及全设备退出。[身份刷新](https://github.com/farfarfun/funfleet-dev/actions/runs/52725037526/job/163180653819)模拟停用后第 61 秒首次复查，两台设备均失效。旧迁移测试仍要求没有用户表，按默认一人团队改为核对旧所有者、授权与团队身份分离。1C01 固定客户端 `26606e4` 的依赖和 Rust 1.101.0。1C03 只读线上验证一次成功。5A03 [首次两次调用](https://github.com/farfarfun/funfleet-dev/actions/runs/52725610346)均返回 200，讨论命中，Runner 未接受结果。补齐测试转发层的结构化输出约束和无正文诊断后复验。6A08 进入隔离复验，按空间过滤消息和已读刷新，跨空间行为保留全局通知。
+
 2026-12-30，所有者授权本轮真实模型验证。先在 [master 只读作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52724655354) 核对一次 Codex 请求，再用开发分支的临时工作区、统一登录和合成单文件验证。仅用 GitHub Actions 的既有模型配置，不使用真实仓库内容或用户登录信息。与早期 1C03 候选台账分开。API `1684351` 补充活跃浏览器身份刷新时的停用重验。
 
 2026-12-30，集成维护者从 `b6a5d33`（API `9ccb131`、Flutter `75d71da`）按所有者要求逐项优化。保留默认一人团队、独立机器认证和现有登录绑定。先核对 2A02–04，再按[任务单](005-collaboration-backlog.md#本轮复验顺序)执行。全部可执行检查放到 Actions。开发分支不切换已部署服务。
