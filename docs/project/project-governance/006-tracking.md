@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-30，所有者反馈个人版“只读、不能新建会话发送首条消息”，要求对照 HAPI v0.37.5 优化界面和配置。优先复开 1A04、1A06，覆盖个人登录、桌面与窄屏新建表单、切换执行机、首条消息和会话列表。保留首条消息才创建会话、服务端裁决与文件只读边界。2A02 同时准备 Casdoor 应用，真实登录未验收。待 Actions 证据。
+
 2026-12-30 11:13（上海时间），[v0.2.0 正式版](013-release.md) 已发布并更新 Latest。工作区 `4c7a63b`、产品 `8ef9060`，单次 [Actions](https://github.com/farfarfun/funfleet-dev/actions/runs/52666971251) 验证 18/18，六个正式附件复取一致。六仓库快进合并后核对并清理 15 个本地和 15 个远端开发分支，保留 master、标签和提交历史。1C07 完成。1C06 完成，[FunDeploy 联合验证](https://github.com/farfarfun/fundeploy/actions/runs/52668997480) 通过 2/2。1C08 Windows 正式版留作长期规划。团队受限，实站从 2A02 接续。
 
 2026-12-30（上海时间），所有者追加个人版 macOS 和一次 Actions 发布要求。原 Linux 候选已完成[同包回归](https://github.com/farfarfun/funfleet-dev/actions/runs/52665105723)，尚未打标签。追加 1C06，构建 Apple Silicon、Intel 两种轻量包并验证 Hub、Web、Runner 和 FunDeploy 安装。1C07 将构建、集成、同包验证与浏览器验证并入一次候选运行。Windows 正式包、服务管理与升级回退列入后续 1C08。保持 Linux 写入边界，团队默认关闭。

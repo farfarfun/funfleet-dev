@@ -306,6 +306,13 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           CHROME_BIN="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/browser/node_modules" node test/share.cjs
+          CHROME_BIN="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/browser/node_modules" node ../../test/session-start.cjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: session-previews
+          path: ${{ runner.temp }}/console-*.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v6
         with:
           name: funfleet-web

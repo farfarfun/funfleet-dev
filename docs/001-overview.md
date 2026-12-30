@@ -6,6 +6,8 @@
 
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
 
+个人版新建会话与界面调整按 1A04、1A06 复验。完整 HAPI 全界面等价、真实模型首发、手机真机及 Mac 上的真实 Casdoor 登录尚未验证。
+
 ## 一期个人版 v0.1.0
 
 2026-12-29，工作区 `ce6ad8a` 在原候选 `2d7e6bb` 基础上支持配置 Hub 回环端口，重新通过一期 [95/95 项功能复验](project/project-governance/007-evidence.md)及 [12/12 项上线检查](project/project-governance/002-codex-launch.md)。[下载、校验与回退](project/project-governance/009-personal-release.md)提供原始构件、组件版本和限制。[正式发布页](https://github.com/farfarfun/funfleet/releases/tag/v0.1.0)只提供轻量包和校验文件。未部署生产。
