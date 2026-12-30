@@ -43,6 +43,8 @@ candidate_run=52666971251
 
 2026-12-30 11:13（上海时间），单次工作流 18/18 通过，产品标签 `v0.2.0` 已更新为 Latest。从正式页重新取得六个附件，逐字节与 Actions 输出一致。核对了 Linux ELF、两种 Mach-O 架构、五组件提交及所有 Web 文件。三个平台均不附带镜像。
 
+[FunDeploy 主线接入](https://github.com/farfarfun/fundeploy/commit/0cf47d247fbc83c4ed7de4b0f04fcd5d842278c3) 使用同一候选包在 [Apple Silicon](https://github.com/farfarfun/fundeploy/actions/runs/52668997480/job/162995403698) 与 [Intel](https://github.com/farfarfun/fundeploy/actions/runs/52668997480/job/162995403924) 实测通过。覆盖架构与摘要检查、解包、回环端口 8820、Hub 重启和数据保留、Runner 注册、停止和进程归属保护。未发布 FunDeploy 新版本。
+
 ## 后续发布
 
 推送涉及构建的 master 变更或在 master 手动启动一次 `candidate.yml`。同一次运行并行执行平台构建、安装、同包集成及浏览器检查。确认全部通过后校验三个 `funfleet-public-*` 构件，在产品仓库对清单所列提交打标签并发布。发布需独立授权，工作流没有产品仓库写权限。旧版 `online.yml` 的一期候选模型检查仍限定于已合并删除的开发分支，未改为自动调用。
