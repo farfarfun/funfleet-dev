@@ -108,6 +108,8 @@ jobs:
           chmod +x target/debug/funfleet
           python3 -m pip install -q --target "$RUNNER_TEMP/team" cryptography==46.0.5
           export PYTHONPATH="$RUNNER_TEMP/team"
+          python3 test/console_login.py &
+          identity=$!
           python3 test/team.py --project-grants &
           projects=$!
           python3 test/team.py --agent-grants &
@@ -116,6 +118,7 @@ jobs:
           python3 test/team.py --collaboration || result=1
           wait "$projects" || result=1
           wait "$agents" || result=1
+          wait "$identity" || result=1
           exit "$result"
       - name: Back up a fresh synthetic Hub for an independent Linux VM
         id: export
@@ -279,6 +282,12 @@ jobs:
           flutter-version: '3.50.4'
           cache: true
       - run: flutter pub get
+      - uses: actions/upload-artifact@v6
+        with:
+          name: flutter-dependency-lock
+          path: apps/funfleet-client/pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
       - run: flutter analyze
       - run: flutter test
   # A widget failure must fail CI without masking separate browser and Runner failures.

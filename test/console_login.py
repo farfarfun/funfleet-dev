@@ -139,6 +139,26 @@ def exercise(s):
         other = second.call("GET", ME)["id"]
         assert other != local
         assert len(browser.call("GET", "/api/v2/members")["members"]) == 2
+        # No back-channel event or mutation. The normal profile refresh must
+        # notice suspension, revoke both devices and preserve the other member.
+        third = Client(s)
+        finish(third, third.start("same-a"))
+        active = {"X-FunFleet-Session": third.call("GET", ME)["session"]}
+        third.call("GET", FLEET, headers=active)
+        s.issuer.offline = True
+        third.call("POST", SESSIONS, data, 503, active)
+        s.issuer.offline = False
+        s.issuer.disabled.add("same-a")
+        start = time.monotonic()
+        assert browser.call("GET", ME)["id"] == local
+        time.sleep(61)
+        browser.call("GET", ME, status=401)
+        third.call("GET", ME, status=401)
+        third.call("GET", FLEET, status=401, headers=active)
+        assert second.call("GET", ME)["id"] == other
+        s.issuer.disabled.clear()
+        third.call("GET", FLEET, status=401, headers=active)
+        print(f"2A04 simulated suspension detected by profile refresh at {time.monotonic()-start:.2f}s")
     with sqlite3.connect(s.root / "funfleet.team.sqlite") as db:
         assert db.execute("SELECT count(*) FROM users").fetchone() == (2,)
         assert db.execute(

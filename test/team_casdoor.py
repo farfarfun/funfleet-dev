@@ -282,6 +282,45 @@ def run(root, hub):
         third.hub.call("GET", API + "/me", status=401)
         invited.hub.call("GET", API + "/me")
         print("2A04 official issuer sid and subject-wide logout passed", flush=True)
+
+        # Repeat against the unified workspace with an empty, independent
+        # directory. Keep the registered callback and the issuer unchanged.
+        suite.stop()
+        suite.root = hub / "unified"
+        suite.root.mkdir(mode=0o700)
+        del suite.env["FUNFLEET_TEAM_LEGACY_GRANTS"], suite.env["FUNFLEET_NAMESPACES"]
+        suite.env["FUNFLEET_LOGIN"] = "casdoor"
+        suite.restart()
+        first, second, third, invited = [Browser(suite) for _ in range(4)]
+        assert suite.anon.call("GET", API + "/capabilities")["bindingRequired"]
+        me = first.login("alice", users["alice"], bootstrap=BOOTSTRAP)
+        assert me["console"] and not suite.anon.call("GET", API + "/capabilities")["bindingRequired"]
+        suite.alice = first.hub
+        member = invited.login("bob", users["bob"], invite=suite.invite())
+        assert not member["console"] and member["id"] != me["id"]
+        devices = [first, second, third]
+        profiles = [me] + [b.login("alice", users["alice"]) for b in devices[1:]]
+        assert {p["id"] for p in profiles} == {me["id"]}
+        assert len({p["session"] for p in profiles}) == 3
+
+        def console(browser, profile, status):
+            browser.hub.call("GET", "/api/v1/fleet", status=status,
+                             headers={"X-FunFleet-Session": profile["session"]})
+
+        for device, profile in zip(devices, profiles):
+            console(device, profile, 200)
+        console(invited, member, 403)
+        first.logout(False)
+        console(first, me, 401)
+        console(second, profiles[1], 200)
+        console(third, profiles[2], 200)
+        second.logout(True)
+        for device, profile in zip(devices, profiles):
+            console(device, profile, 401)
+            device.hub.call("GET", API + "/me", status=401)
+        assert invited.hub.call("GET", API + "/me")["id"] == member["id"]
+        console(invited, member, 403)
+        print("2A02–04 unified console and team both followed Casdoor sid and subject logout")
     finally:
         suite.stop()
         proc.terminate()

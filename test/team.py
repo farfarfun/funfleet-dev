@@ -316,8 +316,9 @@ class Client:
     def finish(self, path, success=True):
         res, _ = self.request("GET", path, status=302)
         target = res.getheader("Location")
+        landing = "/" if self.suite.env.get("FUNFLEET_LOGIN") == "casdoor" else "/?team=1"
         assert (
-            target == "/?team=1" if success else target.startswith("/?team=1&error=")
+            target == landing if success else target.startswith("/?team=1&error=")
         ), target
         return self
 
