@@ -4,6 +4,10 @@
 
 ## 当前进度
 
+2026-12-30，6A08 同一 API 与客户端在三次 Actions 运行的 512 条节拍写入中 P95 分别为 [38.55](https://github.com/farfarfun/funfleet-dev/actions/runs/52727650120/job/163189557792)、[115.18](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621/job/163196225013)、[91.44](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221/job/163197840899) 毫秒。三轮同机并行运行其他独立 Hub。将该用例移到并行用例退出后单独执行，保持相同用户、请求和鉴权，增加超过 500 毫秒的请求数和事务耗时峰值。保留三轮原始结果，不据此承诺吞吐或推断根因。
+
+2026-12-30，2A02–04 [官方临时实例 `1255743`](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221/job/163197840898)通过。统一入口单设备和全设备退出分别为 0.129、0.130 秒。管理接口停用受邀账号后 0.056 秒时已收到后通道退出，两台设备的资料和订阅均拒绝，所有者仍可进入控制台。未接触实站人员。
+
 2026-12-30，2A04 从 `070c440` 接续。补充 Casdoor v4.38.0 临时实例的受邀成员停用，分别记录官方实现的行为和模拟签发者显式返回停用的结果。
 
 2026-12-30，1C08 [Windows 2025 首轮](https://github.com/farfarfun/funfleet-dev/actions/runs/52728092295/job/163190393489)单测及构建成功，原生 Hub 的首次健康探测已建立连接，读取响应 2 秒超时。Hub 先绑定端口再初始化 SQLite，旧探测只重试连接错误。按 15 秒总时限处理启动期的拒绝连接及读取超时，保留健康内容、机器、会话和进程断言，记录就绪耗时并复验。同期 [macOS 15](https://github.com/farfarfun/funfleet-dev/actions/runs/52728092295/job/163190393794) 和 Web 通过。

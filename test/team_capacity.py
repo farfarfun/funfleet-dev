@@ -117,7 +117,9 @@ def check(s):
     print(
         f"6A08 scoped SSE, 8 writers, {len(seq)} ordered messages over {elapsed:.2f}s, "
         f"p50 {times[255]} ms, p95 {times[486]} ms, max {times[-1]} ms, "
-        f"mean lock wait {waiting/locks:.1f} us, peak {after['max_db_lock_wait_us']} us"
+        f"over 500 ms {sum(elapsed > 0.5 for _, elapsed in records)}, "
+        f"mean lock wait {waiting/locks:.1f} us, peak {after['max_db_lock_wait_us']} us, "
+        f"peak transaction {after['max_write_ms']} ms"
     )
 
 
