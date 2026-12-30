@@ -233,6 +233,63 @@ class Browser:
         raise AssertionError("No verified back-channel logout event")
 
 
+def suspend_invitee(suite, devices, member):
+    # Only the generated application in this disposable Casdoor instance.
+    # Keep its administration requests separate from all user cookies.
+    assert suite.issuer.issuer == "http://127.0.0.1:18920"
+    admin = Browser(suite)
+    query_string = urlencode(
+        {"clientId": CLIENT_ID, "clientSecret": CLIENT_SECRET, "id": ORG + "/bob"}
+    )
+
+    def profile():
+        response = admin.casdoor("/api/get-user?" + query_string)
+        assert response["status"] == "ok", "Casdoor fixture profile read failed"
+        user = response["data"]
+        assert user["owner"] == ORG and user["name"] == "bob"
+        return user
+
+    user = profile()
+    assert not user["isForbidden"]
+    user["isForbidden"] = True
+    with suite.db() as db:
+        baseline = db.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
+    start = time.monotonic()
+    response = admin.casdoor(
+        "/api/update-user?columns=isForbidden&" + query_string, user
+    )
+    assert response["status"] == "ok", "Casdoor fixture suspension failed"
+    assert profile()["isForbidden"]
+    # Do not perform a sensitive mutation to force revalidation. If no
+    # back-channel event arrives, let both devices refresh normally.
+    while time.monotonic() - start < 61:
+        with suite.db() as db:
+            active = db.execute(
+                "SELECT count(*) FROM login_sessions WHERE user=? AND revoked IS NULL",
+                (member["id"],),
+            ).fetchone()[0]
+        if not active:
+            break
+        time.sleep(0.25)
+    for device in devices:
+        device.hub.call("GET", API + "/me", status=401)
+        device.hub.call("GET", API + "/events", status=401)
+    with suite.db() as db:
+        actions = [
+            row[0]
+            for row in db.execute(
+                "SELECT action FROM audit_log WHERE seq>? AND action IN "
+                "('auth.backchannel','auth.revoked','auth.suspended') ORDER BY seq",
+                (baseline,),
+            )
+        ]
+    assert actions, "missing suspension or revocation audit"
+    print(
+        f"2A04 Casdoor disabled invitee, both devices rejected at "
+        f"{time.monotonic() - start:.3f}s, audit {actions}"
+    )
+
+
 def run(root, hub):
     assert [name for _, name in socket.if_nameindex()] == ["lo"] and os.geteuid() != 0
     issuer = SimpleNamespace(issuer="http://127.0.0.1:18920")
@@ -330,6 +387,15 @@ def run(root, hub):
         print(
             "2A02–04 unified console and team both followed Casdoor sid and subject logout"
         )
+        owner = Browser(suite)
+        signed_in = owner.login("alice", users["alice"])
+        other = Browser(suite)
+        profile = other.login("bob", users["bob"])
+        assert profile["id"] == member["id"] and profile["session"] != member["session"]
+        assert invited.hub.call("GET", API + "/me")["id"] == member["id"]
+        suspend_invitee(suite, [invited, other], member)
+        assert owner.hub.call("GET", API + "/me")["id"] == me["id"]
+        console(owner, signed_in, 200)
     finally:
         suite.stop()
         proc.terminate()
