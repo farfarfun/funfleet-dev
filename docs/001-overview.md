@@ -12,7 +12,7 @@
 
 本轮从 `b6a5d33` 接续，见[开发分支验证记录](project/project-governance/014-workspace-verification.md)。本人首次登录已核对，独立受邀账号、上游后通道退出和停用时延需实站验收。真实平台投递、跨文件受控写入、生产持续负载和灾备切换仍待验证。
 
-开发分支 [`9fb1c9a` 候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621)通过 18/18，包含 Linux x64、macOS Intel 与 Apple Silicon、升级回退及浏览器。相同组件的[最新集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627)通过 12/12。[Windows x64](https://github.com/farfarfun/funfleet-dev/actions/runs/52729419158)验证原生二进制与任务监视，签名安装、服务管理与升级回退仍待验。候选未发布，正式版保持 v0.2.0。
+开发分支 [`95cd003` 候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939)通过 18/18，包含 Linux x64、macOS Intel 与 Apple Silicon、升级回退及浏览器。[Flutter 130 项](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994345)包含 iOS 收起键盘、保留草稿和单次发送。[Windows x64](https://github.com/farfarfun/funfleet-dev/actions/runs/52729419158)验证原生二进制与任务监视，签名安装、服务管理与升级回退仍待验。候选未发布，正式版保持 v0.2.0。
 
 2026-12-30，[官方临时 Casdoor](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221/job/163197840898)向统一入口发送单设备和全设备退出事件。停用合成受邀成员后 0.056 秒时，两台设备都已失效，所有者可继续访问。无通知路径使用模拟签发者，第 61 秒首次重验即拒绝。两组数据均来自回环环境。八人并发、配套双库还原与独立团队库异机恢复见[负载与恢复](project/project-governance/014-workspace-verification.md#负载与恢复)。快照之后的写入有丢失风险。
 

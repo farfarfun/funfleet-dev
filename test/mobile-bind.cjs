@@ -108,11 +108,23 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
     notVisible: "连接 Hub"
     timeout: 30000
 `);
-    const runFlow = file=>new Promise((resolve,reject)=>{
-        const flow=spawn(maestro,[...(android?[]:['--device',device]),'test',file],{stdio:'inherit'});
-        flow.on('error',reject);
-        flow.on('exit',status=>status===0?resolve():reject(Error('Pairing UI failed')));
-    });
+    const appPid=()=>execFileSync('adb',['shell','pidof',bundle],{encoding:'utf8',timeout:5000}).trim();
+    const initialPid=android?appPid():null;
+    async function runFlow(file) {
+        await new Promise((resolve,reject)=>{
+            const flow=spawn(maestro,[...(android?[]:['--device',device]),'test',file],{stdio:'inherit'});
+            flow.on('error',reject);
+            flow.on('exit',status=>status===0?resolve():reject(Error('Pairing UI failed')));
+        });
+        if(android) {
+            // Maestro can briefly lose the ADB transport while removing its
+            // driver. Restore the tunnel before issuing the next intent.
+            execFileSync('adb',['wait-for-device'],{timeout:30000});
+            assert.equal(appPid(),initialPid,'Android client restarted during the flow');
+            const port='tcp:'+tls.address().port;
+            execFileSync('adb',['reverse',port,port],{timeout:5000});
+        }
+    }
     await runFlow('bind.yaml');
     for(let i=0;i<60 && !connected;i++) await new Promise(resolve=>setTimeout(resolve,250));
     assert.ok(connected,'No authenticated fleet read through simulator TLS');
@@ -139,19 +151,7 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
             if(ext==='txt') writeFileSync(filename,'仅本地文本附件');
             else if(ext==='jpg') writeFileSync(filename,readFileSync('sample.jpg'));
             else writeFileSync(filename,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
-            // ADB can briefly disconnect after a Maestro flow. Only repeat
-            // the same fixture copy, never the share intent or a UI action.
-            const push=()=>execFileSync('adb',['push',filename,image],{timeout:15000,stdio:'pipe'});
-            try {
-                push();
-            } catch(error) {
-                if(!error.stderr?.toString().includes('device offline')) throw error;
-                console.log('Waiting for the Android emulator to reconnect for file transfer');
-                execFileSync('adb',['wait-for-device'],{timeout:20000});
-                const port='tcp:'+tls.address().port;
-                execFileSync('adb',['reverse',port,port],{timeout:5000});
-                push();
-            }
+            execFileSync('adb',['push',filename,image],{timeout:15000});
             execFileSync('adb',['shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+image]);
             const images='content://media/external/'+(ext==='txt'?'file':'images/media');
             let id;
@@ -223,9 +223,15 @@ ${android?'':`# iOS 26 can report a successful accessibility tap while SpringBoa
 ${android?'':`- tapOn: "(?s).*输入消息.*"
 - inputText: "mobile123"
 - assertVisible: "(?s).*mobile123.*"
-- tapOn:
-    text: "收起键盘"
-    retryTapIfNoChange: true
+- assertVisible: "收起键盘"
+- repeat:
+    times: 3
+    while:
+      visible: "收起键盘"
+    commands:
+      - tapOn:
+          text: "收起键盘"
+          retryTapIfNoChange: true
 - extendedWaitUntil:
     notVisible: "收起键盘"
     timeout: 15000

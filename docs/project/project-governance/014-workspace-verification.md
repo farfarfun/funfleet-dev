@@ -8,7 +8,7 @@
 
 - [真实模型](https://github.com/farfarfun/funfleet-dev/actions/runs/52726762164)使用工作区 `185d986`、API `54d265f`、客户端 `26606e4`。之后 API 把 SQLite 初始化和迁移移到 `hub/database.rs`，客户端拆出 `usage.dart` 并显示站点锁等待。后续用隔离服务回归，未在候选包上重复计费。
 - [集成](https://github.com/farfarfun/funfleet-dev/actions/runs/52727650120) `46928e7`、[候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621) `9fb1c9a`、Windows 复验 `070c440`、身份复验 `1255743` 与独立测量 `a1d4ab6` 均固定 API `b6d8377`、客户端 `50135c0`、产品 `8ef9060`、CLI `b76a5b8`、Core `afcd60c`。后四个版本的差异限于测试、工作流和记录。
-- 工作区 `95cd003` 固定客户端 `074c624`，其他组件保持不变。iOS 收起键盘按钮按输入焦点显示，窄屏输入框在 Scaffold 布局前读取键盘高度。重复执行[移动预览](https://github.com/farfarfun/funfleet-dev/actions/runs/52734455474)及[候选流程](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939)。
+- 工作区 `95cd003` 固定客户端 `074c624`，其他组件保持不变。iOS 收起键盘按钮按输入焦点显示，窄屏输入框在 Scaffold 布局前读取键盘高度。[候选流程](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939)通过 18/18。移动模拟器独立运行。
 - Rust 1.101.0 使用工作区锁文件。Flutter 3.50.4 按客户端提交的 `pubspec.lock` 校验依赖，后续构建和测试禁用自动解析。回退基线 `ce6ad8a` 没有 Flutter 锁，保留历史解析方式。构建工具、第三方下载和云主机镜像仍可能变化。
 - 完整 Linux 候选及写入镜像预计于 2027-01-29 过期。过期后在对应工作区提交上重新运行 `candidate.yml`，核对五个组件提交、工具版本和构件清单，再用新构件做同包回归。新运行有独立编号和摘要，旧校验值不可沿用。
 
@@ -55,6 +55,7 @@
 
 ## 客户端与构件
 
+- `95cd003` 的 [Flutter](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994345) 分析和 130 项测试通过。新增 iOS 组字、失焦、草稿和单次发送的回归检查。[Linux 安装回退](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994054)、[原生套接字](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163214557290)、[双浏览器](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994202)、[Apple Silicon](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994238) 和 [Intel](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994298) 复验通过。
 - [`1255743`](https://github.com/farfarfun/funfleet-dev/actions/runs/52730122221) 和 [`a1d4ab6`](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627) 集成各通过 12/12。Flutter 129 项，Linux Rust 58 项，常规测试跳过的桌面套接字用例在[原生作业](https://github.com/farfarfun/funfleet-dev/actions/runs/52730645627/job/163199614515)单独通过。
 - [候选 18/18](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621)通过。[Chromium 和 Firefox](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621/job/163195763176)、[Apple Silicon](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621/job/163195763068) 和 [Intel](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621/job/163195763015)使用同一 Web 构件。macOS 15 从解包后的二进制验证启动、授权发起、重复实例拒绝、离线锁、重启和桌面任务。未做公证、签名或 Mac 本机写入。
 - [Linux x64](https://github.com/farfarfun/funfleet-dev/actions/runs/52728701621/job/163195762714)验证全新安装、受限 HTTPS、证书替换、从 v0.1.0 升级、个人控制台备份恢复、凭据轮换、切回旧版和再升级，另验同包离线写入。完整身份和团队流程使用调试构建。

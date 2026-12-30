@@ -57,9 +57,17 @@ appId: $bundle
     timeout: 90000
 - assertVisible: "填入配对码"
 - waitForAnimationToEnd
-- tapOn:
-    text: "取消"
-    retryTapIfNoChange: true
+# A successful XCTest tap can leave the dialog open on a busy simulator.
+- assertVisible: "取消"
+- repeat:
+    times: 3
+    while:
+      visible: "取消"
+    commands:
+      - tapOn:
+          text: "取消"
+          retryTapIfNoChange: true
+      - waitForAnimationToEnd
 - extendedWaitUntil:
     notVisible: "填入配对码"
     timeout: 15000

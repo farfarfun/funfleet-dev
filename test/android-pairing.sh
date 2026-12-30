@@ -4,6 +4,10 @@ apk=mobile/build/app/outputs/flutter-apk/app-debug.apk
 package=$(apkanalyzer manifest application-id "$apk")
 adb install -r "$apk"
 source test/maestro.sh
+run_android_flow() {
+  "$RUNNER_TEMP/maestro/bin/maestro" test "$1"
+  timeout 30 adb wait-for-device
+}
 adb shell pm revoke "$package" android.permission.CAMERA
 adb shell pm set-permission-flags "$package" android.permission.CAMERA user-fixed
 adb shell am force-stop "$package"
@@ -25,7 +29,7 @@ appId: $package
     visible: "连接 Hub"
     timeout: 20000
 EOF
-  "$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/pairing.yaml"
+  run_android_flow "$RUNNER_TEMP/pairing.yaml"
   pid=$(adb shell pidof "$package")
   [[ -n $pid ]]
   if [[ $mode == cold ]]; then
@@ -47,7 +51,7 @@ appId: $package
 - back
 - assertVisible: "连接 Hub"
 EOF
-"$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/denied.yaml"
+run_android_flow "$RUNNER_TEMP/denied.yaml"
 adb shell am force-stop "$package"
 for launch in cold warm; do
   adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "share-$launch" -p "$package" | grep -F "Activity: $package/"
@@ -62,7 +66,7 @@ appId: $package
 - assertNotVisible: "(?s).*已收到分享.*"
 - assertVisible: "连接 Hub"
 EOF_FLOW
-  "$RUNNER_TEMP/maestro/bin/maestro" test "$RUNNER_TEMP/share.yaml"
+  run_android_flow "$RUNNER_TEMP/share.yaml"
 done
 
 # The preview APK was already uploaded. Only this disposable build trusts the test CA.
