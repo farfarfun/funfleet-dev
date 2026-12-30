@@ -38,9 +38,10 @@ async function session(browser, width, height) {
     await button('新会话').click();
     const prompt = page.getByRole('textbox',{disabled:false}).last();
     await enter(page,prompt,'概括项目结构');
-    await button('发送').click();
-    await page.waitForRequest(req=>new URL(req.url()).searchParams.has('thread'),{timeout:2000})
-      .catch(()=>assert.ok(snaps.includes(submitted[0]?.id)));
+    await Promise.all([
+      page.waitForResponse(res=>new URL(res.url()).searchParams.has('thread') && res.ok()),
+      button('发送').click(),
+    ]);
     assert.equal(submitted.length,1);
     const body = submitted[0];
     assert.equal(body.prompt,'概括项目结构');
