@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+2026-12-31 06:56（上海时间），所有者要求部署本机。按 1C06、2A02、6A08 在 Apple Silicon Mac 更新 Hub、Runner 和 Web，采用[已验收候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994238) `95cd003`，API `b6d8377`、客户端 `074c624`。构件 ZIP 和内部轻量包校验通过，轻量包 SHA-256 为 `a30c45383e9f9fe812743ed123f0edcf0c784f423a7dbd104be3f711a4519f59`。停机时无排队或执行任务，原程序、Web、启动配置、配套双库和日志文件保存在本机私有目录 `backup-before-95cd003-20261231-065635`。在副本上检查双库完整性与所有者绑定通过。沿用现有配置，Hub ID 不变，绑定无需重做，Codex Runner 在线。匿名请求控制台返回 401。公网脚本首次下载超过 25 秒，复取和独立 Chrome 读取的摘要均与本机一致。1366×900 和 390×844 下 HTTPS 域名显示 Casdoor 登录，回环地址因来源不匹配拒绝进入。未使用本人会话、停用真实账号或执行模型任务，未发布新版本。
+
 2026-12-30，1A04、1A06、HAPI 107–108 [移动复验 `c97c1c5`](https://github.com/farfarfun/funfleet-dev/actions/runs/52738618809) 2/2 通过。与 `95cd003` 候选的五个组件相同。iOS 和 Android 均通过冷、热启动、单次码配对、重放拒绝、一次提交及回环 Runner 回复展示。另验 iOS 收起键盘保留草稿、Android 五个附件与录音确认。真机及签名待验。详见[验证记录](014-workspace-verification.md#客户端与构件)。实站从 2A02 的独立受邀成员接续，保留所有者已完成的首次登录记录。
 
 2026-12-30，107–108 [Android 复跑](https://github.com/farfarfun/funfleet-dev/actions/runs/52736359630/job/163218375271)在 Maestro 卸载驱动与首个分享 Intent 之间发生 ADB 离线。将设备就绪检查统一移到每次 Maestro 结束后，核对原进程及恢复测试隧道，替换文件复制重试。[iOS 热启动](https://github.com/farfarfun/funfleet-dev/actions/runs/52734455474/job/163211910341)中自动化报告点击取消，失败截图仍显示同一测试弹窗。以控件是否仍可见决定再次点击，保留地址、进程及取消后页面检查，继续复验。客户端和 API 不变。

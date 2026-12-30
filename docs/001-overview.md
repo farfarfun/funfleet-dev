@@ -10,6 +10,8 @@
 
 ## 开发分支的统一工作区
 
+2026-12-31，已将 `95cd003` 的 macOS ARM64 候选部署到所有者开发 Mac，见[执行记录](project/project-governance/006-tracking.md)。Hub、Runner、原有绑定及 HTTPS 登录页检查通过。请用配置的 HTTPS 域名登录，回环端口仅作本机服务入口。本次更新后未重新验证本人登录、实站撤权或模型任务。正式版与公开下载保持不变。
+
 本轮从 `b6a5d33` 接续，见[开发分支验证记录](project/project-governance/014-workspace-verification.md)。本人首次登录已核对，独立受邀账号、上游后通道退出和停用时延需实站验收。真实平台投递、跨文件受控写入、生产持续负载和灾备切换仍待验证。
 
 开发分支 [`95cd003` 候选](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939)通过 18/18，包含 Linux x64、macOS Intel 与 Apple Silicon、升级回退及浏览器。[Flutter 130 项](https://github.com/farfarfun/funfleet-dev/actions/runs/52734460939/job/163213994345)包含 iOS 收起键盘、保留草稿和单次发送。[Windows x64](https://github.com/farfarfun/funfleet-dev/actions/runs/52729419158)验证原生二进制与任务监视，签名安装、服务管理与升级回退仍待验。候选未发布，正式版保持 v0.2.0。
