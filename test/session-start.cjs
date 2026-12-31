@@ -9,6 +9,10 @@ async function session(browser, width, height) {
   const submitted = [];
   const snaps = [];
   page.setDefaultTimeout(15000);
+  // Screenshots must also be readable without external font services.
+  await page.route(url => url.origin !== origin, route => route.abort());
+  const localFont = page.waitForResponse(res =>
+    res.url().endsWith('/FleetSC.ttf') && res.ok());
   await page.route('**/api/**', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -42,6 +46,7 @@ async function session(browser, width, height) {
     await button('连接 Hub').click();
     await page.getByText('新建会话',{exact:true}).first().waitFor();
     await page.waitForTimeout(900);
+    await localFont;
     await shot('start');
     await button('新会话').click();
     const prompt = page.getByRole('textbox',{disabled:false}).last();
