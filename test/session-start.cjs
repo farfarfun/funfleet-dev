@@ -15,8 +15,16 @@ async function session(browser, width, height) {
     if (url.pathname === '/api/auth') return route.fulfill({json:{token:'fixture'}});
     if (url.pathname === '/api/v1/fleet') {
       snaps.push(url.searchParams.get('thread'));
+      const first=submitted[0];
+      const sessions=first ? [
+        {thread:first.id,title:'概括项目结构',machine:'local',workspace:'default',agent:'codex',state:'done',resumable:1},
+        {thread:'earlier',title:'检查移动端的长标题与工具栏布局',machine:'local',workspace:'default',agent:'claude',state:'done',unread:1},
+      ] : [];
+      const messages=first && url.searchParams.get('thread')===first.id ? [{
+        id:first.id,prompt:first.prompt,state:'done',output:'项目分为三个部分。\n\n- **客户端** 使用 Flutter 构建桌面与手机界面。\n- **Hub** 处理身份和权限。\n- **Runner** 在指定目录中执行任务。',
+      }] : [];
       return route.fulfill({json:{owner:true, readScope:'owner', writesEnabled:false,
-        sessions:[], messages:[], approvals:[], machines:[
+        sessions, messages, approvals:[], machines:[
           {name:'local', online:1, agents:['codex'],workspaces:['default'],writeIsolation:0},
         ]}});
     }
@@ -50,6 +58,27 @@ async function session(browser, width, height) {
     assert.equal(body.workspace,'default');
     assert.ok(!('thread' in body) && body.id);
     assert.ok(snaps.includes(body.id));
+    await button('草稿清单').or(button('更多操作')).first().waitFor();
+    await page.getByRole('heading',{name:body.prompt}).waitFor();
+    await page.getByText('已完成',{exact:true}).waitFor();
+    await page.mouse.move(1,1);
+    await page.waitForTimeout(500);
+    await shot('chat');
+    if (width < 760) await button('Open navigation menu').click();
+    const group=button('local / default 2');
+    const previous=page.getByRole('button',{name:/检查移动端的长标题/});
+    await previous.waitFor();
+    await group.click();
+    await previous.waitFor({state:'hidden'});
+    await group.click();
+    await previous.waitFor();
+    await page.mouse.move(1,1);
+    await page.waitForTimeout(500);
+    await shot('list');
+    if (width < 760) {
+      await page.keyboard.press('Escape');
+      await group.waitFor({state:'hidden'});
+    }
     await button('新会话').click();
     await page.getByText('新建会话',{exact:true}).first().waitFor();
     assert.equal(submitted.length,1);

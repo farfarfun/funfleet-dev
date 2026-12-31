@@ -86,6 +86,7 @@ async function verify(context, page) {
   await page.locator('flt-semantics-placeholder').evaluate(el => el.click());
   await button('连接 Hub').click();
   await button(/owner-fixture/).waitFor();
+  await button('筛选会话').click();
   assert.equal(page.url(), origin + '/');
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
   // Observe every attempted display, including transient or replaced notices. Keep the

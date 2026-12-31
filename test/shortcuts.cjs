@@ -24,7 +24,7 @@ async function check(name) {
     await page.goto(origin+'/?hub='+encodeURIComponent(origin)+'&token=fixture');
     await page.locator('flt-semantics-placeholder').evaluate(el => el.click());
     await page.getByRole('button',{name:'连接 Hub'}).click();
-    await page.getByText('会话控制台').first().waitFor();
+    await page.getByRole('button',{name:'新会话',exact:true}).first().waitFor();
     await page.keyboard.press('Control+k');
     await page.getByText('Browser fixture · alpha').first().waitFor();
     await page.keyboard.press('Escape');

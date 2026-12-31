@@ -6,6 +6,8 @@
 
 开发顺序见 [六期开发计划](project/project-governance/001-overview.md)，接续任务见 [执行记录与验收规则](project/project-governance/006-tracking.md)。以下 HAPI 历史状态与各期候选版本的复验结果分开记录。
 
+2026-12-31 客户端 `399518a` 参照 HAPI v0.37.5 调整[桌面聊天](images/console-1366-chat.png)、[手机列表](images/console-390-list.png)、[新建会话](images/console-390-start.png)、[手机聊天](images/console-390-chat.png)和 [Casdoor 登录](images/login-390.png)。会话截图来自模拟数据。登录截图来自本机部署的 HTTPS 入口。此次只验收会话主路径，未复刻团队管理等其他页面，未验证手机真机、所有浏览器、全界面像素一致性或正式发布包。
+
 个人版新建会话与界面调整见 1A04、1A06。开发版 `ddc4ae7` 在 [Actions](https://github.com/farfarfun/funfleet-dev/actions/runs/52696875825) 通过 12/12 作业，其中 Flutter 126 项，Chromium 在 1366×900 和 390×844 以只读模拟执行机检查首条消息、新线程及再次新建。[双浏览器与实际 Hub 读取](https://github.com/farfarfun/funfleet-dev/actions/runs/52697414171)通过。只读限制适用于项目文件。完整 HAPI 全界面等价、真实模型首发、手机真机尚未验证。Mac 上的 Casdoor 登录见下文。
 
 ## 开发分支的统一工作区

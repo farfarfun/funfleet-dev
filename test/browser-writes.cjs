@@ -41,10 +41,10 @@ async function verify(browser, width) {
     }
     await page.locator('flt-semantics-placeholder').evaluate(el => el.click());
     await button('连接 Hub').click();
-    await page.getByText('会话控制台').first().waitFor();
+    await page.getByRole('button',{name:'新会话',exact:true}).first().waitFor();
     assert.equal(page.url(), origin + '/');
     if (width === 360) await button(/Open navigation menu/).click();
-    await button(/alpha · codex · waiting/).click();
+    await button(/alpha · codex · 等待中/).click();
     await label('普通消息只读');
     stage = width + ' load write history';
     const {result} = await click('单次写入', list, 'GET');

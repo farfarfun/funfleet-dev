@@ -18,7 +18,7 @@ async function login(page){
   await page.goto(origin+'/?hub='+encodeURIComponent(origin)+'&token='+user);
   await page.locator('flt-semantics-placeholder').evaluate(el=>el.click());
   await page.getByRole('button',{name:'连接 Hub'}).click();
-  await page.getByText('会话控制台').first().waitFor();
+  await page.getByRole('button',{name:'新会话',exact:true}).first().waitFor();
 }
 async function check(){
   const dir=mkdtempSync(join(tmpdir(),'fleet-read-'));
@@ -73,7 +73,7 @@ async function check(){
     let automatic=0;
     observer.on('request',req=>{if(req.url()===url && req.method()==='PUT')automatic++});
     await observer.keyboard.press('Control+g');
-    await observer.getByRole('group',{name:'done',exact:true}).waitFor();
+    await observer.getByText('已完成',{exact:true}).waitFor();
     const refreshed=observer.waitForResponse(res=>new URL(res.url()).searchParams.get('thread')===id);
     await observer.getByRole('button',{name:'刷新',exact:true}).click();
     await refreshed;
@@ -98,13 +98,13 @@ async function check(){
     }
     // Complete two turns while Firefox cannot read snapshots, then replay the same snapshot twice.
     const refresh=observer.getByRole('button',{name:/^刷新/});
-    const done=observer.getByRole('group',{name:'done',exact:true});
+    const done=observer.getByText('已完成',{exact:true});
     const fleet=url=>url.pathname==='/api/v1/fleet' && url.searchParams.get('thread')===id;
     await observer.route(fleet,route=>route.abort('internetdisconnected'));
     const offline=observer.waitForEvent('requestfailed',req=>fleet(new URL(req.url())));
     await refresh.click();
     await offline;
-    await observer.getByRole('button',{name:'发送',exact:true,disabled:true}).waitFor();
+    await observer.getByRole('button',{name:/^发送(?: 发送)?$/,disabled:true}).waitFor();
     const ids=[id];
     for(const prompt of ['offline one','offline two']){
       await api('poll',poll,runner);
@@ -129,7 +129,7 @@ async function check(){
     await api('poll',poll,runner);
     await reader.getByRole('button',{name:'刷新',exact:true}).click();
     await reader.getByRole('button',{name:'新会话',exact:true}).click();
-    const sendState=disabled=>reader.getByRole('button',{name:'发送',exact:true,disabled}).waitFor();
+    const sendState=disabled=>reader.getByRole('button',{name:/^发送(?: 发送)?$/,disabled}).waitFor();
     const rejectStaleTarget=async()=>{
       const response=await fetch(origin+'/api/v1/sessions',{method:'POST',
         headers:{authorization:'Bearer '+user,'content-type':'application/json'},
@@ -137,6 +137,7 @@ async function check(){
       assert.equal(response.status,409);
     };
     await sendState(false);
+    await reader.getByRole('button',{name:'机器',exact:true}).click();
     // Let the real heartbeat expire. A stale client must also be rejected by the Hub.
     await reader.getByText(/离线/).first().waitFor({timeout:40000});
     await sendState(true);
@@ -163,7 +164,7 @@ async function check(){
       route=>route.fulfill({status:503}),{times:1});
     const [aborted]=await Promise.all([
       reader.waitForResponse(res=>res.url().endsWith('/abort')),
-      reader.getByRole('button',{name:'发送',exact:true}).click()]);
+      reader.getByRole('button',{name:/^发送(?: 发送)?$/}).click()]);
     assert.equal(aborted.status(),200);
     await reader.getByText(/未确认提交/).first().waitFor();
     assert.equal(await api('poll',poll,runner),null);
@@ -171,7 +172,7 @@ async function check(){
     reader.on('response',res=>{if(res.url().includes('/chunk?index='))chunks.push(res.status());});
     const [created]=await Promise.all([
       reader.waitForResponse(res=>res.request().method()==='POST' && res.url()===origin+'/api/v1/sessions',{timeout:60000}),
-      reader.getByRole('button',{name:'发送',exact:true}).click()]);
+      reader.getByRole('button',{name:/^发送(?: 发送)?$/}).click()]);
     assert.equal(created.status(),200);
     assert.deepEqual(chunks,[200,200,200]);
     const delivery=await api('poll',poll,runner);
@@ -203,8 +204,8 @@ async function check(){
     assert.deepEqual(turns.map(m=>m.id),[continued.id,delivery.id]);
     assert.equal(turns[0].output,'CLI answer');
     assert.equal(turns[1].output,'web answer');
-    await reader.getByRole('group',{name:'done',exact:true}).waitFor();
-    await reader.getByRole('group',{name:/large.txt done/}).waitFor();
+    await reader.getByText('已完成',{exact:true}).nth(1).waitFor();
+    await reader.getByText(/large\.txt/).or(reader.getByLabel(/large\.txt/)).first().waitFor();
     console.log('Chromium saw the CLI continuation of its Web session');
     console.log('Hub, Chromium and Firefox synchronized receipts; private context replay preserved manual unread');
   }catch(error){

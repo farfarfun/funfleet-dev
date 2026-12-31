@@ -26,8 +26,8 @@ async function verify() {
     page.setDefaultTimeout(20000);
     await page.route(url => url.origin !== origin, route => route.abort());
     const ids = [];
-    const done = page.getByRole('group', { name: 'done', exact: true });
-    const send = page.getByRole('button', { name: '发送', exact: true, disabled: false });
+    const done = page.getByText('已完成', { exact: true });
+    const send = page.getByRole('button', { name: /^发送(?: 发送)?$/, disabled: false });
     const refresh = page.getByRole('button', { name: /^刷新/ });
     const fleet = url => url.pathname === '/api/v1/fleet' && url.searchParams.get('thread') === ids[0];
 
@@ -42,7 +42,7 @@ async function verify() {
       }
       await page.locator('flt-semantics-placeholder').evaluate(el => el.click());
       await page.getByRole('button', { name: '连接 Hub' }).click();
-      await page.getByText('会话控制台').first().waitFor();
+      await page.getByRole('button',{name:'新会话',exact:true}).first().waitFor();
       assert.equal(page.url(), origin + '/');
     }
 
@@ -83,7 +83,7 @@ async function verify() {
       ids.push(result.id);
       assert.equal(result.thread, ids[0]);
       stage = 'receive turn ' + (i + 1);
-      await page.getByRole('group', { name: /^(done|failed)$/ }).nth(i).waitFor({ timeout: 80000 });
+      await page.getByText(/^(已完成|失败)$/).nth(i).waitFor({ timeout: 80000 });
       await snapshot(refresh);
       if (i === 0) {
         stage = 'reload and reopen the first turn';
@@ -97,7 +97,7 @@ async function verify() {
       page.waitForEvent('requestfailed', request => fleet(new URL(request.url()))),
       refresh.click(),
     ]);
-    await page.getByRole('button', { name: '发送', exact: true, disabled: true }).waitFor();
+    await page.getByRole('button', { name: /^发送(?: 发送)?$/, disabled: true }).waitFor();
     await page.unroute(fleet);
     await snapshot(refresh);
     await send.waitFor();
