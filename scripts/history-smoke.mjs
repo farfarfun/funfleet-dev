@@ -74,7 +74,12 @@ export async function checkHistory(page, origin, id, tenant) {
     await dialog.getByText('425 条消息 · 快照完整').waitFor()
     const second = page.waitForResponse(tail)
     await page.reload()
-    assert.deepEqual(await (await second).json(), { unchanged: true })
+    const response = await second
+    const params = new URL(response.url()).searchParams
+    const refreshed = await response.json()
+    assert.equal(params.get('window'), version, 'Reload should validate the stored tail')
+    assert.equal(refreshed.unchanged, true, 'Unexpected replacement version ' + refreshed.page?.windowVersion)
+    assert.equal(refreshed.messages, undefined)
     await open()
     await dialog.getByText('425 条消息 · 快照完整').waitFor()
     await page.context().setOffline(true)

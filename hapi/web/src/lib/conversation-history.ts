@@ -88,7 +88,11 @@ export class ConversationHistory extends EventTarget {
     private prefetch?: ReturnType<typeof setTimeout>
     private authorized = new Map<string, { version: string; until: number }>()
 
-    constructor(private origin: string, private fetchPage: FetchPage) { super() }
+    constructor(private origin: string, private fetchPage: FetchPage) {
+        super()
+        // Start the connection during authentication, before the first route mounts.
+        if (typeof indexedDB !== 'undefined') void openDatabase().catch(() => {})
+    }
 
     private scope(id: string) { return JSON.stringify([this.origin, id]) }
 
@@ -165,7 +169,7 @@ export class ConversationHistory extends EventTarget {
         // A blocked or disabled browser store must never hold up opening a session.
         const cached = typeof indexedDB === 'undefined' ? undefined : await Promise.race([
             read(key).catch(() => undefined),
-            new Promise<undefined>(resolve => setTimeout(resolve, 80))
+            new Promise<undefined>(resolve => setTimeout(resolve, 500))
         ])
         const params = new URLSearchParams({ limit: String(limit) })
         if (cursor) {

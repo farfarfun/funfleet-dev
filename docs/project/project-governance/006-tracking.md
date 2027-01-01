@@ -40,3 +40,5 @@
 - 本机启动脚本 ~/funfleet-hapi-home/bin/start-runner 按所有者要求改为 ~/workspace，launchd 重启后核对 startedWithArgv 和 Hub /cli/machines 返回的 workspaceRoots，均为 /Users/bingtao/workspace，心跳有效。
 
 接续第 1 组 features，其余未验证项见 docs/001-overview.md。
+
+首次 Actions 53146875620 的刷新检查收到完整尾页。提前在鉴权时打开 IndexedDB，缓存读取的降级等待上限从 80 ms 调为 500 ms。拆分请求校验值、响应标记和正文断言以定位后续回归。修改后本机类型检查、构建和 Chrome 历史复验通过。
