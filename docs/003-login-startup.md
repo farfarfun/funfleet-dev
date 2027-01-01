@@ -66,3 +66,11 @@ Runner → CLI 接口与机器 Socket.IO → HAPI 注册
 在仓库根目录执行 `node scripts/login-smoke.mjs`。需要本机 Playwright Chromium 或设置 CHROME_BIN。测试使用临时账号与目录、模拟 Rust 身份接口、实际构建的 Hub、Chrome 和真实 HAPI Runner。结束后清理进程和临时目录。
 
 若本机有旧版调试构件 target/debug/funfleet、Python cryptography 和备份提交的历史，另运行 `python3 scripts/rust-login-smoke.py`。此测试在临时目录启动真实 Rust 身份服务并复用备份版的本地签名 OIDC 提供方。调试服务要求回调域名等于自身地址，测试客户端使用该 Origin，将请求实际发往新 Hub。不会读取或修改现有账号。
+
+## 本机 Runner
+
+launchd 调用 `~/funfleet-hapi-home/bin/start-runner`。启动参数为 `./current/funfleet runner start "$HOME/workspace"`。工作根由机器接口的 workspaceRoots 核对。
+
+本机 Codex 的认证和模型服务配置来自已有的 ~/.codex。交互式 shell 的函数不参与 launchd 启动。FunFleet 专用 bin 目录排在 Runner 的 PATH 首位，其中 codex 指向 codex-funfleet，HAPI_CODEX_APP_SERVER_BIN 也指向这个入口。入口执行 `/opt/homebrew/bin/codex -c 'model_provider="custom"' "$@"`，使用已配置的 ai.farfarfun.com，保留会话选择的模型和权限。无需更改全局 Codex 配置或给 Hub 配置代理。
+
+排查无回复时先检查消息的 invoked_at、会话 thinking 和 Runner 心跳。已交付但长期无回复时，继续核对模型服务提供方和 app-server 的网络告警。修改启动环境后已有子进程需重新启动。不要自动重发已交付的指令。

@@ -42,3 +42,9 @@
 接续第 1 组 features，其余未验证项见 docs/001-overview.md。
 
 首次 Actions 53146875620 的刷新检查收到完整尾页。提前在鉴权时打开 IndexedDB，缓存读取的降级等待上限从 80 ms 调为 500 ms。拆分请求校验值、响应标记和正文断言以定位后续回归。修改后本机类型检查、构建和 Chrome 历史复验通过。
+
+## 2027-01-01 · 本机部署与 Codex 实调
+
+- 部署版本 620944a，干净 git archive 构建和 Chrome 历史测试通过。切换 8820 后本机及 https://funfleet.farfarfun.com 的 health 均返回构建 722e0cbe795f，匿名 me 为 401。本人要求后续只用本地验证，迁移工作流保留手动入口，移除 push 和 pull_request 触发。
+- 真实问题定位到后台 Codex 使用了默认服务，消息 64 ms 即被接收但模型连接超时。FunFleet 专用启动入口改用现有 custom 服务配置。未修改全局配置。隔离 Hub 和 Runner 使用 gpt-6.3-astra、medium 实调，新会话 11.4 秒收到正确回复，停止并恢复后 13.6 秒收到正确回复。
+- 原生 Codex 0.180.0 拒绝在恢复参数中直接切换已有线程的服务商。临时会话验证原提供方错误、仅改地址仍失败、修正提供方后恢复并收到正确回复。用户要求修复的单个旧线程在进程停止后备份原始记录，仅同步调整该线程的 session_meta 与本机索引中的 model_provider。按原 ID 恢复并确认 custom、gpt-6.3-astra、medium，Hub 中既有记录保留。未自动重发原请求。备份保存在本机受限目录 ~/funfleet-hapi-home/state/provider-backups。
