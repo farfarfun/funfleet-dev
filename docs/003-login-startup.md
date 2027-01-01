@@ -10,17 +10,17 @@
 
 ### 已有 Casdoor 站点
 
-保留私有 Rust 身份服务及其数据库，继续由它持有 Casdoor 客户端密钥、一次性绑定码和内部用户映射。新 Hub 仅通过回环 HTTP 访问该服务。现有实例已绑定时，无需重填绑定码。下面的示例假设 Rust 服务监听 8820，已在私有环境中注入单个 FUNFLEET_RUNNER_TOKEN 或包含一项的 FUNFLEET_RUNNERS。
+保留私有 Rust 身份服务及其数据库，继续由它持有 Casdoor 客户端密钥、一次性绑定码和内部用户映射。新 Hub 仅通过回环 HTTP 访问该服务。现有实例已绑定时，无需重填绑定码。下面的示例假设 Rust 身份服务监听 18820，已在私有环境中注入单个 FUNFLEET_RUNNER_TOKEN 或包含一项的 FUNFLEET_RUNNERS。
 
 ```sh
 export FUNFLEET_LOGIN=casdoor
 export FUNFLEET_TEAM_ORIGIN=https://funfleet.farfarfun.com
-export FUNFLEET_IDENTITY_URL=http://127.0.0.1:8820
-export FUNFLEET_PORT=8821
+export FUNFLEET_IDENTITY_URL=http://127.0.0.1:18820
+export FUNFLEET_PORT=8820
 ./funfleet hub
 ```
 
-启动时校验登录模式和对外地址。浏览器必须从配置的对外地址进入，直接访问 8821 不能接收 HTTPS 的安全 Cookie。接入时反向代理需将同一站点的 Web、API、SSE、WebSocket 与 CLI 转给新 Hub，保留请求头、Cookie 和查询串。关闭回调与凭据日志。旧入口目前仍指向旧部署。不要让身份服务指向新 Hub 自身。回退时将代理恢复到原实例即可，两个实例不共享业务数据库。
+启动时校验登录模式和对外地址。浏览器必须从配置的对外地址进入，直接访问 8820 不能接收 HTTPS 的安全 Cookie。接入时反向代理需将同一站点的 Web、API、SSE、WebSocket 与 CLI 转给新 Hub，保留请求头、Cookie 和查询串。关闭回调与凭据日志。开发 Mac 上已由 launchd 管理这三个服务，无需重复启动。不要让身份服务指向新 Hub 自身。新 Hub 使用独立业务数据库。
 
 ### 独立令牌模式
 

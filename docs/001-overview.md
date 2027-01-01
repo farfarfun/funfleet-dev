@@ -9,6 +9,6 @@
 | CLI、Runner 和 Agent | 本机 CLI 单元套件 | 各模型实调、会话启动和恢复、进程退出竞态、权限、排队、取消及多机重连 |
 | Web 和 CLI 交互 | Web 单元套件、Chrome 登录和存储页 | 全页面和命令逐项对照、文件、Git、终端、附件、语音、搜索、分享、离线恢复及浏览器全套端到端 |
 | 协议、设备和网络 | Shared 与 Relay 单元套件 | fixtures 再生成、原生端一致性、真机推送、渠道、隧道、跨机 TLS 与旧客户端兼容 |
-| 交付 | 本地 Web 和 Hub 构建、临时实例冒烟 | 单文件构建、移动端包、升级和回滚演练、正式发布、旧部署替换 |
+| 交付 | 本地 Web 和 Hub 构建、8820 部署、HTTPS 登录跳转及本机 Runner 心跳 | 单文件构建、移动端包、升级和回滚演练、正式发布 |
 
 [执行证据](project/project-governance/006-tracking.md) · [验收队列](project/project-governance/005-collaboration-backlog.md)。Casdoor 沿用已有 Rust 身份与授权接口，旧团队页面、会话和机器记录未迁移。

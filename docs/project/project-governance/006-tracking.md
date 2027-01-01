@@ -19,3 +19,9 @@
 - node scripts/login-smoke.mjs 使用模拟身份 API、真实 Hub、Chrome 和 Runner。覆盖首次绑定、邀请、授权拒绝、身份不可用、模拟撤权后 SSE 及终端断开、退出、切换模式拒绝旧会话、独立机器凭据及 Runner 在线。
 - python3 scripts/rust-login-smoke.py 使用本机旧版调试构件和备份版签名 OIDC 测试服务。真实 Rust 首次绑定、回调、会话、退出后拒绝访问及再次免绑定登录通过。另在临时端口连接当前 8820 实例，只读核对 Casdoor 已绑定、匿名 401。未切换公网代理或变更真实账号。
 - 剩余限制已写入验收表。接续 features 读写用例，旧业务记录、团队页及多机令牌映射仍待单独迁移。
+
+## 2027-01-01 · 开发 Mac 部署
+
+按所有者要求直接切换 8820。提交 88284bb 从干净归档构建，Bun 1.4.4，安装目录 ~/funfleet-hapi-home/current。launchd 管理 com.farfarfun.funfleet 下的 identity、hub、runner。旧 UI 与 Runner 已下线，Rust 身份服务仅在 127.0.0.1:18820 运行，根路径 404。原库未导入 HAPI。
+
+本机 Hub 和公网 HTTPS 健康检查通过，构建 ID f863accbad3d。匿名 me 返回 401。Chrome 确认绑定仍有效、登录按钮发起 OIDC 返回 200，跳转目标、S256 和回调地址匹配。未代用户完成真实认证。Hub 的机器接口确认 Runner 在线，工作目录限定为本仓库，检查时心跳距今 5 秒。
