@@ -91,6 +91,15 @@ describe('useMessages cachedTailFirstFrame composition', () => {
         expect(result.current.viewMode).toBe('tail')
     })
 
+    it('stops the catching-up indicator when the refresh fails', async () => {
+        seedTailWindow()
+        const api = { getMessages: vi.fn().mockRejectedValue(new Error('Timeout')) } as unknown as ApiClient
+        const { result } = renderHook(() => useMessages(api, tailSessionId))
+        await waitFor(() => expect(result.current.warning).toBeTruthy())
+        expect(result.current.isCatchingUpFromCache).toBe(false)
+        expect(result.current.isSyncingTail).toBe(false)
+    })
+
     it('excludes a window that still requires the authoritative latest reset', async () => {
         seedTailWindow({ requiresLatestReset: true })
         const api = { getMessages: vi.fn(() => new Promise(() => {})) } as unknown as ApiClient

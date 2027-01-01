@@ -34,13 +34,23 @@ export function createMessagesRoutes(getSyncEngine: () => SyncEngine | null): Ho
         const until = parsed.data.untilAt !== undefined && parsed.data.untilSeq !== undefined
             ? { at: parsed.data.untilAt, seq: parsed.data.untilSeq }
             : null
-        return c.json(engine.getMessagesPage(sessionId, {
+        // Authorize and resolve merged sessions before looking at any validator.
+        // The validator covers the whole session. Forward gap recovery always reads rows.
+        const known = c.req.query('window')
+        const version = known && !after
+            ? engine.getMessageWindowVersion(sessionId)
+            : undefined
+        c.header('Cache-Control', 'no-store')
+        if (version && known === version) return c.json({ unchanged: true })
+        const result = engine.getMessagesPage(sessionId, {
             limit,
             before,
             after,
             until,
             epoch: parsed.data.epoch ?? null
-        }))
+        })
+        if (version) result.page.windowVersion = version
+        return c.json(result)
     })
 
     app.get('/sessions/:id/messages/:messageId/context', async (c) => {

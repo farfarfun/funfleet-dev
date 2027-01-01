@@ -104,6 +104,7 @@ function clearClientHold(message: DecryptedMessage): DecryptedMessage {
 }
 
 type InternalState = MessageWindowState & {
+    windowVersion?: string
     oldestPositionAt: number | null
     oldestPositionSeq: number | null
     newestPositionAt: number | null
@@ -222,6 +223,9 @@ function getStorageKey(sessionId: string): string {
 
 function isSessionStorageAvailable(): boolean {
     try {
+        // The legacy tab cache can hydrate before a new login is authorized.
+        // FunFleet uses the validated IndexedDB path across reloads instead.
+        if (typeof document !== 'undefined' && document.querySelector('meta[name="funfleet-login"][content="casdoor"]')) return false
         return typeof sessionStorage?.getItem === 'function'
     } catch {
         return false
@@ -728,6 +732,7 @@ function liveRowsMissingFrom(
 function buildState(
     previous: InternalState,
     updates: Partial<Pick<InternalState,
+        | 'windowVersion'
         | 'readThroughRevision'
         | 'messages'
         | 'hasMore'
@@ -768,6 +773,10 @@ function buildState(
         ...updates,
         messages,
         liveRowsInFlight,
+        // Historical jumps and resets sever the relationship to the last tail.
+        windowVersion: updates.requiresLatestReset || updates.hasMoreNewer || updates.epoch === null
+            ? undefined
+            : 'windowVersion' in updates ? updates.windowVersion : previous.windowVersion,
         oldestSeq: bounds.oldestSeq,
         newestSeq: bounds.newestSeq,
         messagesVersion: messages === previous.messages
@@ -1293,6 +1302,8 @@ function applyLatestResponse(
                 : responseOldest ?? previousOldest)
     const next = buildState(previous, {
         messages: kept,
+        windowVersion: options.replaceServerRows || previous.messages.length === 0
+            ? response.page.windowVersion : undefined,
         readThroughRevision: Math.max(previous.readThroughRevision ?? 0, response.page.readThroughRevision ?? 0,
             ...kept.map(message => message.contentRevision ?? 0)),
         hasMore: response.page.hasMore || (!options.replaceServerRows && previous.hasMore) || oldestKept !== null,
@@ -1458,8 +1469,24 @@ async function runTailSync(api: ApiClient, sessionId: string, resumeFrom?: Messa
             const fetchLatest = async (): Promise<boolean> => {
                 const requestBaseline = new Map(getState(sessionId).messages.map((message) => [message.id, message]))
                 const newerRowsMissedAtRequestStart = getState(sessionId).newerRowsMissed
-                const response = await api.getMessages(sessionId, { limit: latestPageSize })
+                const current = getState(sessionId)
+                const known = preferLatestOnActivation && !pendingGapRecovery
+                    && !current.requiresLatestReset && !current.hasMoreNewer
+                    && !hasProtectedMessages(current.messages) ? current.windowVersion : undefined
+                const response = known
+                    ? await api.revalidateTail(sessionId, latestPageSize, known)
+                    : await api.getMessages(sessionId, { limit: latestPageSize })
                 if (!isCurrentTailSync(sessionId, generation)) return false
+                if (response === null) {
+                    // Same Hub snapshot: retain older pages, cursors and concurrent SSE rows.
+                    updateState(sessionId, previous => buildState(previous, {
+                        preferLatestOnActivation: false,
+                        tailRevision: previous.tailRevision + 1,
+                        requiresLatestReset: previous.requiresLatestReset
+                            || previous.newerRowsMissed !== newerRowsMissedAtRequestStart
+                    }))
+                    return true
+                }
                 const context = allowContext
                     ? await fetchInitialContextPage(api, sessionId, response)
                     : null
@@ -2564,6 +2591,10 @@ export function subscribeMessageWindow(sessionId: string, listener: () => void):
             evictExcessInactiveWindows(sessionId)
         }
     }
+}
+
+export function clearActiveMessageWindows(): void {
+    for (const id of states.keys()) clearMessageWindow(id)
 }
 
 export function clearMessageWindow(sessionId: string): void {

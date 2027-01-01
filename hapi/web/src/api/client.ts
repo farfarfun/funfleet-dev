@@ -1,3 +1,4 @@
+import { ConversationHistory } from '@/lib/conversation-history'
 import { HubClock } from '@/lib/hubClock'
 import type { AttachedJob } from '@hapi/protocol'
 import type { BranchConversationRequest, BranchConversationResponse, PermissionDecisionResponse } from '@hapi/protocol/apiTypes'
@@ -327,6 +328,7 @@ export class ApiError extends Error {
 }
 
 export class ApiClient {
+    readonly history: ConversationHistory
     readonly hubClock = new HubClock()
     private token: string
     private readonly baseUrl: string | null
@@ -337,6 +339,15 @@ export class ApiClient {
     constructor(token: string, options?: ApiClientOptions) {
         this.token = token
         this.baseUrl = options?.baseUrl ?? null
+        this.history = new ConversationHistory(new URL(this.buildUrl('/'), globalThis.location?.origin ?? 'http://localhost').origin,
+            async (id, params, signal) => {
+                const timeout = AbortSignal.timeout(15_000)
+                const result = await this.request<MessagesResponse | { unchanged: true }>(
+                    `/api/sessions/${encodeURIComponent(id)}/messages?${params}`,
+                    { signal: signal ? AbortSignal.any([signal, timeout]) : timeout, cache: 'no-store' }
+                )
+                return 'unchanged' in result ? null : result
+            })
         this.getToken = options?.getToken ?? null
         this.onUnauthorized = options?.onUnauthorized ?? null
     }
@@ -350,6 +361,11 @@ export class ApiClient {
         } catch {
             return path
         }
+    }
+
+    private rejectHistory(path: string) {
+        const match = /^\/api\/sessions\/([^/?]+)(?:\/messages)?(?:\?|$)/.exec(path)
+        if (match) this.history.invalidate(decodeURIComponent(match[1]), true)
     }
 
     private async request<T>(
@@ -385,9 +401,11 @@ export class ApiClient {
                     return await this.request<T>(path, init, attempt + 1, refreshed)
                 }
             }
+            this.rejectHistory(path)
             throw new Error('Session expired. Please sign in again.')
         }
 
+        if (res.status === 403 || res.status === 404) this.rejectHistory(path)
         if (!res.ok) {
             const body = await res.text().catch(() => '')
             const code = parseErrorCode(body)
@@ -790,7 +808,9 @@ export class ApiClient {
     }
 
     async getSession(sessionId: string): Promise<SessionResponse> {
-        return await this.request<SessionResponse>(`/api/sessions/${encodeURIComponent(sessionId)}`)
+        return await this.request<SessionResponse>(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+            signal: AbortSignal.timeout(10_000), cache: 'no-store'
+        })
     }
 
     async getSessionExport(
@@ -802,6 +822,10 @@ export class ApiClient {
             `/api/sessions/${encodeURIComponent(sessionId)}/export${query}`,
             { signal: options?.signal }
         )
+    }
+
+    async revalidateTail(sessionId: string, limit: number, version: string): Promise<MessagesResponse | null> {
+        return this.history.revalidate(sessionId, limit, version)
     }
 
     async getMessages(
@@ -817,6 +841,17 @@ export class ApiClient {
             limit?: number
         }
     ): Promise<MessagesResponse> {
+        if (options.afterSeq == null && options.afterAt == null && options.untilSeq == null
+            && options.untilAt == null && options.epoch == null) {
+            if (options.beforeAt == null && options.beforeSeq == null) {
+                return this.history.load(sessionId, options.limit ?? 50)
+            }
+            if (options.beforeAt != null && options.beforeSeq != null) {
+                return this.history.load(sessionId, options.limit ?? 50, {
+                    beforeAt: options.beforeAt, beforeSeq: options.beforeSeq
+                })
+            }
+        }
         const params = new URLSearchParams()
         if (options.beforeAt !== undefined && options.beforeAt !== null) {
             params.set('beforeAt', `${options.beforeAt}`)
@@ -843,14 +878,16 @@ export class ApiClient {
             params.set('limit', `${options.limit}`)
         }
 
+        if (options.beforeSeq == null && options.afterSeq == null) params.set('window', 'new')
         const qs = params.toString()
         const url = `/api/sessions/${encodeURIComponent(sessionId)}/messages${qs ? `?${qs}` : ''}`
-        return await this.request<MessagesResponse>(url)
+        return await this.request<MessagesResponse>(url, { signal: AbortSignal.timeout(30_000), cache: 'no-store' })
     }
 
     async getMessageContext(sessionId: string, messageId: string): Promise<MessageContextResponse | null> {
         return await this.request<MessageContextResponse | null>(
-            `/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/context`
+            `/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/context`,
+            { signal: AbortSignal.timeout(15_000), cache: 'no-store' }
         )
     }
 

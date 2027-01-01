@@ -22,6 +22,8 @@ jobs:
       - run: bun scripts/check-migration.mjs
       - run: cd hapi && bun run typecheck
       - run: sh scripts/test-storage-contract.sh
+      - run: cd hapi/hub && bun test src/web/routes/history.test.ts
+      - run: cd hapi/web && bun x vitest run src/lib/message-window-store.test.ts src/hooks/queries/useMessages.test.tsx
       - run: cd hapi/cli && bun run test src/opencode/utils/opencodeBackend.test.ts src/runner/run.intentionalStop.test.ts
       - run: cd hapi && bun run build
       - run: CHROME_BIN="$(command -v google-chrome)" node scripts/storage-smoke.mjs

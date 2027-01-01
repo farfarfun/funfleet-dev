@@ -53,6 +53,8 @@ export function FunFleetLogin({ children }: { children: ReactNode }) {
     useEffect(() => {
         let active = true
         let timer: ReturnType<typeof setTimeout>
+        let validUntil = 0
+        let expiry: ReturnType<typeof setTimeout>
         async function check(expected = '') {
             try {
                 if (!expected) {
@@ -69,19 +71,31 @@ export function FunFleetLogin({ children }: { children: ReactNode }) {
                 if (!response.ok) throw new Error()
                 const me = await response.json()
                 if (!active) return
+                clearTimeout(expiry)
                 if (!me.session || (expected && expected !== me.session) || !(me.expires_at > me.server_time)) {
                     return setState('login')
                 }
                 setSession(me.session)
                 if (!me.console) return setState('denied')
+                // A disconnected tab can keep reading for at most one minute.
+                // HTTP denials and identity-service errors remain fail-closed.
+                const grace = Math.min(60_000, (me.expires_at - me.server_time) * 1000)
+                validUntil = Date.now() + grace
+                expiry = setTimeout(() => { if (active) setState('offline') }, grace)
                 setState('ready')
                 timer = setTimeout(() => check(me.session), Math.min(15000, (me.expires_at - me.server_time) * 1000))
             } catch {
-                if (active) setState('offline')
+                if (!active) return
+                if (expected && !navigator.onLine && Date.now() < validUntil) {
+                    timer = setTimeout(() => check(expected), 3000)
+                    return
+                }
+                clearTimeout(expiry)
+                setState('offline')
             }
         }
         void check()
-        return () => { active = false; clearTimeout(timer) }
+        return () => { active = false; clearTimeout(timer); clearTimeout(expiry) }
     }, [])
 
     async function signIn() {

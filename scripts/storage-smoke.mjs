@@ -1,4 +1,5 @@
 // Run after "cd hapi && bun run build". No real account, runner or agent is used.
+import { seedHistory, checkHistory } from './history-smoke.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -18,6 +19,7 @@ const origin = 'http://127.0.0.1:' + port
 await new Promise(resolve => server.close(resolve))
 const home = await mkdtemp(join(tmpdir(), 'hapi-contract-'))
 const secret = randomUUID()
+const sessionId = seedHistory(home)
 const hub = spawn('bun', ['hub/dist/index.js'], {
     cwd: new URL('../hapi/', import.meta.url),
     env: {
@@ -60,6 +62,7 @@ try {
     assert.equal(data.totalBytes, data.databaseBytes + data.walBytes + data.shmBytes)
     assert.ok(data.databaseBytes > 0)
     assert.ok((await page.getByTestId('storage-pie-path').textContent()).includes(data.path))
+    await checkHistory(page, origin, sessionId, tenant)
     console.log('Storage smoke passed: anonymous 401, tenant 403, owner 200 and chart')
 } finally {
     await browser?.close().catch(() => {})

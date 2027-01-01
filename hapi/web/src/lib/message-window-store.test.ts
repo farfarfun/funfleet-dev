@@ -323,6 +323,29 @@ function makeToolMessages(count: number, firstSeq: number): DecryptedMessage[] {
 }
 
 describe('message tail synchronization', () => {
+    it('retains all 220 rows on validated re-entry without retransmitting either page', async () => {
+        const id = sessionId('validated-tail')
+        const rows = Array.from({ length: 220 }, (_, i) =>
+            makeAgentMessage({ id: 'row' + (i + 1), seq: i + 1, at: (i + 1) * 1000 }))
+        const latest = latestResponse(rows.slice(-20), {
+            epoch: 1, limit: 20, hasMore: true, nextBeforeAt: 201000, nextBeforeSeq: 201
+        })
+        latest.page.windowVersion = 'v1'
+        const older = beforeResponse(rows.slice(0, 200), {
+            epoch: 1, hasMore: false, nextBeforeAt: 1000, nextBeforeSeq: 1
+        })
+        const calls = vi.fn().mockResolvedValueOnce(latest).mockResolvedValueOnce(older)
+        const api = Object.assign(createApi(calls), { revalidateTail: vi.fn().mockResolvedValue(null) })
+        activateMessageWindow(id)
+        await syncTailMessages(api, id)
+        await fetchOlderMessages(api, id)
+        activateMessageWindow(id)
+        await syncTailMessages(api, id)
+        expect(api.revalidateTail).toHaveBeenCalledWith(id, 20, 'v1')
+        expect(getMessageWindowState(id).messages).toHaveLength(220)
+        expect(calls).toHaveBeenCalledTimes(2)
+    })
+
 
     it('lets a historical target cancel and block background tail synchronization', async () => {
         const id = sessionId('target-lock')

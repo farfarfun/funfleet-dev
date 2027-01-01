@@ -1809,6 +1809,10 @@ export class SyncEngine {
         return this.machineCache.renameMachine(machineId, displayName)
     }
 
+    getMessageWindowVersion(sessionId: string): string {
+        return this.store.messages.getWindowVersion(sessionId)
+    }
+
     getMessagesPage(
         sessionId: string,
         options: {

@@ -215,6 +215,8 @@ export type SessionResponse = { session: Session }
 export type MessagesResponse = {
     messages: DecryptedMessage[]
     page: {
+        /** Opaque validator for a Hub-local snapshot of this conversation. */
+        windowVersion?: string
         /** Readable revision covered by this tail snapshot; absent on history pages. */
         readThroughRevision?: number
         direction: 'latest' | 'before' | 'after'

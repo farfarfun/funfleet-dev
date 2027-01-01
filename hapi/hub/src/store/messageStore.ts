@@ -77,6 +77,41 @@ export class MessageStore {
 
     constructor(db: Database) {
         this.db = db
+        // The Hub writes through this connection. Track only opened conversations.
+        // DELETE participates in the writer's transaction, including rollback.
+        // A new connection starts with no validators, so restarts fail closed.
+        db.exec(`
+            CREATE TEMP TABLE message_window_versions (
+                session_id TEXT PRIMARY KEY, version TEXT NOT NULL
+            ) WITHOUT ROWID;
+            CREATE TEMP TRIGGER window_insert AFTER INSERT ON main.messages BEGIN
+                DELETE FROM message_window_versions WHERE session_id = NEW.session_id;
+            END;
+            CREATE TEMP TRIGGER window_change AFTER UPDATE ON main.messages BEGIN
+                DELETE FROM message_window_versions WHERE session_id = OLD.session_id OR session_id = NEW.session_id;
+            END;
+            CREATE TEMP TRIGGER window_remove AFTER DELETE ON main.messages BEGIN
+                DELETE FROM message_window_versions WHERE session_id = OLD.session_id;
+            END;
+            CREATE TEMP TRIGGER window_session_remove AFTER DELETE ON main.sessions BEGIN
+                DELETE FROM message_window_versions WHERE session_id = OLD.id;
+            END;
+        `)
+    }
+
+    getWindowVersion(sessionId: string): string {
+        // data_version also changes when another connection commits a write.
+        const row = prepareCached(this.db, `
+            SELECT version, data_version FROM message_window_versions, pragma_data_version
+            WHERE session_id = ?
+        `).get(sessionId) as { version: string; data_version: number } | undefined
+        if (!row) {
+            prepareCached(this.db, `
+                INSERT INTO message_window_versions VALUES (?, lower(hex(randomblob(16))))
+            `).run(sessionId)
+            return this.getWindowVersion(sessionId)
+        }
+        return `${row.version}.${row.data_version}.${this.getMessageEpoch(sessionId)}`
     }
 
     truncateOpenCodeRewind(sessionId: string, cutoffSeq: number, boundaryId: string): number {

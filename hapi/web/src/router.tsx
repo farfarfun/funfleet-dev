@@ -47,7 +47,7 @@ import { useMessages } from '@/hooks/queries/useMessages'
 import { useMachines } from '@/hooks/queries/useMachines'
 import { useMachineLabels } from '@/hooks/useMachineLabels'
 import { useMentionInactiveCollapsed } from '@/hooks/useMentionInactiveCollapsed'
-import { useSession } from '@/hooks/queries/useSession'
+import { sessionDetailOptions, useSession } from '@/hooks/queries/useSession'
 import { useCursorChatStoreStatus } from '@/hooks/queries/useCursorChatStoreStatus'
 import { useSessions } from '@/hooks/queries/useSessions'
 import { useSlashCommands } from '@/hooks/queries/useSlashCommands'
@@ -272,6 +272,9 @@ function SessionsPage() {
         pendingRequestId?: string,
         focusQuestion?: boolean
     ) => {
+        if (api && !queryClient.getQueryData(queryKeys.session(sessionId))) {
+            void queryClient.prefetchQuery(sessionDetailOptions(queryClient, api, sessionId))
+        }
         if (pendingRequestId) {
             const chatPath = `/sessions/${sessionId}`
             const queryKey = queryKeys.session(sessionId)
@@ -312,7 +315,7 @@ function SessionsPage() {
             sessionId,
             isSessionSidebarHidden(sidebarSearch) ? { sidebar: 'hidden' } : undefined,
         ))
-    }, [navigate, pathname, queryClient, sidebarSearch])
+    }, [api, navigate, pathname, queryClient, sidebarSearch])
     const runAfterSearchDialogCloses = useCallback((dialog: SessionSearchDialog, action: () => void) => {
         if (dialog.released) {
             action()

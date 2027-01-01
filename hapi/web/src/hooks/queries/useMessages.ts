@@ -197,7 +197,7 @@ export function useMessages(
             // renderable and searchable.
             || (state.requiresLatestReset && state.viewMode === 'tail')
             || (initialSyncKey !== null && initialSyncReadyKey !== initialSyncKey),
-        isCatchingUpFromCache: state.preferLatestOnActivation,
+        isCatchingUpFromCache: state.preferLatestOnActivation && state.isSyncingTail,
         cachedTailFirstFrame: state.preferLatestOnActivation
             && state.viewMode === 'tail'
             && !state.requiresLatestReset,

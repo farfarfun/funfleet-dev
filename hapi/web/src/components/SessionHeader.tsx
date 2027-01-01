@@ -1,3 +1,4 @@
+import { HistoryDialog } from './HistoryDialog'
 import { canArchiveSession } from '@hapi/protocol/sessionLifecycle'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { NativeAppPromoButton } from '@/components/NativeAppPromo'
@@ -261,6 +262,7 @@ export function SessionHeader(props: {
     const menuAnchorRef = useRef<HTMLButtonElement | null>(null)
     const [renameOpen, setRenameOpen] = useState(false)
     const [linkPrOpen, setLinkPrOpen] = useState(false)
+    const [historyId, setHistoryId] = useState<string | null>(null)
     const [exportOpen, setExportOpen] = useState(false)
     const [archiveOpen, setArchiveOpen] = useState(false)
     const [deleteOpen, setDeleteOpen] = useState(false)
@@ -644,6 +646,7 @@ export function SessionHeader(props: {
                 onToggleTranslateInput={inputTranslation.visible ? () => void handleToggleTranslateInput() : undefined}
                 translateInputEnabled={inputTranslation.enabled}
                 onSetPinMode={api ? (mode) => void handleSetPinMode(mode) : undefined}
+                onHistory={api?.history ? () => setHistoryId(session.id) : undefined}
                 onExport={() => setExportOpen(true)}
                 onSyncCodex={api && codexSessionId && !session.active ? handleSyncCodex : undefined}
                 onSyncPi={api && piSessionId && !session.active ? handleSyncPi : undefined}
@@ -691,6 +694,9 @@ export function SessionHeader(props: {
                 isPending={isPending}
             />
 
+            {api && historyId === session.id && (
+                <HistoryDialog history={api.history} id={session.id} close={() => setHistoryId(null)} />
+            )}
             <SessionExportDialog
                 isOpen={exportOpen}
                 onClose={() => setExportOpen(false)}

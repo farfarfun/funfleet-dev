@@ -29,3 +29,14 @@
 ## 2027-01-01 · HAPI 主线
 
 原 master 5385734 已归档到 archive/legacy-master-20270101 并核对远端提交。旧开发版 backup/pre-hapi-20270101 保持在 9c1bdc1。master 快进至基于 HAPI 的 d469378，CI 跟随 master。归档和旧组件只作参考。此调整不更换已部署的构件。
+
+## 2027-01-01 · M03 会话历史与 Runner 范围
+
+沿用 HAPI Hub 本机 SQLite 和 SSE。按会话校验历史，浏览器分页副本按来源和会话共享。详见 [会话历史](../../004-history.md)。
+
+- Bun 1.4.4 类型检查、构建和迁移范围校验通过。Hub 3049 通过、3 跳过，Shared 811 通过，Web 6536 通过、1 项预期失败。
+- 无 Runner 的内存库与 Hono 路由验证旧响应、命中免读、跨空间拒绝、追加、更新、移动、删除及事务回滚。重入测试保留 220 条，不重新下载两页。同步异常保留警告并结束加载状态。
+- 隔离 Hub 和 Chrome 使用 425 条合成消息。详情请求模拟挂起后显示重试，历史仍可并行返回。分页中途模拟版本变化会中断，重试可同步完整。刷新命中 unchanged，断网检索到首条，模拟 403 后本地搜索不可见，清除后 IndexedDB 页数为零。测试覆盖开启及关闭 Service Worker 的浏览器。未读取另一套 HAPI 的用户历史。
+- 本机启动脚本 ~/funfleet-hapi-home/bin/start-runner 按所有者要求改为 ~/workspace，launchd 重启后核对 startedWithArgv 和 Hub /cli/machines 返回的 workspaceRoots，均为 /Users/bingtao/workspace，心跳有效。
+
+接续第 1 组 features，其余未验证项见 docs/001-overview.md。

@@ -75,6 +75,7 @@ type SessionActionMenuProps = {
     sessionPinned?: boolean
     sessionGlobalPinned?: boolean
     onSetPinMode?: (mode: 'none' | 'project' | 'global') => void
+    onHistory?: () => void
     onExport?: () => void
     readTarget?: ReadTarget
     /** Present only when the hub has a translation provider configured. */
@@ -267,7 +268,7 @@ function OpenWindowIcon(props: { className?: string }) {
 }
 
 export function SessionActionMenu(props: SessionActionMenuProps) {
-    const { t } = useTranslation()
+    const { t, locale } = useTranslation()
     const { haptic, isTelegram } = usePlatform()
     const {
         isOpen,
@@ -282,6 +283,7 @@ export function SessionActionMenu(props: SessionActionMenuProps) {
         sessionPinned = false,
         sessionGlobalPinned = false,
         onSetPinMode,
+        onHistory,
         onExport,
         readTarget,
         onToggleTranslateInput,
@@ -561,6 +563,15 @@ export function SessionActionMenu(props: SessionActionMenuProps) {
                         </button>
                     </>
                 ) : null}
+
+                {onHistory && (
+                    <button type="button" role="menuitem"
+                        className={`${baseItemClassName} hover:bg-[var(--app-subtle-bg)]`}
+                        onClick={() => { onClose(); onHistory() }}>
+                        <SyncIcon className="text-[var(--app-hint)]" />
+                        {locale === 'zh-CN' ? '本地历史' : 'Local history'}
+                    </button>
+                )}
 
                 {onExport ? (
                     <button

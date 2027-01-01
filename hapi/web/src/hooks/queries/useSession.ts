@@ -1,5 +1,5 @@
 import { mergeReadState } from '@hapi/protocol'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ApiClient } from '@/api/client'
 import type { Session } from '@/types/api'
 import { readSessionWithLiveUpdates } from '@/lib/sessionDetailRead'
@@ -21,17 +21,9 @@ export function isSessionNotFoundError(error: unknown): boolean {
 // updates and recovery flows continue to work.  See tiann/hapi#884.
 export const SESSION_DETAIL_STALE_TIME_MS = 30_000
 
-export function useSession(api: ApiClient | null, sessionId: string | null): {
-    session: Session | null
-    isLoading: boolean
-    isFetching: boolean
-    error: string | null
-    notFound: boolean
-    refetch: () => Promise<unknown>
-} {
-    const queryClient = useQueryClient()
+export function sessionDetailOptions(queryClient: QueryClient, api: ApiClient | null, sessionId: string | null) {
     const resolvedSessionId = sessionId ?? 'unknown'
-    const query = useQuery({
+    return {
         queryKey: queryKeys.session(resolvedSessionId),
         queryFn: async () => {
             if (!api || !sessionId) {
@@ -51,18 +43,33 @@ export function useSession(api: ApiClient | null, sessionId: string | null): {
                 readState: mergeReadState(current.readState, response.session.readState)
             } }
         },
-        enabled: Boolean(api && sessionId),
+        // A paused cold query has no data or error and leaves the route spinning.
+        networkMode: 'always' as const,
         staleTime: SESSION_DETAIL_STALE_TIME_MS,
+        retry: (failureCount: number, error: Error) => {
+            if (isSessionNotFoundError(error) || error.name === 'TimeoutError'
+                || /HTTP (401|403)|Session expired/.test(error.message)) return false
+            return globalThis.navigator?.onLine !== false && failureCount < 2
+        }
+    }
+}
+
+export function useSession(api: ApiClient | null, sessionId: string | null): {
+    session: Session | null
+    isLoading: boolean
+    isFetching: boolean
+    error: string | null
+    notFound: boolean
+    refetch: () => Promise<unknown>
+} {
+    const queryClient = useQueryClient()
+    const query = useQuery({
+        ...sessionDetailOptions(queryClient, api, sessionId),
+        enabled: Boolean(api && sessionId),
         // A cached disconnect can outlive a short reconnect. Verify it on entry,
         // without refetching every active session or archived transcript.
         refetchOnMount: query => query.state.data?.session.active === false
             && query.state.data.session.metadata?.lifecycleState !== 'archived' ? 'always' : true,
-        retry: (failureCount, error) => {
-            if (isSessionNotFoundError(error)) {
-                return false
-            }
-            return failureCount < 2
-        },
     })
 
     return {
