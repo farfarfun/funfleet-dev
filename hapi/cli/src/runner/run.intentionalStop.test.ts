@@ -11,6 +11,7 @@ import type { startRunnerControlServer } from './controlServer'
 
 const mocks = vi.hoisted(() => ({
     controlServer: vi.fn(),
+    connect: vi.fn(),
     readRuntimes: vi.fn(),
     findRuntime: vi.fn(),
     reapOrphans: vi.fn<typeof import('./orphanReap')['reapRunnerSpawnedOrphans']>(),
@@ -76,7 +77,7 @@ vi.mock('@/api/api', () => ({
             getOrCreateMachine: async () => ({ id: 'machine-1' }),
             machineSyncClient: () => ({
                 setRPCHandlers: vi.fn(),
-                connect: vi.fn(),
+                connect: mocks.connect,
                 shutdown: vi.fn(),
                 updateRunnerState: async () => {},
                 reportSessionChildExited: mocks.reportChildExit,
@@ -125,6 +126,8 @@ describe('runner intentional-stop marker cleanup', () => {
         ]))
         runnerPromise = startRunner()
         await vi.waitFor(() => expect(handlers.stopSession).toBeTypeOf('function'))
+        // The control server starts before the machine socket can report exits.
+        await vi.waitFor(() => expect(mocks.connect).toHaveBeenCalled())
     })
 
     afterAll(async () => {
