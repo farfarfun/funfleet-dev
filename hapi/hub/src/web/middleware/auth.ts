@@ -1,3 +1,4 @@
+import { checkWebSession } from '../../api/funfleet'
 import type { MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { jwtVerify } from 'jose'
@@ -7,6 +8,7 @@ export type WebAppEnv = {
         disableRequestIdleTimeout?: (request: Request) => void
     }
     Variables: {
+        ff?: string
         userId: number
         namespace: string
     }
@@ -45,6 +47,9 @@ export function createAuthMiddleware(jwtSecret: Uint8Array): MiddlewareHandler<W
                 return c.json({ error: 'Invalid token payload' }, 401)
             }
 
+            const status = await checkWebSession(c.req.header('cookie'), verified.payload.ff)
+            if (status !== 200) return c.json({ error: 'Session rejected' }, status)
+            if (typeof verified.payload.ff === 'string') c.set('ff', verified.payload.ff)
             c.set('userId', parsed.data.uid)
             c.set('namespace', parsed.data.ns)
             await next()

@@ -64,7 +64,7 @@ function clearStoredAccessToken(key: string): void {
     }
 }
 
-export function useAuthSource(baseUrl: string): {
+export function useAuthSource(baseUrl: string, fleet = ''): {
     authSource: AuthSource | null
     isLoading: boolean
     isTelegram: boolean
@@ -87,6 +87,11 @@ export function useAuthSource(baseUrl: string): {
         setIsTelegram(false)
         setIsLoading(true)
 
+        if (fleet) {
+            setAuthSource({ type: 'casdoor', session: fleet })
+            setIsLoading(false)
+            return
+        }
         const telegramInitData = ignoreLaunchCredentialsRef.current ? null : getTelegramInitData()
 
         if (telegramInitData) {
@@ -158,7 +163,7 @@ export function useAuthSource(baseUrl: string): {
         return () => {
             clearInterval(interval)
         }
-    }, [accessTokenKey, passkeySessionKey, baseUrl])
+    }, [accessTokenKey, passkeySessionKey, baseUrl, fleet])
 
     const setAccessToken = useCallback((token: string) => {
         storeAccessToken(accessTokenKey, token)

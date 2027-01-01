@@ -1,3 +1,4 @@
+import { FleetLogout } from '../FunFleetLogin'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from '@/lib/use-translation'
 import { localeLabels } from '@/lib/locale-options'
@@ -65,6 +66,7 @@ export function SettingsNav(props: { activeId?: string; mobile?: boolean }) {
                     </button>
                 )
             })}
+            <FleetLogout />
         </nav>
     )
 }

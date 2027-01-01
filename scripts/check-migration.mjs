@@ -8,12 +8,28 @@ const baseline = '18fa0a322e53527b2d501270c01bdd8f7091fd44'
 assert.equal(git('rev-parse', baseline + ':hapi').trim(), '360b40b660b2e6c02024636e3ba5e0cbf0181f25')
 
 const modules = {
+    'hub/src/api/funfleet.ts': ['zod'],
+    'hub/src/web/routes/funfleet.ts': ['hono', 'hono/body-limit', 'jose', '../../api/funfleet', '../../config/ownerId', '../middleware/auth'],
     'hub/src/web/routes/storage.ts': ['hono', '../../api/storageUsage', '../middleware/auth'],
     'hub/src/api/storageUsage.ts': ['@hapi/protocol/apiTypes', '../core/fileSize'],
     'hub/src/core/fileSize.ts': ['node:fs/promises'],
 }
 const allowed = new Set([
     ...Object.keys(modules),
+    'hub/src/socket/server.ts',
+    'hub/src/web/server.ts',
+    'hub/src/web/middleware/auth.ts',
+    'hub/src/web/routes/auth.ts',
+    'hub/src/web/routes/bind.ts',
+    'hub/src/web/routes/passkey.ts',
+    'hub/src/web/routes/events.ts',
+    'web/src/App.tsx',
+    'web/src/api/client.ts',
+    'web/src/components/FunFleetLogin.tsx',
+    'web/src/components/settings/SettingsNav.tsx',
+    'web/src/hooks/useAuth.ts',
+    'web/src/hooks/useAuthSource.ts',
+    'web/src/routes/settings/general.tsx',
     'hub/src/api/storageUsage.test.ts',
     'hub/src/core/fileSize.test.ts',
     'hub/src/web/routes/storage.contract.test.ts',
@@ -43,4 +59,4 @@ for (const [path, dependencies] of Object.entries(modules)) {
     visit(source)
     assert.deepEqual(imports.sort(), dependencies.sort(), path)
 }
-console.log('Pinned HAPI tree, migration scope and storage dependencies checked')
+console.log('Pinned HAPI tree, migration scope and storage/login dependencies checked')

@@ -1,3 +1,4 @@
+import { useFleetSession } from '@/components/FunFleetLogin'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
@@ -34,6 +35,7 @@ function getNamespace(token: string | null): string | null {
 }
 
 export default function SettingsGeneralPage() {
+    const fleet = useFleetSession()
     const { t, locale, setLocale } = useTranslation()
     const { api, baseUrl, token } = useAppContext()
     const queryClient = useQueryClient()
@@ -233,16 +235,18 @@ export default function SettingsGeneralPage() {
                     />
                 </SettingsSection>
             ) : null}
-            <SettingsSection title={t('settings.passkeys.title')}>
-                <div className="px-3 py-3">
-                    <PasskeySettings />
-                </div>
-            </SettingsSection>
-            <SettingsSection title={t('settings.companion.title')}>
-                <div className="px-3 py-3">
-                    <CompanionPairing baseUrl={baseUrl} />
-                </div>
-            </SettingsSection>
+            {!fleet && <>
+                <SettingsSection title={t('settings.passkeys.title')}>
+                    <div className="px-3 py-3">
+                        <PasskeySettings />
+                    </div>
+                </SettingsSection>
+                <SettingsSection title={t('settings.companion.title')}>
+                    <div className="px-3 py-3">
+                        <CompanionPairing baseUrl={baseUrl} />
+                    </div>
+                </SettingsSection>
+            </>}
         </SettingsPageContent>
     )
 }

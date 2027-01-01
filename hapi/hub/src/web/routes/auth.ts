@@ -35,7 +35,8 @@ export function createAuthRoutes(
         if ('accessToken' in parsed.data) {
             const configuration = getConfiguration()
             const parsedToken = parseAccessToken(parsed.data.accessToken)
-            if (!parsedToken || !constantTimeEquals(parsedToken.baseToken, configuration.cliApiToken)) {
+            const webToken = process.env.FUNFLEET_TOKEN ?? configuration.cliApiToken
+            if (!parsedToken || !constantTimeEquals(parsedToken.baseToken, webToken)) {
                 return c.json({ error: 'Invalid access token' }, 401)
             }
             userId = await getOrCreateOwnerId()
@@ -59,7 +60,7 @@ export function createAuthRoutes(
             // and must have been registered under the current CLI token.
             const session = await verifyPasskeySession(jwtSecret, parsed.data.passkeySession)
             const credential = session ? store.passkeys.get(session.credentialId) : null
-            const fingerprint = cliTokenFingerprint(jwtSecret, getConfiguration().cliApiToken)
+            const fingerprint = cliTokenFingerprint(jwtSecret, process.env.FUNFLEET_TOKEN ?? getConfiguration().cliApiToken)
             if (
                 !session
                 || !credential

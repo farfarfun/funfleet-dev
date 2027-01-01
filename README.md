@@ -2,6 +2,10 @@
 
 本分支从 [tiann/hapi main](https://github.com/tiann/hapi/tree/6e73bb13ed180c1a3de376c1e80f07caf346dc4f) 的完整源码开始。可直接修改的工作树在 [hapi/](hapi/README.md)，包含 CLI、Hub、Web、iOS、Android、Relay、协议、文档和上游测试。保留 [AGPL-3.0](hapi/LICENSE) 和原作者声明。上游工作流留在 hapi/.github 下，避免在本仓库误触发上游发布。
 
+## FunFleet 启动
+
+[登录配置和启动指南](docs/003-login-startup.md) 覆盖 `./funfleet hub`、`./funfleet runner start /absolute/workspace`、独立令牌模式和复用 Rust 身份服务的 Casdoor 模式。原版 HAPI 可按下文直接运行。
+
 ## 本机开发
 
 使用上游指定的 Bun 1.4.4，在隔离的测试账号和数据目录运行。不要将旧 FunFleet 数据库指向 HAPI。

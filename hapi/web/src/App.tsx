@@ -33,6 +33,7 @@ import { canUseAppBadging, useAppBadge } from '@/hooks/useAppBadge'
 import { useAppBadgePreference } from '@/hooks/useAppBadgePreference'
 import { reconcileQueuedStateAfterConnect } from '@/lib/queued-state-reconciliation'
 import { AUTH_PROXY_REDIRECT_MESSAGE } from '@/api/authProxy'
+import { FunFleetLogin, useFleetSession } from '@/components/FunFleetLogin'
 import { LoginPrompt } from '@/components/LoginPrompt'
 import { InstallPrompt } from '@/components/InstallPrompt'
 import { OfflineBanner } from '@/components/OfflineBanner'
@@ -70,7 +71,8 @@ export function App() {
     return (
         <ToastProvider>
             <PwaUpdateProvider>
-                <AppInner />
+                {document.querySelector('meta[name="funfleet-login"][content="casdoor"]')
+                    ? <FunFleetLogin><AppInner /></FunFleetLogin> : <AppInner />}
             </PwaUpdateProvider>
         </ToastProvider>
     )
@@ -78,8 +80,10 @@ export function App() {
 
 function AppInner() {
     const { t } = useTranslation()
-    const { serverUrl, baseUrl, setServerUrl, clearServerUrl } = useServerUrl()
-    const { authSource, isLoading: isAuthSourceLoading, setAccessToken, setPasskeySession, clearAuth } = useAuthSource(baseUrl)
+    const fleet = useFleetSession()
+    const { serverUrl, baseUrl: selectedUrl, setServerUrl, clearServerUrl } = useServerUrl()
+    const baseUrl = fleet ? window.location.origin : selectedUrl
+    const { authSource, isLoading: isAuthSourceLoading, setAccessToken, setPasskeySession, clearAuth } = useAuthSource(baseUrl, fleet)
     const { token, api, isLoading: isAuthLoading, error: authError, needsBinding, connectionError, retryConnection, cancelRecovery, bind, handleSseClosed } = useAuth(authSource, baseUrl)
     const isOnline = useOnlineStatus()
     const connectionMessage = connectionError ? authConnectionMessage(connectionError, isOnline) : null
@@ -506,6 +510,12 @@ function AppInner() {
                 <LoadingState label={t('loading')} className="text-sm" />
             </div>,
         )
+    }
+
+    if (fleet && (authError || !authSource || (!token && connectionError))) {
+        return <div className="flex h-full items-center justify-center">
+            <button onClick={() => window.location.reload()}>登录已失效或服务不可用，点击重新连接</button>
+        </div>
     }
 
     // No auth source (browser environment, not logged in)

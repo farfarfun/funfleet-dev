@@ -1,3 +1,4 @@
+import { watchSession } from '../../api/funfleet'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { randomUUID } from 'node:crypto'
@@ -111,6 +112,7 @@ export function createEventsRoutes(
                 }
             })
 
+            const release = watchSession(c.req.header('cookie'), c.get('ff'), () => stream.abort())
             try {
                 // Verdict first, replay second, live traffic third: the client
                 // decides whether to resync from the verdict, so it must never
@@ -138,6 +140,7 @@ export function createEventsRoutes(
                     stream.onAbort(done)
                 })
             } finally {
+                release()
                 manager.unsubscribe(subscriptionId)
             }
         })

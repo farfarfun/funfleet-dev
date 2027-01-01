@@ -26,7 +26,7 @@ export function createBindRoutes(jwtSecret: Uint8Array, store: Store): Hono<WebA
 
         const configuration = getConfiguration()
         const parsedToken = parseAccessToken(parsed.data.accessToken)
-        if (!parsedToken || !constantTimeEquals(parsedToken.baseToken, configuration.cliApiToken)) {
+        if (!parsedToken || !constantTimeEquals(parsedToken.baseToken, process.env.FUNFLEET_TOKEN ?? configuration.cliApiToken)) {
             return c.json({ error: 'Invalid access token' }, 401)
         }
         const namespace = parsedToken.namespace

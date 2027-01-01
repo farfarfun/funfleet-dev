@@ -135,7 +135,7 @@ export type PasskeyRouteDeps = {
 }
 
 function fingerprint(deps: PasskeyRouteDeps): string {
-    return cliTokenFingerprint(deps.jwtSecret, getConfiguration().cliApiToken)
+    return cliTokenFingerprint(deps.jwtSecret, process.env.FUNFLEET_TOKEN ?? getConfiguration().cliApiToken)
 }
 
 function hubOrigin(deps: PasskeyRouteDeps): string {

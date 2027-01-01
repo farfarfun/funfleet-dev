@@ -1,3 +1,4 @@
+import { checkWebSession, watchSession } from '../api/funfleet'
 import { Server as Engine } from '@socket.io/bun-engine'
 import { Server, type DefaultEventsMap } from 'socket.io'
 import { jwtVerify } from 'jose'
@@ -158,6 +159,11 @@ export function createSocketServer(deps: SocketServerDeps): {
             if (!parsed.success) {
                 return next(new Error('Invalid token payload'))
             }
+            const headers = socket.handshake.headers
+            const cookie = headers instanceof Headers ? headers.get('cookie') ?? undefined : headers.cookie
+            if (await checkWebSession(cookie, verified.payload.ff) !== 200) return next(new Error('Session rejected'))
+            const release = watchSession(cookie, verified.payload.ff, () => socket.disconnect(true))
+            socket.once('disconnect', release)
             socket.data.userId = parsed.data.uid
             socket.data.namespace = parsed.data.ns
             next()

@@ -11,3 +11,11 @@
 - e7b5a49 加入自动检查。sh scripts/test-storage-contract.sh 对原版执行 5 项，对迁移版执行相同 5 项和新增 4 项，均通过。复查修正临时目录清理，再跑后无残留。bun scripts/check-migration.mjs 通过。node scripts/storage-smoke.mjs 用本机 Chrome 验证匿名 401、其他命名空间 403、所有者 200、no-store、总量与图表路径。无真实账号或外部模型调用。
 - 下一项是 M03 第 1 组 features。其他未验能力见[验收表](../../001-overview.md)。尚未发布或替换旧实例。
 - [Ubuntu Actions 53077958911](https://github.com/farfarfun/funfleet-dev/actions/runs/53077958911) 在 e7b5a49 上通过源码与导入检查、类型检查、存储对照、两组 CLI 测试、构建及 Chrome 冒烟。该工作流不发布。
+
+## 2027-01-01 · M03 登录与启动优先
+
+- 对照备份版 docs/007-deployment.md、test/console_login.py、客户端 identity/casdoor.dart 与 Rust 的 identity/console.rs。启用 Casdoor 时由 Rust 校验绑定、内部账号和默认工作区授权，新 Hub 对已登录浏览器签发绑定当前会话的 JWT。仅转发六个身份接口，关闭替代登录。接线、命令和回退见[启动指南](../../003-login-startup.md)。
+- 开发 Mac，Bun 1.4.4。四项 typecheck 和 build 通过。Hub 3048 通过、3 跳过。Web 6534 通过、1 项预期失败。源码范围及依赖检查、原存储 Chrome 冒烟通过。
+- node scripts/login-smoke.mjs 使用模拟身份 API、真实 Hub、Chrome 和 Runner。覆盖首次绑定、邀请、授权拒绝、身份不可用、模拟撤权后 SSE 及终端断开、退出、切换模式拒绝旧会话、独立机器凭据及 Runner 在线。
+- python3 scripts/rust-login-smoke.py 使用本机旧版调试构件和备份版签名 OIDC 测试服务。真实 Rust 首次绑定、回调、会话、退出后拒绝访问及再次免绑定登录通过。另在临时端口连接当前 8820 实例，只读核对 Casdoor 已绑定、匿名 401。未切换公网代理或变更真实账号。
+- 剩余限制已写入验收表。接续 features 读写用例，旧业务记录、团队页及多机令牌映射仍待单独迁移。

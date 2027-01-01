@@ -8,3 +8,5 @@
 6. 以上通过后才考虑自有技术方案和优化。旧方案仅在备份分支查阅。
 
 第 1 组进行中。SQLite 占用查询已完成 Web 和 Hub 对照。接续 hub/src/web/routes/features.ts，先覆盖 GET /api/features 的来源、可用性与回退值，再用隔离配置验证 PATCH 的所有者限制、无效输入和持久化失败。保留原版读写权限差异，写入只执行一次。
+
+第 1 组调整为先验登录和启动，再接续 features。仅登录与启动提前引入 FunFleet 行为。

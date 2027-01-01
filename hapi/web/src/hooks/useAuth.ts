@@ -7,6 +7,7 @@ import { isAuthRejectionStatus, TELEGRAM_AUTH_DISABLED_MESSAGE, type AuthConnect
 const AUTH_REQUEST_TIMEOUT_MS = 15_000
 
 export type AuthSource =
+    | { type: 'casdoor'; session: string }
     | { type: 'telegram'; initData: string }
     | { type: 'accessToken'; token: string }
     | { type: 'passkey'; session: string }
@@ -34,7 +35,8 @@ function decodeJwtExpMs(token: string): number | null {
 
 function getAuthPayload(
     source: AuthSource
-): { initData: string } | { accessToken: string } | { passkeySession: string } | { cloudflareAccess: true } {
+): { casdoor: string } | { initData: string } | { accessToken: string } | { passkeySession: string } | { cloudflareAccess: true } {
+    if (source.type === 'casdoor') return { casdoor: source.session }
     if (source.type === 'telegram') {
         return { initData: source.initData }
     }

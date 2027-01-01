@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 jobs:
-  storage:
+  storage-and-login:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -25,3 +25,4 @@ jobs:
       - run: cd hapi/cli && bun run test src/opencode/utils/opencodeBackend.test.ts src/runner/run.intentionalStop.test.ts
       - run: cd hapi && bun run build
       - run: CHROME_BIN="$(command -v google-chrome)" node scripts/storage-smoke.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node scripts/login-smoke.mjs
