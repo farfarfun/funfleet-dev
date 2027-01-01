@@ -8,5 +8,5 @@ trap 'rm -rf "$scratch"' EXIT
 git show "$baseline:$routes/storage.ts" > "$scratch/storage.ts"
 cp "$routes/storage.test.ts" "$routes/storage.contract.test.ts" "$scratch/"
 bun test "./$scratch/storage.test.ts" "./$scratch/storage.contract.test.ts"
-cd hapi
-bun test hub/src/web/routes/storage hub/src/api/storageUsage hub/src/core/fileSize
+(cd hapi &&
+bun test hub/src/web/routes/storage hub/src/api/storageUsage hub/src/core/fileSize)

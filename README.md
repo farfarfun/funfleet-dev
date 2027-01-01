@@ -26,3 +26,19 @@ git -C ../funfleet-before-hapi submodule update --init --recursive
 ```
 
 备份保存 Git 跟踪的源码和组件指针。运行数据、机器凭据和已部署的程序不随源码提交。
+
+## 首个迁移用例
+
+[存储统计的调用图和状态归属](docs/002-architecture.md)。安装依赖后从工作区根目录执行，源码对照需要包含基线提交的 Git 历史。
+
+```sh
+bun scripts/check-migration.mjs
+sh scripts/test-storage-contract.sh
+(cd hapi && bun run build)
+(cd hapi && bunx playwright install chromium)
+node scripts/storage-smoke.mjs
+```
+
+也可设置 CHROME_BIN 指向本机 Chrome 可执行文件，省略浏览器安装。迁移工作流仅做检查，不发布。
+
+2027-01-01 起的 FunFleet 修改包括 Hub 存储统计分层和两个 CLI 测试环境修正。保留上游版权及许可。分发和网络提供修改版前，按 AGPL-3.0 履行许可及对应源码提供义务，包括向远程交互用户提供获取对应源码的显著入口。
