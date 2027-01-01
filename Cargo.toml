@@ -1,6 +1,0 @@
-[workspace]
-members = ["apps/funfleet-api","apps/funfleet-core","apps/funfleet-cli"]
-resolver = "3"
-
-[profile.dev]
-debug = 0

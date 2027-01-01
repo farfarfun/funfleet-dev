@@ -1,7 +1,6 @@
-# FunFleet
-- 所有者已授权这台开发 Mac 本地编译、测试、打包及部署修复。其他本机仅编辑、格式化和静态检查。正式发布验证仍使用 GitHub Actions。
-- apps 下是独立仓库，先提交并推送组件，再更新工作区指针。
-- Flutter 客户端只使用 Rust 业务 API。API 独立裁决身份、权限、任务生命周期。Core 只提供可复用技术能力。
-- 工作区统一按团队建模，默认一人团队。登录只映射内部用户 ID，成员、资源授权和 Runner 机器凭据分别管理。
-- 对标 HAPI v0.37.5，所有未验证能力在 docs/001-overview.md 显式标出。
-- 后续开发遵循 docs/project/project-governance/001-overview.md。先读同目录 006-tracking.md，按 004、005 任务单从首个未验收项接续，逐项记录证据，调整计划先更新文档。
+# FunFleet · HAPI 迁移
+
+- 先读 docs/project/project-governance/006-tracking.md 和 001-overview.md，再按 004、005 接续。先更新计划再调整范围，证据写入 006，未验能力列在 docs/001-overview.md。
+- 所有者已授权这台开发 Mac 本地编译、测试、打包及部署修复。其他本机仅编辑、格式化和静态检查。正式发布验证使用 GitHub Actions。
+- 2027-01-01 起按所有者最新要求以 HAPI 源码为基线。保留上游模块、界面、协议、许可和测试。逐用例按 app-architecture 迁移，前端只调用业务 API，核心保持业务无关。原版等价性验收前不加入旧产品扩展，不切换现有部署。
+- 在 hapi/ 内同时遵循其开发约定。不得向 tiann/hapi 推送或使用上游发布凭据。
