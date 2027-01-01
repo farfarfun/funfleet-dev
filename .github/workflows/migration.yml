@@ -1,9 +1,9 @@
 name: HAPI migration
 on:
   push:
-    branches: [migration/hapi-main]
+    branches: [master]
   pull_request:
-    branches: [migration/hapi-main]
+    branches: [master]
 permissions:
   contents: read
 jobs:

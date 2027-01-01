@@ -25,3 +25,7 @@
 按所有者要求直接切换 8820。提交 88284bb 从干净归档构建，Bun 1.4.4，安装目录 ~/funfleet-hapi-home/current。launchd 管理 com.farfarfun.funfleet 下的 identity、hub、runner。旧 UI 与 Runner 已下线，Rust 身份服务仅在 127.0.0.1:18820 运行，根路径 404。原库未导入 HAPI。
 
 本机 Hub 和公网 HTTPS 健康检查通过，构建 ID f863accbad3d。匿名 me 返回 401。Chrome 确认绑定仍有效、登录按钮发起 OIDC 返回 200，跳转目标、S256 和回调地址匹配。未代用户完成真实认证。Hub 的机器接口确认 Runner 在线，工作目录限定为本仓库，检查时心跳距今 5 秒。
+
+## 2027-01-01 · HAPI 主线
+
+原 master 5385734 已归档到 archive/legacy-master-20270101 并核对远端提交。旧开发版 backup/pre-hapi-20270101 保持在 9c1bdc1。master 快进至基于 HAPI 的 d469378，CI 跟随 master。归档和旧组件只作参考。此调整不更换已部署的构件。
