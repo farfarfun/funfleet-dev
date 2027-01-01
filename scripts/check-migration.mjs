@@ -1,0 +1,46 @@
+// Run from the workspace root with Bun and full Git history.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+const baseline = '18fa0a322e53527b2d501270c01bdd8f7091fd44'
+assert.equal(git('rev-parse', baseline + ':hapi').trim(), '360b40b660b2e6c02024636e3ba5e0cbf0181f25')
+
+const modules = {
+    'hub/src/web/routes/storage.ts': ['hono', '../../api/storageUsage', '../middleware/auth'],
+    'hub/src/api/storageUsage.ts': ['@hapi/protocol/apiTypes', '../core/fileSize'],
+    'hub/src/core/fileSize.ts': ['node:fs/promises'],
+}
+const allowed = new Set([
+    ...Object.keys(modules),
+    'hub/src/api/storageUsage.test.ts',
+    'hub/src/core/fileSize.test.ts',
+    'hub/src/web/routes/storage.contract.test.ts',
+    'cli/src/opencode/utils/opencodeBackend.test.ts',
+    'cli/src/runner/run.intentionalStop.test.ts',
+].map(path => 'hapi/' + path))
+const changed = git('diff', '--no-renames', '--name-only', '-z', baseline, '--', 'hapi/')
+    + git('ls-files', '-z', '--others', '--exclude-standard', '--', 'hapi/')
+for (const path of changed.split('\0').filter(Boolean)) {
+    assert(allowed.has(path), 'Outside reviewed migration scope: ' + path)
+}
+assert.equal(git('diff', '--no-renames', '--name-only', '--diff-filter=DT', baseline, '--', 'hapi/'), '')
+const ts = createRequire(new URL('../hapi/hub/package.json', import.meta.url))('typescript')
+for (const [path, dependencies] of Object.entries(modules)) {
+    const source = ts.createSourceFile(path, await Bun.file('hapi/' + path).text(), ts.ScriptTarget.Latest)
+    const imports = []
+    function visit(node) {
+        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+            if (node.moduleSpecifier) imports.push(node.moduleSpecifier.text)
+        }
+        if (ts.isCallExpression(node)) {
+            assert(node.expression.kind !== ts.SyntaxKind.ImportKeyword && node.expression.getText(source) !== 'require',
+                'Unexpected runtime import in ' + path)
+        }
+        ts.forEachChild(node, visit)
+    }
+    visit(source)
+    assert.deepEqual(imports.sort(), dependencies.sort(), path)
+}
+console.log('Pinned HAPI tree, migration scope and storage dependencies checked')

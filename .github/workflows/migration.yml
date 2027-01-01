@@ -1,0 +1,27 @@
+name: HAPI migration
+on:
+  push:
+    branches: [migration/hapi-main]
+  pull_request:
+    branches: [migration/hapi-main]
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: cd hapi && bun install --frozen-lockfile --ignore-scripts
+      - run: bun scripts/check-migration.mjs
+      - run: cd hapi && bun run typecheck
+      - run: sh scripts/test-storage-contract.sh
+      - run: cd hapi/cli && bun run test src/opencode/utils/opencodeBackend.test.ts src/runner/run.intentionalStop.test.ts
+      - run: cd hapi && bun run build
+      - run: CHROME_BIN="$(command -v google-chrome)" node scripts/storage-smoke.mjs
